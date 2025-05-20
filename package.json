@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "build": "peggy --format es -o dist/parser.mjs src/expr.peggy && tsc"
+  },
+  "devDependencies": {
+    "peggy": "^5.0.2",
+    "typescript": "^5.8.3"
+  }
+}
