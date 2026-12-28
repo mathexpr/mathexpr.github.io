@@ -1,7 +1,1 @@
-{
-  "compilerOptions": {
-    "module": "es6",
-    "moduleResolution": "bundler",
-    "outDir": "dist"
-  }
-}
+{"compilerOptions":{"target":"ES2022","module":"NodeNext","strict":true,"allowImportingTsExtensions":true,"noEmit":true},"include":["src","test"]}

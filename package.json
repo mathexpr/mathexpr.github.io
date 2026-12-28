@@ -1,9 +1,13 @@
 {
+  "name": "algebra-test",
+  "private": true,
   "scripts": {
-    "build": "peggy --format es -o dist/parser.mjs src/expr.peggy && tsc"
+    "build": "bun build src/main.ts src/worker.ts --outdir dist --target browser",
+    "test": "node --test test/cas.test.ts"
   },
-  "devDependencies": {
-    "peggy": "^5.0.2",
-    "typescript": "^5.8.3"
-  }
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts"
 }
