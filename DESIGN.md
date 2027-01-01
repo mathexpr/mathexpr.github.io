@@ -21,7 +21,15 @@ module **`m`** (`packages/m/`, `private: true`, never published).
    - Symbolic algebra (`poly.ts`, `polyops.ts`, `convert.ts`,
      `factor.ts`): multivariate polynomials (`Poly`) over the
      rationals — expansion, factorization, division, GCD, derivatives,
-     integrals.
+     integrals. Calculus pods use only the main variable
+     (`mainVariable` in `symbolic.ts`): the alphabetically first of
+     t, u, v, w, x, y, z present, else the alphabetically first
+     variable present.
+   - Equation solving (`solve.ts`): linear, quadratic, and cubic
+     (Cardano, auxiliary quantities defined first) with symbolic
+     coefficients, leading coefficient assumed nonzero and stated;
+     numeric coefficients get exact rational roots first. Quartic
+     formula not implemented; degree >= 5 stated as Abel–Ruffini.
    - Huge-factorial analysis (`factorial.ts`) without materializing
      the number, e.g. the last non-zero digits and trailing zeros of
      `(10^100)!`.

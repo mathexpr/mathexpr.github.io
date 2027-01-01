@@ -14,14 +14,63 @@ export function quadraticRoots(p: Poly, v: string): string | null {
   const a = coeff(2), b = coeff(1), c = coeff(0);
   const disc = b.mul(b).sub(a.mul(c).mul(Rat.of(4)));
   const two = a.mul(Rat.of(2));
-  if (disc.sign() < 0) return `${v} = \\frac{${b.neg().tex()} \\pm i\\sqrt{${disc.neg().tex()}}}{${two.tex()}}`;
+  // sqrt(r) = coeff * sqrt(radicand) with square factors extracted,
+  // for r > 0: sqrt(8) = 2 sqrt(2), sqrt(16) = 4.
+  const sqrtRat = (r: Rat): { coeff: Rat; radicand: bigint } => {
+    let rest = r.n * r.d, extracted = 1n;
+    for (let i = 2n; i * i <= rest && i <= 1000000n; i += i === 2n ? 1n : 2n) {
+      tick();
+      while (rest % (i * i) === 0n) { rest /= i * i; extracted *= i; }
+    }
+    return { coeff: new Rat(extracted, r.d), radicand: rest };
+  };
+  if (disc.sign() < 0) {
+    const { coeff: k0, radicand } = sqrtRat(disc.neg());
+    if (radicand === 1n) {
+      // x^2 + 4 = 0 -> x = \pm 2i; x^2 + 2x + 5 = 0 -> x = -1 \pm 2i.
+      const imag = k0.div(two);
+      const imagAbs = imag.sign() < 0 ? imag.neg() : imag;
+      const imagTex = imagAbs.isOne() ? "i" : `${imagAbs.tex()}i`;
+      if (b.isZero()) return `${v} = \\pm ${imagTex}`;
+      const real = b.neg().div(two);
+      return `${v} = ${real.tex()} \\pm ${imagTex}`;
+    }
+    const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+    if (b.isZero()) {
+      const k = k0.div(two);
+      const kAbs = k.sign() < 0 ? k.neg() : k;
+      return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}i\\sqrt{${radicand}}`;
+    }
+    return `${v} = \\frac{${b.neg().tex()} \\pm i${sTex}}{${two.tex()}}`;
+  }
   const rn = isqrt(disc.n), rd = isqrt(disc.d);
   if (rn * rn === disc.n && rd * rd === disc.d) {
     const s = new Rat(rn, rd);
     const r1 = b.neg().add(s).div(two), r2 = b.neg().sub(s).div(two);
     return r1.n === r2.n && r1.d === r2.d ? `${v} = ${r1.tex()}` : `${v} = ${r1.tex()},\\quad ${v} = ${r2.tex()}`;
   }
-  return `${v} = \\frac{${b.neg().tex()} \\pm \\sqrt{${disc.tex()}}}{${two.tex()}}`;
+  const { coeff: k0, radicand } = sqrtRat(disc);
+  const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+  if (b.isZero()) {
+    const k = k0.div(two);
+    const kAbs = k.sign() < 0 ? k.neg() : k;
+    return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}\\sqrt{${radicand}}`;
+  }
+  return `${v} = \\frac{${b.neg().tex()} \\pm ${sTex}}{${two.tex()}}`;
+}
+
+// The main variable of an expression, for calculus pods: only one
+// variable gets derivative/integral pods, never one pair per variable.
+// Among the conventional calculus variables t, u, v, w, x, y, z that
+// occur, the alphabetically first wins ((x+y)^3 -> x, (y+z)^2 -> y,
+// t and x -> t). When none of them occurs (a+b), fall back to the
+// alphabetically first variable present, so every algebraic
+// polynomial still gets calculus pods. Null when there is no variable.
+export function mainVariable(vars: Iterable<string>): string | null {
+  const present = [...vars].filter((v) => /^[a-zA-Z]$/.test(v));
+  for (const v of ["t", "u", "v", "w", "x", "y", "z"])
+    if (present.includes(v)) return v;
+  return present.sort()[0] ?? null;
 }
 
 // symbolic derivative of an AST with respect to a variable

@@ -1,5 +1,6 @@
-// Wolfram Alpha-style result pods: the JSON returned by m.evaluate().
-// The SPA renders exactly this JSON; it adds no computation of its own.
+// m.evaluate(): assemble the result pods (see pods.ts) for one input.
+
+export type { CasResult, Pod } from "./pods.ts";
 import { substitute, type Ast } from "./ast.ts";
 import { CasError, resetBudget, tick } from "./budget.ts";
 import { toPoly } from "./convert.ts";
@@ -10,118 +11,14 @@ import {
   lastNonZeroDigitsOfFactorial,
 } from "./factorial.ts";
 import { decimalToRat, parse } from "./parser.ts";
+import { derivativePod, freeVariables, integralPod, type CasResult, type Pod } from "./pods.ts";
 import { monoKey, parseKey, Poly } from "./poly.ts";
 import { polyDivide } from "./polyops.ts";
 import { R0, R1, Rat } from "./rat.ts";
-import { astDerivative, quadraticRoots, simplifyAst } from "./symbolic.ts";
+import { numericRoots, symbolicSolve } from "./solve.ts";
+import { astDerivative, mainVariable, simplifyAst } from "./symbolic.ts";
 import { astTex } from "./tex.ts";
 import { approxValue, intValue } from "./values.ts";
-
-// ---------- Wolfram Alpha-style pods ----------
-export interface Pod { title: string; tex: string; text: string; plot?: { x: number; y: number }[] }
-export interface CasResult { ok: boolean; pods: Pod[]; error?: string }
-
-// Calculus pods always show the operation itself on the left-hand side:
-// d/dx (x^3) = 3x^2, \int (x^2) dx = 1/3 x^3 + C.
-function derivativePod(v: string, exprTex: string, exprText: string,
-    resultTex: string, resultText: string): Pod {
-  return { title: `Derivative (d/d${v})`,
-    tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
-    text: `d/d${v} (${exprText}) = ${resultText}` };
-}
-function integralPod(v: string, exprTex: string, exprText: string,
-    resultTex: string, resultText: string): Pod {
-  return { title: `Indefinite integral (d${v})`,
-    tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
-    text: `integral (${exprText}) d${v} = ${resultText} + C` };
-}
-function freeVariables(a: Ast, out = new Set<string>()): Set<string> {
-  if (a.t === "var") { if (a.name !== "pi" && a.name !== "e") out.add(a.name); }
-  else if (a.t === "call") { freeVariables(a.a, out); a.args?.forEach((x) => freeVariables(x, out)); }
-  else if (a.t !== "num") { freeVariables(a.a, out); if ("b" in a) freeVariables(a.b, out); }
-  return out;
-}
-// Coefficient of v^e in p, as a polynomial in the remaining variables.
-function coeffIn(p: Poly, v: string, e: number): Poly {
-  const out = new Poly();
-  for (const [k, c] of p.terms) {
-    const m = parseKey(k);
-    if ((m.get(v) ?? 0) !== e) continue;
-    m.delete(v);
-    out.terms.set(monoKey(m), c);
-  }
-  return out;
-}
-function degreeIn(p: Poly, v: string): number {
-  let d = 0;
-  for (const k of p.terms.keys()) d = Math.max(d, parseKey(k).get(v) ?? 0);
-  return d;
-}
-// Solve diff = 0 for one unknown, with symbolic coefficients. The
-// unknown is x when present, else the unique highest-degree variable.
-// A non-constant leading coefficient is assumed nonzero, and the
-// assumption is stated in the result.
-function symbolicSolve(diff: Poly): { tex: string; text: string } | null {
-  const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v));
-  if (!vars.length || diff.variables().length !== vars.length) return null;
-  let unknown: string | null = vars.includes("x") ? "x" : null;
-  if (unknown === null) {
-    const degrees = vars.map((v) => degreeIn(diff, v));
-    const max = Math.max(...degrees);
-    if (max >= 1 && degrees.filter((d) => d === max).length === 1)
-      unknown = vars[degrees.indexOf(max)]!;
-  }
-  if (unknown === null) return null;
-  const deg = degreeIn(diff, unknown);
-  const assume = (a: Poly): { tex: string; text: string } =>
-    a.constantValue() !== null ? { tex: "", text: "" }
-      : { tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`, text: ` (assuming ${a.toString()} != 0)` };
-  if (deg === 1) {
-    const a = coeffIn(diff, unknown, 1), b = coeffIn(diff, unknown, 0);
-    const negB = b.neg();
-    const ac = a.constantValue(), bc = negB.constantValue();
-    const exact = ac !== null && bc !== null && !ac.isZero() ? bc.div(ac) : null;
-    const rhsTex = exact !== null ? exact.tex()
-      : a.tex() === "1" ? negB.tex() : `\\frac{${negB.tex()}}{${a.tex()}}`;
-    const rhsText = exact !== null ? exact.toString()
-      : a.toString() === "1" ? negB.toString() : `(${negB.toString()})/(${a.toString()})`;
-    const note = assume(a);
-    return { tex: `${unknown} = ${rhsTex}${note.tex}`, text: `${unknown} = ${rhsText}${note.text}` };
-  }
-  if (deg !== 2) return null;
-  const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
-  if (vars.length === 1) {
-    const roots = quadraticRoots(diff, unknown);
-    return roots ? { tex: roots, text: roots } : null;
-  }
-  const disc = b.mul(b).sub(a.mul(c).scale(Rat.of(4)));
-  const negB = b.neg();
-  const negBTex = negB.terms.size > 1 ? `\\left(${negB.tex()}\\right)` : negB.tex();
-  const denom = a.scale(Rat.of(2)).tex();
-  const note = assume(a);
-  if (disc.isZero()) {
-    return { tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
-      text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}` };
-  }
-  // Discriminant in the conventional order b^2 - 4ac, not the
-  // polynomial sort order (-4ac + b^2).
-  const factorTex = (p: Poly): string =>
-    p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex();
-  const bSqTex = b.isZero() ? "" : b.tex() === "1" ? "1" : `${factorTex(b)}^{2}`;
-  const acTex = a.tex() === "1" && c.tex() === "1" ? "4"
-    : a.tex() === "1" ? `4${factorTex(c)}`
-    : c.tex() === "1" ? `4${factorTex(a)}`
-    : `4${factorTex(a)}${factorTex(c)}`;
-  const discTex = bSqTex ? `${bSqTex} - ${acTex}` : `-${acTex}`;
-  const factorText = (p: Poly): string =>
-    p.terms.size > 1 ? `(${p.toString()})` : p.toString();
-  const discText = b.isZero() ? `-4${factorText(a)}${factorText(c)}`
-    : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
-  return {
-    tex: `${unknown} = \\frac{${negBTex} \\pm \\sqrt{${discTex}}}{${denom}}${note.tex}`,
-    text: `${unknown} = (${negB.toString()} +/- sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`,
-  };
-}
 
 export function evaluate(input: string): CasResult {
   resetBudget();
@@ -222,8 +119,7 @@ export function evaluate(input: string): CasResult {
     const ast = parse(body);
     if (ast.t === "call" && ["factor", "expand", "differentiate", "integrate"].includes(ast.name)) {
       const poly = toPoly(ast.a);
-      const free = [...freeVariables(ast.a)].sort();
-      const calcVar = free.includes("x") ? "x" : free.length === 1 ? free[0]! : "x";
+      const calcVar = mainVariable(freeVariables(ast.a)) ?? "x";
       const resultTex = ast.name === "factor" ? (factorTex(poly) ?? poly.tex())
         : ast.name === "differentiate"
           ? poly.variables().every((v) => /^[a-zA-Z]$/.test(v))
@@ -399,19 +295,28 @@ export function evaluate(input: string): CasResult {
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
       const algebraic = vars.length === poly.variables().length;
       if (algebraic && vars.length >= 1 && poly.degree() >= 1) {
-        // Every algebraic polynomial gets calculus pods, one pair per
-        // variable: (x+y)^3 differentiates/integrates w.r.t. x and y.
-        for (const v of vars) {
-          const d = poly.derivative(v);
-          pods.push(derivativePod(v, astTex(ast), input.trim(), d.tex(), d.toString()));
-          const integ = poly.integral(v);
-          pods.push(integralPod(v, astTex(ast), input.trim(), integ.tex(), integ.toString()));
-        }
+        // Every algebraic polynomial gets calculus pods, but only for
+        // its main variable: (x+y)^3 differentiates/integrates w.r.t.
+        // x alone, never one pair per variable.
+        const v = mainVariable(vars)!;
+        const d = poly.derivative(v);
+        pods.push(derivativePod(v, astTex(ast), input.trim(), d.tex(), d.toString()));
+        const integ = poly.integral(v);
+        pods.push(integralPod(v, astTex(ast), input.trim(), integ.tex(), integ.toString()));
       }
       if (algebraic && vars.length === 1 && poly.degree() >= 1) {
-        const roots = quadraticRoots(poly, vars[0]!);
-        if (roots) pods.push({ title: "Roots", tex: roots, text: roots });
-        else if (poly.degree() >= 3) {
+        // Exact roots for degree 2 and 3 (quadratic formula, rational
+        // roots, Cardano); approximate real roots in addition when
+        // the exact form is not a plain list of rationals.
+        let exactRational = false;
+        if (poly.degree() === 2 || poly.degree() === 3) {
+          const coeffs: Rat[] = Array.from({ length: poly.degree() + 1 }, () => R0);
+          for (const [k, c] of poly.terms) coeffs[parseKey(k).get(vars[0]!) ?? 0] = c;
+          const roots = numericRoots(coeffs, vars[0]!);
+          pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
+          exactRational = !roots.tex.includes("\\sqrt") && !roots.tex.includes("\\omega");
+        }
+        if (poly.degree() >= 3 && !exactRational) {
           const evalAt = (x: number): number => {
             let y = 0;
             for (const [k, c] of poly.terms) y += c.toNumber() * x ** (parseKey(k).get(vars[0]!) ?? 0);
@@ -477,8 +382,7 @@ export function evaluate(input: string): CasResult {
       } catch { /* not a constant radicand */ }
     }
     if (ast.t === "call" || (poly !== null && poly.variables().some((v) => v.includes("(")))) {
-      const free = [...freeVariables(ast)].sort();
-      const v = free.includes("x") ? "x" : free.length === 1 ? free[0]! : null;
+      const v = mainVariable(freeVariables(ast));
       if (v !== null) {
         try {
           const d = simplifyAst(astDerivative(ast, v));

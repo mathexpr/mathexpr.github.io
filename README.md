@@ -32,7 +32,7 @@ m.evaluate("(10^100)!");  // JSON result pods, exactly what the SPA displays
 }
 ```
 
-Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), for every variable of an algebraic polynomial. Equations with symbolic coefficients are solved by the quadratic formula (or the linear analogue), assuming the leading coefficient is nonzero and stating that assumption in the result (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`). Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
+Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), only for the main variable: the alphabetically first of `t, u, v, w, x, y, z` that occurs in the expression (so `(x+y)^3` differentiates with respect to `x` alone), falling back to the alphabetically first variable present when none of those occurs. Equations with symbolic coefficients are solved assuming the leading coefficient is nonzero and stating that assumption in the result: linear and quadratic by formula (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`), cubic by Cardano's formula with the auxiliary quantities `alpha = b/a`, `beta = c/a`, `gamma = d/a`, `p`, `q`, `Delta`, `u`, `v` defined before the three roots. Numeric coefficients get exact rational roots first (a numeric cubic with no rational root uses Cardano with exact rational `p`, `q`, `Delta`). The quartic formula (Ferrari) is not implemented, and degree 5 or higher has no general solution by radicals (Abel–Ruffini); both are stated in the result. Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
 
 ## Layout
 
@@ -41,7 +41,8 @@ Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optional
   - `src/parser.ts`, `src/ast.ts` — M language parser and AST
   - `src/rat.ts`, `src/poly.ts`, `src/polyops.ts`, `src/convert.ts`, `src/factor.ts` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization
   - `src/factorial.ts` — huge-factorial digit algorithms
-  - `src/evaluate.ts` — result pods (the `m.evaluate` JSON)
+  - `src/evaluate.ts`, `src/pods.ts` — result pods (the `m.evaluate` JSON)
+  - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic, symbolic coefficients)
   - `src/symbolic.ts`, `src/values.ts`, `src/tex.ts`, `src/budget.ts` — calculus/simplification, exact/approximate values, TeX generation, computation budgets
   - `dist/` — built JS + type declarations (`bun run build:m`)
 - `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`)

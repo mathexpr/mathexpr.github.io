@@ -1215,6 +1215,36 @@ function factorialDigits(n) {
   return { firstDigits, numberLength: intPart + 1n };
 }
 
+// packages/m/dist/pods.js
+function derivativePod(v, exprTex, exprText, resultTex, resultText) {
+  return {
+    title: `Derivative (d/d${v})`,
+    tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
+    text: `d/d${v} (${exprText}) = ${resultText}`
+  };
+}
+function integralPod(v, exprTex, exprText, resultTex, resultText) {
+  return {
+    title: `Indefinite integral (d${v})`,
+    tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
+    text: `integral (${exprText}) d${v} = ${resultText} + C`
+  };
+}
+function freeVariables(a, out = new Set) {
+  if (a.t === "var") {
+    if (a.name !== "pi" && a.name !== "e")
+      out.add(a.name);
+  } else if (a.t === "call") {
+    freeVariables(a.a, out);
+    a.args?.forEach((x) => freeVariables(x, out));
+  } else if (a.t !== "num") {
+    freeVariables(a.a, out);
+    if ("b" in a)
+      freeVariables(a.b, out);
+  }
+  return out;
+}
+
 // packages/m/dist/symbolic.js
 function quadraticRoots(p, v) {
   if (p.degree() !== 2)
@@ -1228,15 +1258,57 @@ function quadraticRoots(p, v) {
   const a = coeff(2), b = coeff(1), c = coeff(0);
   const disc = b.mul(b).sub(a.mul(c).mul(Rat.of(4)));
   const two = a.mul(Rat.of(2));
-  if (disc.sign() < 0)
-    return `${v} = \\frac{${b.neg().tex()} \\pm i\\sqrt{${disc.neg().tex()}}}{${two.tex()}}`;
+  const sqrtRat = (r) => {
+    let rest = r.n * r.d, extracted = 1n;
+    for (let i = 2n;i * i <= rest && i <= 1000000n; i += i === 2n ? 1n : 2n) {
+      tick();
+      while (rest % (i * i) === 0n) {
+        rest /= i * i;
+        extracted *= i;
+      }
+    }
+    return { coeff: new Rat(extracted, r.d), radicand: rest };
+  };
+  if (disc.sign() < 0) {
+    const { coeff: k0, radicand } = sqrtRat(disc.neg());
+    if (radicand === 1n) {
+      const imag = k0.div(two);
+      const imagAbs = imag.sign() < 0 ? imag.neg() : imag;
+      const imagTex = imagAbs.isOne() ? "i" : `${imagAbs.tex()}i`;
+      if (b.isZero())
+        return `${v} = \\pm ${imagTex}`;
+      const real = b.neg().div(two);
+      return `${v} = ${real.tex()} \\pm ${imagTex}`;
+    }
+    const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+    if (b.isZero()) {
+      const k = k0.div(two);
+      const kAbs = k.sign() < 0 ? k.neg() : k;
+      return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}i\\sqrt{${radicand}}`;
+    }
+    return `${v} = \\frac{${b.neg().tex()} \\pm i${sTex}}{${two.tex()}}`;
+  }
   const rn = isqrt(disc.n), rd = isqrt(disc.d);
   if (rn * rn === disc.n && rd * rd === disc.d) {
     const s = new Rat(rn, rd);
     const r1 = b.neg().add(s).div(two), r2 = b.neg().sub(s).div(two);
     return r1.n === r2.n && r1.d === r2.d ? `${v} = ${r1.tex()}` : `${v} = ${r1.tex()},\\quad ${v} = ${r2.tex()}`;
   }
-  return `${v} = \\frac{${b.neg().tex()} \\pm \\sqrt{${disc.tex()}}}{${two.tex()}}`;
+  const { coeff: k0, radicand } = sqrtRat(disc);
+  const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+  if (b.isZero()) {
+    const k = k0.div(two);
+    const kAbs = k.sign() < 0 ? k.neg() : k;
+    return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}\\sqrt{${radicand}}`;
+  }
+  return `${v} = \\frac{${b.neg().tex()} \\pm ${sTex}}{${two.tex()}}`;
+}
+function mainVariable(vars) {
+  const present = [...vars].filter((v) => /^[a-zA-Z]$/.test(v));
+  for (const v of ["t", "u", "v", "w", "x", "y", "z"])
+    if (present.includes(v))
+      return v;
+  return present.sort()[0] ?? null;
 }
 function astDerivative(a, v) {
   tick();
@@ -1358,35 +1430,7 @@ function simplifyAst(a) {
   }
 }
 
-// packages/m/dist/evaluate.js
-function derivativePod(v, exprTex, exprText, resultTex, resultText) {
-  return {
-    title: `Derivative (d/d${v})`,
-    tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
-    text: `d/d${v} (${exprText}) = ${resultText}`
-  };
-}
-function integralPod(v, exprTex, exprText, resultTex, resultText) {
-  return {
-    title: `Indefinite integral (d${v})`,
-    tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
-    text: `integral (${exprText}) d${v} = ${resultText} + C`
-  };
-}
-function freeVariables(a, out = new Set) {
-  if (a.t === "var") {
-    if (a.name !== "pi" && a.name !== "e")
-      out.add(a.name);
-  } else if (a.t === "call") {
-    freeVariables(a.a, out);
-    a.args?.forEach((x) => freeVariables(x, out));
-  } else if (a.t !== "num") {
-    freeVariables(a.a, out);
-    if ("b" in a)
-      freeVariables(a.b, out);
-  }
-  return out;
-}
+// packages/m/dist/solve.js
 function coeffIn(p, v, e) {
   const out = new Poly;
   for (const [k, c] of p.terms) {
@@ -1403,6 +1447,163 @@ function degreeIn(p, v) {
   for (const k of p.terms.keys())
     d = Math.max(d, parseKey(k).get(v) ?? 0);
   return d;
+}
+var factorTex2 = (p) => p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex();
+var factorText = (p) => p.terms.size > 1 ? `(${p.toString()})` : p.toString();
+function ratioTex(num, den) {
+  if (num.isZero())
+    return "0";
+  const dc = den.constantValue();
+  if (dc !== null) {
+    if (dc.isOne())
+      return num.tex();
+    if (dc.n === -1n && dc.d === 1n)
+      return num.neg().tex();
+    return dc.sign() < 0 ? `\\frac{${num.neg().tex()}}{${dc.neg().tex()}}` : `\\frac{${num.tex()}}{${dc.tex()}}`;
+  }
+  return `\\frac{${num.tex()}}{${den.tex()}}`;
+}
+function ratioText(num, den) {
+  if (num.isZero())
+    return "0";
+  const dc = den.constantValue();
+  if (dc !== null) {
+    if (dc.isOne())
+      return num.toString();
+    if (dc.n === -1n && dc.d === 1n)
+      return num.neg().toString();
+    return dc.sign() < 0 ? `${factorText(num.neg())}/${dc.neg().toString()}` : `${factorText(num)}/${dc.toString()}`;
+  }
+  return `${factorText(num)}/${factorText(den)}`;
+}
+function cardanoSymbolic(v, a, b, c, d, vars) {
+  const name = (base) => vars.includes(base) ? { tex: `${base}_{1}`, text: `${base}_1` } : { tex: base, text: base };
+  const p = name("p"), q = name("q"), u = name("u"), w = name("v");
+  const note = a.constantValue() !== null ? { tex: "", text: "" } : {
+    tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
+    text: ` (assuming ${a.toString()} != 0)`
+  };
+  const tex = [
+    `\\alpha = ${ratioTex(b, a)},\\quad \\beta = ${ratioTex(c, a)},\\quad \\gamma = ${ratioTex(d, a)}${note.tex}`,
+    `${p.tex} = \\beta - \\frac{\\alpha^{2}}{3},\\quad ${q.tex} = \\frac{2\\alpha^{3}}{27} - \\frac{\\alpha\\beta}{3} + \\gamma,\\quad \\Delta = \\left(\\frac{${q.tex}}{2}\\right)^{2} + \\left(\\frac{${p.tex}}{3}\\right)^{3}`,
+    `${u.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} + \\sqrt{\\Delta}},\\quad ${w.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} - \\sqrt{\\Delta}} \\quad \\left(${u.tex}${w.tex} = -\\frac{${p.tex}}{3}\\right)`,
+    `${v} = ${u.tex} + ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega ${u.tex} + \\omega^{2} ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega^{2} ${u.tex} + \\omega ${w.tex} - \\frac{\\alpha}{3}`,
+    `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`
+  ].join(" \\\\ ");
+  const text = [
+    `alpha = ${ratioText(b, a)}, beta = ${ratioText(c, a)}, gamma = ${ratioText(d, a)}${note.text}`,
+    `${p.text} = beta - alpha^2/3, ${q.text} = 2alpha^3/27 - alpha*beta/3 + gamma, Delta = (${q.text}/2)^2 + (${p.text}/3)^3`,
+    `${u.text} = cubert(-${q.text}/2 + sqrt(Delta)), ${w.text} = cubert(-${q.text}/2 - sqrt(Delta)) (${u.text}*${w.text} = -${p.text}/3)`,
+    `${v} = ${u.text} + ${w.text} - alpha/3, ${v} = omega*${u.text} + omega^2*${w.text} - alpha/3, ${v} = omega^2*${u.text} + omega*${w.text} - alpha/3`,
+    `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`
+  ].join("; ");
+  return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
+}
+function cardanoNumeric(v, coeffs) {
+  const [d, c, b, a] = coeffs;
+  const A = b.div(a), B = c.div(a), C = d.div(a);
+  const p = B.sub(A.mul(A).div(Rat.of(3)));
+  const q = A.pow(3).mul(Rat.of(2)).div(Rat.of(27)).sub(A.mul(B).div(Rat.of(3))).add(C);
+  const delta = q.div(Rat.of(2)).pow(2).add(p.div(Rat.of(3)).pow(3));
+  const shift = A.div(Rat.of(3)).neg();
+  const shiftTex = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift.tex()}` : ` - ${shift.neg().tex()}`;
+  const shiftText = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift}` : ` - ${shift.neg()}`;
+  const omegaTex = `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`;
+  const omegaText = `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`;
+  if (p.isZero()) {
+    const rootTex = `\\sqrt[3]{${q.neg().tex()}}`;
+    const rootText = `cubert(${q.neg()})`;
+    return {
+      tex: `\\begin{aligned}${v} = ${rootTex}${shiftTex},\\quad ${v} = \\omega ${rootTex}${shiftTex},\\quad ${v} = \\omega^{2} ${rootTex}${shiftTex} \\\\ ${omegaTex}\\end{aligned}`,
+      text: `${v} = ${rootText}${shiftText}, ${v} = omega*${rootText}${shiftText}, ${v} = omega^2*${rootText}${shiftText}; ${omegaText}`
+    };
+  }
+  const halfQ = q.div(Rat.of(2));
+  if (delta.isZero()) {
+    const uTex = `\\sqrt[3]{${halfQ.neg().tex()}}`;
+    const uText = `cubert(${halfQ.neg()})`;
+    return {
+      tex: `\\begin{aligned}u = ${uTex} \\\\ ${v} = 2u${shiftTex},\\quad ${v} = -u${shiftTex} \\text{ (double root)}\\end{aligned}`,
+      text: `u = ${uText}; ${v} = 2u${shiftText}, ${v} = -u${shiftText} (double root)`
+    };
+  }
+  const tex = [
+    `p = ${p.tex()},\\quad q = ${q.tex()},\\quad \\Delta = ${delta.tex()}`,
+    `u = \\sqrt[3]{${halfQ.neg().tex()} + \\sqrt{${delta.tex()}}},\\quad v = \\sqrt[3]{${halfQ.neg().tex()} - \\sqrt{${delta.tex()}}} \\quad \\left(uv = -\\frac{p}{3}\\right)`,
+    `${v} = u + v${shiftTex},\\quad ${v} = \\omega u + \\omega^{2} v${shiftTex},\\quad ${v} = \\omega^{2} u + \\omega v${shiftTex}`,
+    omegaTex
+  ].join(" \\\\ ");
+  const text = [
+    `p = ${p}, q = ${q}, Delta = ${delta}`,
+    `u = cubert(${halfQ.neg()} + sqrt(${delta})), v = cubert(${halfQ.neg()} - sqrt(${delta})) (u*v = -p/3)`,
+    `${v} = u + v${shiftText}, ${v} = omega*u + omega^2*v${shiftText}, ${v} = omega^2*u + omega*v${shiftText}`,
+    omegaText
+  ].join("; ");
+  return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
+}
+function numericRoots(coeffsIn, v) {
+  let coeffs = [...coeffsIn];
+  while (coeffs.length > 1 && coeffs[coeffs.length - 1].isZero())
+    coeffs.pop();
+  const rational = [];
+  while (coeffs.length > 1) {
+    const root = findRationalRoot(coeffs);
+    if (root === null)
+      break;
+    const deg = coeffs.length - 1;
+    const next = Array.from({ length: deg }, () => R0);
+    let carry = R0;
+    for (let i = deg;i >= 1; i--) {
+      carry = coeffs[i].add(carry.mul(root));
+      next[i - 1] = carry;
+    }
+    coeffs = next;
+    const ex = rational.find((f) => f.root.n === root.n && f.root.d === root.d);
+    if (ex)
+      ex.mult++;
+    else
+      rational.push({ root, mult: 1 });
+  }
+  const parts = rational.map(({ root, mult }) => ({
+    tex: `${v} = ${root.tex()}${mult > 1 ? ` \\text{ (${mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`} root)}` : ""}`,
+    text: `${v} = ${root}${mult > 1 ? ` (${mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`} root)` : ""}`
+  }));
+  const remDeg = coeffs.length - 1;
+  if (remDeg === 1) {
+    const root = coeffs[0].neg().div(coeffs[1]);
+    parts.push({ tex: `${v} = ${root.tex()}`, text: `${v} = ${root}` });
+  } else if (remDeg === 2) {
+    const rem = new Poly;
+    coeffs.forEach((c, e) => {
+      if (!c.isZero())
+        rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+    });
+    const roots = quadraticRoots(rem, v);
+    if (roots)
+      parts.push({ tex: roots, text: roots });
+  } else if (remDeg === 3) {
+    const cardano = cardanoNumeric(v, coeffs);
+    if (!parts.length)
+      return { ...cardano, complete: true };
+    return {
+      tex: `${parts.map((s) => s.tex).join(",\\quad ")},\\quad ${cardano.tex}`,
+      text: `${parts.map((s) => s.text).join(", ")}; ${cardano.text}`,
+      complete: true
+    };
+  } else if (remDeg >= 4) {
+    const note = remDeg === 4 ? "remaining quartic factor: solvable by radicals (Ferrari's method), formula not implemented" : `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
+    parts.push({ tex: `\\text{${note}}`, text: note });
+    return {
+      tex: parts.map((s) => s.tex).join(",\\quad "),
+      text: parts.map((s) => s.text).join("; "),
+      complete: false
+    };
+  }
+  return {
+    tex: parts.map((s) => s.tex).join(",\\quad "),
+    text: parts.map((s) => s.text).join(", "),
+    complete: true
+  };
 }
 function symbolicSolve(diff) {
   const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v));
@@ -1429,35 +1630,61 @@ function symbolicSolve(diff) {
     const note = assume(a);
     return { tex: `${unknown} = ${rhsTex}${note.tex}`, text: `${unknown} = ${rhsText}${note.text}` };
   }
-  if (deg !== 2)
-    return null;
-  const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
-  if (vars.length === 1) {
-    const roots = quadraticRoots(diff, unknown);
-    return roots ? { tex: roots, text: roots } : null;
-  }
-  const disc = b.mul(b).sub(a.mul(c).scale(Rat.of(4)));
-  const negB = b.neg();
-  const negBTex = negB.terms.size > 1 ? `\\left(${negB.tex()}\\right)` : negB.tex();
-  const denom = a.scale(Rat.of(2)).tex();
-  const note = assume(a);
-  if (disc.isZero()) {
+  if (deg === 2) {
+    const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
+    if (vars.length === 1) {
+      const roots = quadraticRoots(diff, unknown);
+      return roots ? { tex: roots, text: roots } : null;
+    }
+    const disc = b.mul(b).sub(a.mul(c).scale(Rat.of(4)));
+    const negB = b.neg();
+    const negBTex = negB.terms.size > 1 ? `\\left(${negB.tex()}\\right)` : negB.tex();
+    const denom = a.scale(Rat.of(2)).tex();
+    const note = assume(a);
+    if (disc.isZero()) {
+      return {
+        tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
+        text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}`
+      };
+    }
+    const bSqTex = b.isZero() ? "" : b.tex() === "1" ? "1" : `${factorTex2(b)}^{2}`;
+    const acTex = a.tex() === "1" && c.tex() === "1" ? "4" : a.tex() === "1" ? `4${factorTex2(c)}` : c.tex() === "1" ? `4${factorTex2(a)}` : `4${factorTex2(a)}${factorTex2(c)}`;
+    const discTex = bSqTex ? `${bSqTex} - ${acTex}` : `-${acTex}`;
+    const discText = b.isZero() ? `-4${factorText(a)}${factorText(c)}` : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
     return {
-      tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
-      text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}`
+      tex: `${unknown} = \\frac{${negBTex} \\pm \\sqrt{${discTex}}}{${denom}}${note.tex}`,
+      text: `${unknown} = (${negB.toString()} +/- sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`
     };
   }
-  const factorTex = (p) => p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex();
-  const bSqTex = b.isZero() ? "" : b.tex() === "1" ? "1" : `${factorTex(b)}^{2}`;
-  const acTex = a.tex() === "1" && c.tex() === "1" ? "4" : a.tex() === "1" ? `4${factorTex(c)}` : c.tex() === "1" ? `4${factorTex(a)}` : `4${factorTex(a)}${factorTex(c)}`;
-  const discTex = bSqTex ? `${bSqTex} - ${acTex}` : `-${acTex}`;
-  const factorText = (p) => p.terms.size > 1 ? `(${p.toString()})` : p.toString();
-  const discText = b.isZero() ? `-4${factorText(a)}${factorText(c)}` : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
-  return {
-    tex: `${unknown} = \\frac{${negBTex} \\pm \\sqrt{${discTex}}}{${denom}}${note.tex}`,
-    text: `${unknown} = (${negB.toString()} +/- sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`
-  };
+  if (deg === 3) {
+    const a = coeffIn(diff, unknown, 3), b = coeffIn(diff, unknown, 2), c = coeffIn(diff, unknown, 1), d = coeffIn(diff, unknown, 0);
+    const numeric = [a, b, c, d].map((p) => p.constantValue());
+    if (numeric.every((x) => x !== null)) {
+      const [na, nb, nc, nd] = numeric;
+      return numericRoots([nd, nc, nb, na], unknown);
+    }
+    return cardanoSymbolic(unknown, a, b, c, d, vars);
+  }
+  if (deg >= 4) {
+    const coeffs = [];
+    let numeric = true;
+    for (let e = 0;e <= deg; e++) {
+      const cv = coeffIn(diff, unknown, e).constantValue();
+      if (cv === null) {
+        numeric = false;
+        break;
+      }
+      coeffs.push(cv);
+    }
+    if (numeric)
+      return numericRoots(coeffs, unknown);
+    const note = deg === 4 ? "quartic equation: solvable by radicals (Ferrari's method), formula not implemented" : `degree ${deg} equation: no general solution by radicals (Abel-Ruffini)`;
+    return { tex: `\\text{${note}}`, text: note };
+  }
+  return null;
 }
+
+// packages/m/dist/evaluate.js
 function evaluate(input) {
   resetBudget();
   try {
@@ -1574,8 +1801,7 @@ function evaluate(input) {
     const ast = parse(body);
     if (ast.t === "call" && ["factor", "expand", "differentiate", "integrate"].includes(ast.name)) {
       const poly = toPoly(ast.a);
-      const free = [...freeVariables(ast.a)].sort();
-      const calcVar = free.includes("x") ? "x" : free.length === 1 ? free[0] : "x";
+      const calcVar = mainVariable(freeVariables(ast.a)) ?? "x";
       const resultTex = ast.name === "factor" ? factorTex(poly) ?? poly.tex() : ast.name === "differentiate" ? poly.variables().every((v) => /^[a-zA-Z]$/.test(v)) ? poly.derivative(calcVar).tex() : astTex(simplifyAst(astDerivative(ast.a, calcVar))) : ast.name === "integrate" ? poly.integral(calcVar).tex() : poly.tex();
       const pods = ast.name === "integrate" ? [integralPod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.integral(calcVar).toString())] : ast.name === "differentiate" ? [
         { title: "Input interpretation", tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`, text: input.trim() },
@@ -1758,18 +1984,23 @@ function evaluate(input) {
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
       const algebraic = vars.length === poly.variables().length;
       if (algebraic && vars.length >= 1 && poly.degree() >= 1) {
-        for (const v of vars) {
-          const d = poly.derivative(v);
-          pods.push(derivativePod(v, astTex(ast), input.trim(), d.tex(), d.toString()));
-          const integ = poly.integral(v);
-          pods.push(integralPod(v, astTex(ast), input.trim(), integ.tex(), integ.toString()));
-        }
+        const v = mainVariable(vars);
+        const d = poly.derivative(v);
+        pods.push(derivativePod(v, astTex(ast), input.trim(), d.tex(), d.toString()));
+        const integ = poly.integral(v);
+        pods.push(integralPod(v, astTex(ast), input.trim(), integ.tex(), integ.toString()));
       }
       if (algebraic && vars.length === 1 && poly.degree() >= 1) {
-        const roots = quadraticRoots(poly, vars[0]);
-        if (roots)
-          pods.push({ title: "Roots", tex: roots, text: roots });
-        else if (poly.degree() >= 3) {
+        let exactRational = false;
+        if (poly.degree() === 2 || poly.degree() === 3) {
+          const coeffs = Array.from({ length: poly.degree() + 1 }, () => R0);
+          for (const [k, c] of poly.terms)
+            coeffs[parseKey(k).get(vars[0]) ?? 0] = c;
+          const roots = numericRoots(coeffs, vars[0]);
+          pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
+          exactRational = !roots.tex.includes("\\sqrt") && !roots.tex.includes("\\omega");
+        }
+        if (poly.degree() >= 3 && !exactRational) {
           const evalAt = (x) => {
             let y = 0;
             for (const [k, c] of poly.terms)
@@ -1843,8 +2074,7 @@ function evaluate(input) {
       } catch {}
     }
     if (ast.t === "call" || poly !== null && poly.variables().some((v) => v.includes("("))) {
-      const free = [...freeVariables(ast)].sort();
-      const v = free.includes("x") ? "x" : free.length === 1 ? free[0] : null;
+      const v = mainVariable(freeVariables(ast));
       if (v !== null) {
         try {
           const d = simplifyAst(astDerivative(ast, v));

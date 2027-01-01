@@ -1,0 +1,28 @@
+// Calculus pods always show the operation itself on the left-hand side:
+// d/dx (x^3) = 3x^2, \int (x^2) dx = 1/3 x^3 + C.
+export function derivativePod(v, exprTex, exprText, resultTex, resultText) {
+    return { title: `Derivative (d/d${v})`,
+        tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
+        text: `d/d${v} (${exprText}) = ${resultText}` };
+}
+export function integralPod(v, exprTex, exprText, resultTex, resultText) {
+    return { title: `Indefinite integral (d${v})`,
+        tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
+        text: `integral (${exprText}) d${v} = ${resultText} + C` };
+}
+export function freeVariables(a, out = new Set()) {
+    if (a.t === "var") {
+        if (a.name !== "pi" && a.name !== "e")
+            out.add(a.name);
+    }
+    else if (a.t === "call") {
+        freeVariables(a.a, out);
+        a.args?.forEach((x) => freeVariables(x, out));
+    }
+    else if (a.t !== "num") {
+        freeVariables(a.a, out);
+        if ("b" in a)
+            freeVariables(a.b, out);
+    }
+    return out;
+}
