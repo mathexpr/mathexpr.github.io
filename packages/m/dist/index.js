@@ -26,4 +26,5 @@ export { evaluate } from "./evaluate.js";
 export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./complex.js";
 export { containsTrigFunction, samplePlot } from "./plot.js";
 export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.js";
+export { factorInteger, isPrime, primality } from "./prime.js";
 export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.js";

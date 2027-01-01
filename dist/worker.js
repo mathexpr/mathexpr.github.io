@@ -2784,6 +2784,259 @@ function freeVariables(a, out = new Set) {
   return out;
 }
 
+// packages/m/dist/prime.js
+var TWO_POW_64 = 1n << 64n;
+var SMALL_PRIMES = (() => {
+  const limit = 1000;
+  const composite = Array.from({ length: limit + 1 }, () => false);
+  const primes = [];
+  for (let i = 2;i <= limit; i++) {
+    if (composite[i])
+      continue;
+    primes.push(BigInt(i));
+    for (let j = i * i;j <= limit; j += i)
+      composite[j] = true;
+  }
+  return primes;
+})();
+function modNorm(a, n) {
+  const r = a % n;
+  return r < 0n ? r + n : r;
+}
+function modPow(base, exp, n) {
+  let result = 1n;
+  let b = modNorm(base, n);
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n)
+      result = result * b % n;
+    b = b * b % n;
+    e >>= 1n;
+  }
+  return result;
+}
+function gcd(a, b) {
+  let x = a < 0n ? -a : a;
+  let y = b < 0n ? -b : b;
+  while (y !== 0n)
+    [x, y] = [y, x % y];
+  return x;
+}
+function strongProbablePrime(n, base) {
+  const a = modNorm(base, n);
+  if (a === 0n)
+    return true;
+  let d = n - 1n;
+  let s = 0;
+  while ((d & 1n) === 0n) {
+    d >>= 1n;
+    s++;
+  }
+  let x = modPow(a, d, n);
+  if (x === 1n || x === n - 1n)
+    return true;
+  for (let r = 1;r < s; r++) {
+    x = x * x % n;
+    if (x === n - 1n)
+      return true;
+  }
+  return false;
+}
+function jacobi(a0, n) {
+  let a = modNorm(a0, n);
+  let m = n;
+  let result = 1;
+  while (a !== 0n) {
+    while ((a & 1n) === 0n) {
+      a >>= 1n;
+      const m8 = m % 8n;
+      if (m8 === 3n || m8 === 5n)
+        result = -result;
+    }
+    [a, m] = [m, a];
+    if (a % 4n === 3n && m % 4n === 3n)
+      result = -result;
+    a %= m;
+  }
+  return m === 1n ? result : 0;
+}
+function halfMod(x, n) {
+  const r = modNorm(x, n);
+  return (r & 1n) === 0n ? r / 2n : (r + n) / 2n;
+}
+function strongLucasProbablePrime(n) {
+  let dParam = 5n;
+  for (;; ) {
+    const j = jacobi(dParam, n);
+    if (j === -1)
+      break;
+    if (j === 0)
+      return false;
+    dParam = dParam > 0n ? -(dParam + 2n) : -(dParam - 2n);
+  }
+  const p = 1n;
+  const q = (1n - dParam) / 4n;
+  let d = n + 1n;
+  let s = 0;
+  while ((d & 1n) === 0n) {
+    d >>= 1n;
+    s++;
+  }
+  let u = 1n;
+  let v = p;
+  let qk = modNorm(q, n);
+  const bits = d.toString(2);
+  for (let i = 1;i < bits.length; i++) {
+    u = u * v % n;
+    v = modNorm(v * v - 2n * qk, n);
+    qk = qk * qk % n;
+    if (bits[i] === "1") {
+      const uNext = halfMod(p * u + v, n);
+      const vNext = halfMod(dParam * u + p * v, n);
+      u = uNext;
+      v = vNext;
+      qk = qk * q % n;
+      qk = modNorm(qk, n);
+    }
+  }
+  if (u === 0n || v === 0n)
+    return true;
+  for (let r = 1;r < s; r++) {
+    v = modNorm(v * v - 2n * qk, n);
+    qk = qk * qk % n;
+    if (v === 0n)
+      return true;
+  }
+  return false;
+}
+var BASES_64 = [2n, 325n, 9375n, 28178n, 450775n, 9780504n, 1795265022n];
+function primality(n0) {
+  const n = n0 < 0n ? -n0 : n0;
+  if (n < 2n)
+    return "composite";
+  for (const p of SMALL_PRIMES) {
+    if (n === p)
+      return "prime";
+    if (n % p === 0n)
+      return "composite";
+    if (p * p > n)
+      return "prime";
+  }
+  if (n < TWO_POW_64) {
+    return BASES_64.every((a) => strongProbablePrime(n, a)) ? "prime" : "composite";
+  }
+  const root = isqrt(n);
+  if (root * root === n)
+    return "composite";
+  if (!strongProbablePrime(n, 2n))
+    return "composite";
+  if (!strongLucasProbablePrime(n))
+    return "composite";
+  for (const a of [3n, 5n, 7n, 11n, 13n])
+    if (!strongProbablePrime(n, a))
+      return "composite";
+  return "probable-prime";
+}
+function makeRandom(seed) {
+  let state = seed & (1n << 64n) - 1n;
+  return () => {
+    state = state + 0x9e3779b97f4a7c15n & (1n << 64n) - 1n;
+    let z = state;
+    z = (z ^ z >> 30n) * 0xbf58476d1ce4e5b9n & (1n << 64n) - 1n;
+    z = (z ^ z >> 27n) * 0x94d049bb133111ebn & (1n << 64n) - 1n;
+    return z ^ z >> 31n;
+  };
+}
+function pollardBrent(n, budget, attempt) {
+  if (n % 2n === 0n)
+    return 2n;
+  const random = makeRandom(n + BigInt(attempt) * 0x2545f4914f6cdd1dn);
+  const y0 = 1n + random() % (n - 1n);
+  const c = 1n + random() % (n - 1n);
+  const f = (x) => (x * x + c) % n;
+  const batch = 128;
+  let y = y0;
+  let r = 1;
+  let g = 1n;
+  let x = 0n;
+  let ys = 0n;
+  while (g === 1n) {
+    x = y;
+    for (let i = 0;i < r; i++) {
+      if (budget[0]-- <= 0)
+        return null;
+      y = f(y);
+    }
+    let k = 0;
+    while (k < r && g === 1n) {
+      ys = y;
+      let prod = 1n;
+      const take = Math.min(batch, r - k);
+      for (let i = 0;i < take; i++) {
+        if (budget[0]-- <= 0)
+          return null;
+        y = f(y);
+        prod = prod * (x > y ? x - y : y - x) % n;
+      }
+      g = gcd(prod, n);
+      k += batch;
+    }
+    r *= 2;
+  }
+  if (g === n) {
+    do {
+      if (budget[0]-- <= 0)
+        return null;
+      ys = f(ys);
+      g = gcd(x > ys ? x - ys : ys - x, n);
+    } while (g === 1n);
+  }
+  return g === n ? null : g;
+}
+function factorInteger(n0, maxIterations = 4000000) {
+  let rest = n0 < 0n ? -n0 : n0;
+  const counts = new Map;
+  const add = (p) => {
+    counts.set(p, (counts.get(p) ?? 0) + 1);
+  };
+  if (rest < 2n)
+    return { factors: [], complete: true, proven: true, unfactored: null };
+  for (const p of SMALL_PRIMES) {
+    if (p * p > rest)
+      break;
+    while (rest % p === 0n) {
+      add(p);
+      rest /= p;
+    }
+  }
+  const budget = [maxIterations];
+  let proven = true;
+  let unfactored = null;
+  const stack = rest > 1n ? [rest] : [];
+  while (stack.length > 0) {
+    const m = stack.pop();
+    if (m === 1n)
+      continue;
+    const kind = primality(m);
+    if (kind !== "composite") {
+      if (kind === "probable-prime")
+        proven = false;
+      add(m);
+      continue;
+    }
+    let divisor = null;
+    for (let attempt = 0;divisor === null && budget[0] > 0 && attempt < 16; attempt++)
+      divisor = pollardBrent(m, budget, attempt);
+    if (divisor === null) {
+      unfactored = unfactored === null ? m : unfactored * m;
+      continue;
+    }
+    stack.push(divisor, m / divisor);
+  }
+  const factors = [...counts.entries()].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return { factors, complete: unfactored === null, proven, unfactored };
+}
+
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
 function getEnumValues(entries) {
   const numericValues = Object.values(entries).filter((v) => typeof v === "number");
@@ -8945,23 +9198,28 @@ function evaluateInner(input) {
     {
       const iv = exactInt;
       if (iv !== null && iv > 1n && iv.toString().length <= 100) {
-        let rest = iv;
-        const fac = [];
-        for (let d = 2n;d * d <= rest && d <= 1000000n; d += d === 2n ? 1n : 2n) {
-          tick();
-          let c = 0;
-          while (rest % d === 0n) {
-            rest /= d;
-            c++;
-          }
-          if (c)
-            fac.push([d, c]);
-        }
-        if (rest > 1n)
-          fac.push([rest, 1]);
-        if (fac.length > 1 || fac[0][1] > 1) {
-          const tex = fac.map(([q, c]) => c === 1 ? `${q}` : `${q}^{${c}}`).join(" \\times ");
-          pods.push({ title: "Prime factorization", tex, text: tex });
+        const fac = factorInteger(iv);
+        const facTex = fac.factors.map(([q, c]) => c === 1 ? `${q}` : `${q}^{${c}}`).join(" \\times ");
+        if (fac.complete && fac.factors.length === 1 && fac.factors[0][1] === 1) {
+          pods.push(fac.proven ? {
+            title: "Prime factorization",
+            tex: `${iv} \\text{ is prime}`,
+            text: `${iv} is prime`
+          } : {
+            title: "Prime factorization",
+            tex: `${iv} \\text{ is a probable prime (Baillie-PSW)}`,
+            text: `${iv} is a probable prime (Baillie-PSW; no counterexample known)`
+          });
+        } else if (fac.complete) {
+          const note = fac.proven ? "" : " (factors above 2^64 are probable primes)";
+          pods.push({ title: "Prime factorization", tex: facTex, text: facTex + note });
+        } else {
+          const known = facTex === "" ? "" : `${facTex} \\times `;
+          pods.push({
+            title: "Prime factorization",
+            tex: `${known}${fac.unfactored} \\text{ (composite; factorization incomplete within budget)}`,
+            text: `${known}${fac.unfactored} (composite; factorization incomplete within budget)`
+          });
         }
         if (iv <= 1000000n) {
           const roman = (n) => {
@@ -9001,13 +9259,6 @@ function evaluateInner(input) {
             tex: `\\mathrm{${roman(Number(iv))}}`,
             text: roman(Number(iv))
           }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
-        }
-        if (fac.length === 1 && fac[0][1] === 1 && iv <= 1000000000000n) {
-          pods.push({
-            title: "Prime factorization",
-            tex: `${iv} \\text{ is prime}`,
-            text: `${iv} is prime`
-          });
         }
       }
     }
@@ -9140,6 +9391,15 @@ class m {
       approx: complexValue(parse(expression))
     };
   }
+  static primality(input) {
+    return primality(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+  static isPrime(input) {
+    return m.primality(input) !== "composite";
+  }
+  static factorInteger(input) {
+    return factorInteger(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
   static parse(input) {
     return parse(input);
   }
@@ -9153,6 +9413,9 @@ class m {
   eigenvectors = m.eigenvectors;
   gamma = m.gamma;
   factorial = m.factorial;
+  primality = m.primality;
+  isPrime = m.isPrime;
+  factorInteger = m.factorInteger;
   parse = m.parse;
 }
 // src/worker.ts

@@ -33,6 +33,7 @@ import {
   type EigenValue,
 } from "./matrix.ts";
 import { parse } from "./parser.ts";
+import { factorInteger as factorIntegerImpl, primality, type Factorization } from "./prime.ts";
 import { astDerivative, simplifyAst } from "./symbolic.ts";
 import { astTex } from "./tex.ts";
 
@@ -159,6 +160,31 @@ export class m {
     };
   }
 
+  /**
+   * Primality of an integer (decimal string or bigint): proven
+   * below 2^64 by deterministic Miller-Rabin, Baillie-PSW probable
+   * prime above. Returns "prime" | "probable-prime" | "composite".
+   */
+  static primality(input: string | bigint): "prime" | "probable-prime" | "composite" {
+    return primality(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+
+  /** True when the integer is prime or a Baillie-PSW probable prime. */
+  static isPrime(input: string | bigint): boolean {
+    return m.primality(input) !== "composite";
+  }
+
+  /**
+   * Prime factorization of an integer (decimal string or bigint) by
+   * trial division, Miller-Rabin / Baillie-PSW, and Pollard-Brent
+   * rho under an iteration budget. When the budget runs out on a
+   * hard composite the result is explicitly incomplete, with the
+   * unfactored composite remainder, never a silent omission.
+   */
+  static factorInteger(input: string | bigint): Factorization {
+    return factorIntegerImpl(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+
   /** Parse M language input text into its AST. Throws CasError on bad input. */
   static parse(input: string): Ast {
     return parse(input);
@@ -176,5 +202,8 @@ export class m {
   eigenvectors = m.eigenvectors;
   gamma = m.gamma;
   factorial = m.factorial;
+  primality = m.primality;
+  isPrime = m.isPrime;
+  factorInteger = m.factorInteger;
   parse = m.parse;
 }

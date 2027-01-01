@@ -116,3 +116,15 @@ describe("m.gamma, m.factorial", () => {
     expect(m.expand("(x^2+1)/(x+i)")).toBe("x - i");
   });
 });
+
+describe("m.primality, m.isPrime, m.factorInteger", () => {
+  test("repunit examples and structured factorization", () => {
+    expect(m.primality("1111111111111111111")).toBe("prime");
+    expect(m.isPrime("11111111111111111")).toBe(false);
+    expect(m.factorInteger("11111111111111111").factors).toEqual([
+      [2071723n, 1],
+      [5363222357n, 1],
+    ]);
+    expect(new m().isPrime(97n)).toBe(true);
+  });
+});

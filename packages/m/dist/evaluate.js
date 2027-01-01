@@ -11,6 +11,7 @@ import { containsTrigFunction, samplePlot } from "./plot.js";
 import { derivativePod, freeVariables, integralPod } from "./pods.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { polyDivide } from "./polyops.js";
+import { factorInteger } from "./prime.js";
 import { R0, R1, Rat } from "./rat.js";
 import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.js";
 import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
@@ -850,23 +851,39 @@ function evaluateInner(input) {
         {
             const iv = exactInt;
             if (iv !== null && iv > 1n && iv.toString().length <= 100) {
-                let rest = iv;
-                const fac = [];
-                for (let d = 2n; d * d <= rest && d <= 1000000n; d += d === 2n ? 1n : 2n) {
-                    tick();
-                    let c = 0;
-                    while (rest % d === 0n) {
-                        rest /= d;
-                        c++;
-                    }
-                    if (c)
-                        fac.push([d, c]);
+                // Deterministic Miller-Rabin below 2^64, Baillie-PSW above,
+                // Pollard-Brent splitting (see prime.ts). Always produces a
+                // pod: prime, probable prime, full factorization, or an
+                // explicitly incomplete factorization when the budget runs
+                // out on a hard composite.
+                const fac = factorInteger(iv);
+                const facTex = fac.factors
+                    .map(([q, c]) => (c === 1 ? `${q}` : `${q}^{${c}}`))
+                    .join(" \\times ");
+                if (fac.complete && fac.factors.length === 1 && fac.factors[0][1] === 1) {
+                    pods.push(fac.proven
+                        ? {
+                            title: "Prime factorization",
+                            tex: `${iv} \\text{ is prime}`,
+                            text: `${iv} is prime`,
+                        }
+                        : {
+                            title: "Prime factorization",
+                            tex: `${iv} \\text{ is a probable prime (Baillie-PSW)}`,
+                            text: `${iv} is a probable prime (Baillie-PSW; no counterexample known)`,
+                        });
                 }
-                if (rest > 1n)
-                    fac.push([rest, 1]);
-                if (fac.length > 1 || fac[0][1] > 1) {
-                    const tex = fac.map(([q, c]) => (c === 1 ? `${q}` : `${q}^{${c}}`)).join(" \\times ");
-                    pods.push({ title: "Prime factorization", tex, text: tex });
+                else if (fac.complete) {
+                    const note = fac.proven ? "" : " (factors above 2^64 are probable primes)";
+                    pods.push({ title: "Prime factorization", tex: facTex, text: facTex + note });
+                }
+                else {
+                    const known = facTex === "" ? "" : `${facTex} \\times `;
+                    pods.push({
+                        title: "Prime factorization",
+                        tex: `${known}${fac.unfactored} \\text{ (composite; factorization incomplete within budget)}`,
+                        text: `${known}${fac.unfactored} (composite; factorization incomplete within budget)`,
+                    });
                 }
                 if (iv <= 1000000n) {
                     const roman = (n) => {
@@ -906,13 +923,6 @@ function evaluateInner(input) {
                         tex: `\\mathrm{${roman(Number(iv))}}`,
                         text: roman(Number(iv)),
                     }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
-                }
-                if (fac.length === 1 && fac[0][1] === 1 && iv <= 1000000000000n) {
-                    pods.push({
-                        title: "Prime factorization",
-                        tex: `${iv} \\text{ is prime}`,
-                        text: `${iv} is prime`,
-                    });
                 }
             }
         }

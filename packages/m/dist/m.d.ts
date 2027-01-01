@@ -2,6 +2,7 @@ import type { Ast } from "./ast.ts";
 import { type Complex } from "./complex.ts";
 import { type CasResult } from "./evaluate.ts";
 import { type EigenPair, type EigenResult, type EigenValue } from "./matrix.ts";
+import { type Factorization } from "./prime.ts";
 export declare class m {
     /**
      * Evaluate an M language input and return the full result as JSON:
@@ -76,6 +77,22 @@ export declare class m {
         approx: Complex | null;
     };
     private static gammaLike;
+    /**
+     * Primality of an integer (decimal string or bigint): proven
+     * below 2^64 by deterministic Miller-Rabin, Baillie-PSW probable
+     * prime above. Returns "prime" | "probable-prime" | "composite".
+     */
+    static primality(input: string | bigint): "prime" | "probable-prime" | "composite";
+    /** True when the integer is prime or a Baillie-PSW probable prime. */
+    static isPrime(input: string | bigint): boolean;
+    /**
+     * Prime factorization of an integer (decimal string or bigint) by
+     * trial division, Miller-Rabin / Baillie-PSW, and Pollard-Brent
+     * rho under an iteration budget. When the budget runs out on a
+     * hard composite the result is explicitly incomplete, with the
+     * unfactored composite remainder, never a silent omission.
+     */
+    static factorInteger(input: string | bigint): Factorization;
     /** Parse M language input text into its AST. Throws CasError on bad input. */
     static parse(input: string): Ast;
     evaluate: typeof m.evaluate;
@@ -88,5 +105,8 @@ export declare class m {
     eigenvectors: typeof m.eigenvectors;
     gamma: typeof m.gamma;
     factorial: typeof m.factorial;
+    primality: typeof m.primality;
+    isPrime: typeof m.isPrime;
+    factorInteger: typeof m.factorInteger;
     parse: typeof m.parse;
 }

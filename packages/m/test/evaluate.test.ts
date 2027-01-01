@@ -19,6 +19,14 @@ describe("evaluate pods: numbers", () => {
     expect(pod("2^10", "Prime factorization")!.text).toContain("2^{10}");
     expect(pod("360", "Prime factorization")!.text).toContain("2^{3}");
     expect(evaluate("97").pods.some((p) => p.text.includes("is prime"))).toBe(true);
+    // Large integers always get a Prime factorization pod: the
+    // 17-digit repunit is composite, the 19-digit one is prime.
+    expect(pod("11111111111111111", "Prime factorization")!.text).toBe(
+      "2071723 \\times 5363222357",
+    );
+    expect(pod("1111111111111111111", "Prime factorization")!.text).toBe(
+      "1111111111111111111 is prime",
+    );
     for (const s of ["12", "100", "97", "10!"]) {
       expect(titles(s)).not.toContain("Decimal approximation");
       expect(titles(s)).not.toContain("Result");
