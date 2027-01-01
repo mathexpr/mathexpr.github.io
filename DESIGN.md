@@ -6,7 +6,7 @@
    - No DOM, UI, or MathJax dependency. Pure TypeScript + `bigint`.
    - Parser: natural mathematical notation to an AST (`Ast`).
    - Exact arithmetic: `Rat` (rational numbers on `bigint`).
-   - Algebra: multivariate polynomials (`Poly`) over the rationals —
+   - Symbolic algebra: multivariate polynomials (`Poly`) over the rationals —
      expansion, factorization, division, GCD, derivatives, integrals.
    - Analysis of huge values without materializing them, e.g. the last
      digit, last non-zero digit, and trailing zeros of `(10^100)!`.
