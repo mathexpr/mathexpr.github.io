@@ -4,10 +4,50 @@ Live site: https://mathexpr.github.io/
 
 A computer algebra system in TypeScript: natural mathematical notation, polynomial expansion and factorization, and huge-factorial digit analysis (e.g. `(10^100)!`) without computing the number itself. Results are shown Wolfram Alpha-style, in pods, typeset by MathJax with the Neo Euler font. Computation runs in a Web Worker with a hard timeout and internal budgets, so no input can freeze the page.
 
-- `src/cas.ts` — parser, exact rationals, multivariate polynomials, factorization, factorial digit algorithms
-- `src/main.ts`, `src/worker.ts` — static SPA UI
-- `test/cas.test.ts` — `npm test`
-- Build: `bun run build`, then serve the repository root
+## The M language and the `m` module
+
+Philosophically, the input is the **M language**: a formal language definition of mathematical expressions (grammar below). Its implementation is the private npm module **`m`** in `packages/m/` (not published to npm; `private: true`). The static SPA is only a wrapper around it: the input box sends its text to a Web Worker that calls `m.evaluate(...)` and renders the returned JSON pods.
+
+`m` also works directly on local Node.js, from anywhere in this repository after `bun install`:
+
+```js
+import m from "m";
+
+m.expand("(a+b)^2");      // "a^2 + 2ab + b^2"
+m.factor("x^2-1");        // "\\left(x - 1\\right)\\left(x + 1\\right)" (TeX, or null)
+m.differentiate("x^3");   // "3x^2"
+m.integrate("x^2");       // "1/3x^3 + C"
+m.evaluate("(10^100)!");  // JSON result pods, exactly what the SPA displays
+```
+
+`m.evaluate(input)` returns plain JSON:
+
+```json
+{
+  "ok": true,
+  "pods": [
+    { "title": "Input", "tex": "\\left(10^{100}\\right)! \\quad \\text{(n! is the factorial function)}", "text": "(10^100)!" },
+    { "title": "Last non-zero digits", "tex": "\\ldots 735616", "text": "...735616" }
+  ]
+}
+```
+
+Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
+
+## Layout
+
+- `packages/m/` — the `m` module (private npm package, workspace member)
+  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `parse`)
+  - `src/parser.ts`, `src/ast.ts` — M language parser and AST
+  - `src/rat.ts`, `src/poly.ts`, `src/polyops.ts`, `src/convert.ts`, `src/factor.ts` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization
+  - `src/factorial.ts` — huge-factorial digit algorithms
+  - `src/evaluate.ts` — result pods (the `m.evaluate` JSON)
+  - `src/symbolic.ts`, `src/values.ts`, `src/tex.ts`, `src/budget.ts` — calculus/simplification, exact/approximate values, TeX generation, computation budgets
+  - `dist/` — built JS + type declarations (`bun run build:m`)
+- `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`)
+- `test/` — `npm test` (builds `m`, then runs Node's test runner against it)
+
+Build: `bun install`, then `bun run build`, and serve the repository root.
 
 ## Input language (formal language only)
 

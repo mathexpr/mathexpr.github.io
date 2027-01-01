@@ -20,6 +20,7 @@ jobs:
       - name: Checkout (public clone; actions/checkout fails in this repo)
         run: git clone --depth 1 --branch main https://github.com/${{ github.repository }}.git .
       - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
       - run: bun run build
       - run: mkdir -p _site && cp index.html _site/ && cp -r dist _site/
       - uses: actions/configure-pages@v5
