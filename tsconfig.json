@@ -8,5 +8,13 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "test", "e2e", "vitest.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "e2e",
+    "packages/m/test",
+    "packages/m/vitest.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
 }

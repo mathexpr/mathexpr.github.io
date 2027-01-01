@@ -1,19 +1,12 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// Repository-wide run: the SPA tests in test/ plus the m module tests
+// in packages/m/test/ (which mirror packages/m/src/ file by file and
+// can also run standalone via `pnpm --filter m test`). The m tests
+// import the m sources directly, so coverage measures src/, not dist.
 export default defineConfig({
-  resolve: {
-    alias: [
-      // Tests exercise the m source directly (coverage); the built
-      // dist is smoke-tested separately via Node (see README).
-      {
-        find: /^m$/,
-        replacement: fileURLToPath(new URL("./packages/m/src/index.ts", import.meta.url)),
-      },
-    ],
-  },
   test: {
-    include: ["test/**/*.test.ts"],
+    include: ["test/**/*.test.ts", "packages/m/test/**/*.test.ts"],
     coverage: {
       provider: "v8",
       include: ["packages/m/src/**/*.ts", "src/state.ts"],

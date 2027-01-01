@@ -80,11 +80,18 @@ rewriting the algebra:
 ## Tests
 
 Tests run locally only; there is no test CI on GitHub (the Pages
-workflow only deploys). `pnpm test` runs vitest over `test/`: the
-module tests against the public `m` API, comprehensive API/pod
-tests, zod schema tests, SPA state-machine tests, and fast-check
-property tests (expansion idempotence/commutativity, derivative of
-integral, exact factorial digits, schema-valid evaluate JSON).
+workflow only deploys). The `m` module's tests live inside the module,
+in `packages/m/test/`, mirroring `packages/m/src/` file by file
+(`src/parser.ts` → `test/parser.test.ts`, and so on for every source
+file): each test file imports its module directly, so the module is
+tested standalone (`pnpm --filter m test`, also `nx run m:test`) with
+no dependency on the SPA. They cover the public `m` API, API/pod
+behaviour, zod schema, and fast-check property tests (expansion
+idempotence/commutativity, derivative of integral, exact factorial
+digits, schema-valid evaluate JSON), distributed into the mirrored
+file of the module they exercise. The repository root `test/` holds
+only the SPA tests (the xstate state machine); `pnpm test` at the root
+runs both suites.
 `pnpm run test:coverage` reports v8 coverage. `pnpm run test:e2e`
 runs the playwright E2E tests in `e2e/` against a locally served
 build. Stryker mutation testing is configured

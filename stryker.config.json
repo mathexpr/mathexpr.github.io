@@ -2,10 +2,14 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "packageManager": "pnpm",
   "testRunner": "vitest",
-  "vitest": { "configFile": "vitest.config.ts" },
+  "vitest": {
+    "configFile": "packages/m/vitest.config.ts"
+  },
   "coverageAnalysis": "perTest",
   "mutate": ["packages/m/src/**/*.ts", "!packages/m/src/index.ts"],
   "reporters": ["html", "clear-text", "progress"],
-  "htmlReporter": { "fileName": "reports/mutation/mutation.html" },
+  "htmlReporter": {
+    "fileName": "reports/mutation/mutation.html"
+  },
   "tempDirName": ".stryker-tmp"
 }

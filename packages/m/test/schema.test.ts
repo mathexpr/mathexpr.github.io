@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { casResultSchema, parseCasResult, podSchema } from "m";
+import { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "../src/schema.ts";
 
 describe("zod schema for evaluate JSON", () => {
   test("accepts a well-formed result", () => {
@@ -15,5 +15,7 @@ describe("zod schema for evaluate JSON", () => {
     expect(() => parseCasResult({ ok: true, pods: [{ title: 1, tex: "", text: "" }] })).toThrow();
     expect(() => podSchema.parse({ title: "t", tex: "x" })).toThrow();
     expect(casResultSchema.safeParse({ ok: false, pods: [], error: "e" }).success).toBe(true);
+    expect(plotPointSchema.safeParse({ x: 0 }).success).toBe(false);
+    expect(plotPointSchema.safeParse({ x: 0, y: 1 }).success).toBe(true);
   });
 });

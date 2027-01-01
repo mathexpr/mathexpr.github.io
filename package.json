@@ -27,7 +27,6 @@
     "@tailwindcss/cli": "4.3.5",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "fast-check": "5.0.1",
     "knip": "6.59.0",
     "nx": "24.2.1",
     "oxfmt": "0.85.0",

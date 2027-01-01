@@ -1,0 +1,84 @@
+import * as fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { CasError } from "../src/budget.ts";
+import { m } from "../src/m.ts";
+
+// Small integer polynomials in x, as M language text.
+const polyText = fc
+  .array(fc.integer({ min: -5, max: 5 }), { minLength: 1, maxLength: 5 })
+  .map((cs) => cs.map((c, i) => `(${c})*x^${i}`).join("+"));
+
+describe("m.expand", () => {
+  test("expands polynomials", () => {
+    expect(m.expand("(a+b)^2")).toBe("a^2 + 2ab + b^2");
+    expect(m.expand("(x+1)^2")).toBe("x^2 + 2x + 1");
+    expect(m.expand("(x^2-1)/(x-1)")).toBe("x + 1");
+    expect(m.expand("0.1+0.2")).toBe("3/10");
+    expect(() => m.expand("1/(x+1)")).toThrow(CasError);
+    // function calls are polynomial atoms: expand leaves them as-is
+    expect(m.expand("sin(x)")).toBe("sin(x)");
+  });
+  test("property: expansion is idempotent and multiplication commutes", () => {
+    fc.assert(
+      fc.property(polyText, polyText, (a, b) => {
+        const ab = m.expand(`(${a})*(${b})`);
+        return ab === m.expand(`(${b})*(${a})`) && m.expand(ab) === ab;
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe("m.evaluate", () => {
+  test("returns JSON pods", () => {
+    const r = m.evaluate("(10^100)!");
+    expect(r.ok).toBe(true);
+    expect(r.pods.map((p) => p.title)).toEqual([
+      "Input",
+      "Power of 10 representation",
+      "First few digits",
+      "Number length",
+      "Number of trailing zeroes",
+      "Last non-zero digits",
+    ]);
+    // the result is plain JSON, exactly what the SPA renders
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r);
+    expect(m.evaluate("factor x^2-1").ok).toBe(false);
+  });
+});
+
+describe("m.factor, m.differentiate, m.integrate, m.parse", () => {
+  test("friendly API", () => {
+    expect(m.factor("x^2-1")).toMatch(/x - 1/);
+    expect(m.factor("x^2+2x+1")).toContain("\\left(x + 1\\right)^{2}");
+    expect(m.factor("x^2+1")).toBeNull();
+    expect(m.factor("sin(x)")).toBeNull();
+    expect(m.differentiate("x^3")).toBe("3x^2");
+    expect(m.differentiate("x^2*y", "y")).toBe("x^2");
+    expect(m.differentiate("sin(x)")).toContain("cos");
+    expect(m.differentiate("exp(x)")).toContain("exp");
+    expect(m.integrate("x^2")).toBe("1/3x^3 + C");
+    expect(m.integrate("x^2+2x")).toBe("1/3x^3 + x^2 + C");
+    // sin(x) is an atom, integrated as a constant factor
+    expect(m.integrate("sin(x)")).toBe("sin(x)x + C");
+    expect(m.parse("x+1").t).toBe("add");
+    expect(m.parse("2x").t).toBe("mul");
+    expect(() => m.parse(")(")).toThrow(CasError);
+    expect(() => m.parse("")).toThrow(CasError);
+    expect(() => m.parse("factor x^2-1")).toThrow();
+  });
+  test("instance mirrors statics", () => {
+    const inst = new m();
+    expect(inst.expand("(a+b)^2")).toBe("a^2 + 2ab + b^2");
+    expect(inst.evaluate("12").ok).toBe(true);
+  });
+  test("property: derivative of integral is the original polynomial", () => {
+    fc.assert(
+      fc.property(polyText, (a) => {
+        const integral = m.integrate(a).replace(/ \+ C$/, "");
+        return m.differentiate(integral) === m.expand(a);
+      }),
+      { numRuns: 200 },
+    );
+  });
+});

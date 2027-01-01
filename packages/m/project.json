@@ -4,6 +4,23 @@
   "projectType": "library",
   "sourceRoot": "packages/m/src",
   "targets": {
-    "build": { "command": "tsc -p tsconfig.json", "options": { "cwd": "packages/m" } }
+    "build": {
+      "command": "tsc -p tsconfig.json",
+      "options": {
+        "cwd": "packages/m"
+      }
+    },
+    "test": {
+      "command": "pnpm run test",
+      "options": {
+        "cwd": "packages/m"
+      }
+    },
+    "typecheck": {
+      "command": "pnpm run typecheck",
+      "options": {
+        "cwd": "packages/m"
+      }
+    }
   }
 }

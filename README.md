@@ -47,7 +47,8 @@ Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optional
   - `src/schema.ts` — zod schema for the `m.evaluate` JSON (`casResultSchema`); `evaluate` validates its own output
   - `dist/` — built JS + type declarations (`pnpm run build:m`)
 - `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`); `src/state.ts` is its xstate state machine (idle/computing/done/error), `src/styles.css` its tailwind stylesheet
-- `test/` — vitest unit/property tests; `e2e/` — playwright E2E tests
+- `packages/m/test/` — the `m` module's vitest unit/property tests, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`); they import the `m` sources directly and run standalone with `pnpm --filter m test`, with no dependency on the SPA
+- `test/` — SPA tests only (the xstate state machine); `e2e/` — playwright E2E tests
 
 ## Development
 
@@ -57,7 +58,8 @@ The workspace is managed by pnpm (`pnpm-workspace.yaml`, versions pinned in `pac
 pnpm install
 pnpm run build        # m (tsc) + SPA bundle (bun) + tailwind CSS
 pnpm run serve        # serve the repository root on http://localhost:4173
-pnpm test             # vitest: unit + fast-check property tests
+pnpm test             # vitest: m module tests (packages/m/test) + SPA tests (test/)
+pnpm --filter m test  # the m module's tests alone, standalone
 pnpm run test:coverage
 pnpm run test:e2e     # playwright (needs: pnpm exec playwright install chromium)
 pnpm run lint         # oxlint

@@ -1,0 +1,267 @@
+import * as fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { evaluate } from "../src/evaluate.ts";
+import { parseCasResult } from "../src/schema.ts";
+
+const pod = (input: string, title: string) => evaluate(input).pods.find((p) => p.title === title);
+const titles = (input: string) => evaluate(input).pods.map((p) => p.title);
+
+describe("evaluate pods: numbers", () => {
+  test("integer pods are ordered, without Result/Decimal approximation", () => {
+    expect(titles("12")).toEqual([
+      "Input",
+      "Prime factorization",
+      "Divisors",
+      "Roman numerals",
+      "Binary form",
+    ]);
+    expect(pod("360", "Divisors")!.text.startsWith("1, 2, 3, 4, 5, 6")).toBe(true);
+    expect(pod("2^10", "Prime factorization")!.text).toContain("2^{10}");
+    expect(pod("360", "Prime factorization")!.text).toContain("2^{3}");
+    expect(evaluate("97").pods.some((p) => p.text.includes("is prime"))).toBe(true);
+    for (const s of ["12", "100", "97", "10!"]) {
+      expect(titles(s)).not.toContain("Decimal approximation");
+      expect(titles(s)).not.toContain("Result");
+    }
+    const t = titles("12");
+    expect(t.indexOf("Divisors")).toBe(t.indexOf("Prime factorization") + 1);
+  });
+  test("non-integer exact values keep Decimal approximation", () => {
+    expect(pod("sqrt(2)", "Decimal approximation")!.text).toContain("1.4142135623730951");
+    expect(pod("1/3", "Result")!.text).toBe("1/3");
+  });
+  test("sqrt of negative rationals is imaginary", () => {
+    expect(pod("sqrt(-1)", "Result")!.text).toBe("i");
+    expect(pod("sqrt(-1)", "Result")!.tex).toBe("i");
+    expect(pod("sqrt(-4)", "Result")!.text).toBe("2i");
+    expect(pod("sqrt(-2)", "Result")!.tex).toContain("\\sqrt{2}i");
+  });
+  test("constants and elementary functions", () => {
+    expect(titles("pi")).toContain("Continued fraction");
+    expect(pod("abs(-3)", "Decimal approximation")!.text).toBe("3");
+    expect(pod("gcd(12,18)", "Expanded form")!.text).toBe("6");
+    expect(pod("binom(5,2)", "Expanded form")!.text).toBe("10");
+    expect(pod("sum(k, k, 1, 10)", "Expanded form")!.text).toBe("55");
+    expect(pod("limit(sin(x)/x, x, 0)", "Limit (approx.)")!.text).toBe("1");
+    expect(evaluate("2pi").ok).toBe(true);
+    expect(evaluate("5!").pods.some((p) => p.text === "120")).toBe(true);
+  });
+  test("division by zero and huge exponents are notes, not crashes", () => {
+    expect(evaluate("1/0").ok).toBe(true);
+    expect(pod("1/0", "Note")!.text).toContain("division by zero");
+    expect(pod("x^100000", "Note")!.text).toContain("exponent too large");
+  });
+});
+
+describe("evaluate pods: algebra and calculus", () => {
+  test("polynomial pods: plot, roots, derivative, integral", () => {
+    const r = evaluate("x^2-1");
+    expect(r.pods.find((p) => p.title === "Plots")!.plot!.length).toBeGreaterThan(50);
+    expect(pod("x^2-1", "Roots")!.text).toBe("x = 1, x = -1");
+    expect(pod("x^2-1", "Derivative (d/dx)")!.text).toBe("d/dx (x^2-1) = 2x");
+    expect(titles("x^2-1").slice(0, 5)).toEqual([
+      "Input",
+      "Plots",
+      "Geometric figure",
+      "Alternate form",
+      "Roots",
+    ]);
+  });
+  test("calculus pods show the operation on the left-hand side", () => {
+    const d = pod("x^3", "Derivative (d/dx)")!;
+    expect(d.tex).toBe("\\frac{d}{dx}\\left(x^{3}\\right) = 3x^{2}");
+    const i = pod("x^3", "Indefinite integral (dx)")!;
+    expect(i.tex).toBe("\\int \\left(x^{3}\\right) \\, dx = \\frac{1}{4}x^{4} + C");
+    expect(evaluate("integrate(x^2)").pods[0]!.tex).toMatch(/^\\int .* = .* \+ C$/);
+    expect(evaluate("differentiate(x^3)").pods[1]!.tex).toMatch(
+      /^\\frac\{d\}\{dx\}.* = 3x\^\{2\}$/,
+    );
+    expect(evaluate("sin(x)").pods.find((p) => p.title.startsWith("Derivative"))!.tex).toMatch(
+      /^\\frac\{d\}\{dx\}\\left\(\\sin\\left\(x\\right\)\\right\) = \\cos/,
+    );
+  });
+  test("calculus pods only for the main variable", () => {
+    // Main variable: alphabetically first of t, u, v, w, x, y, z present;
+    // fallback to the alphabetically first variable when none occurs.
+    const cases: [string, string][] = [
+      ["(x+y)^3", "x"],
+      ["(y+z)^2", "y"],
+      ["t*x", "t"],
+      ["w+x", "w"],
+      ["a+b", "a"],
+      ["a^2+b^2", "a"],
+      ["sin(x)", "x"],
+    ];
+    for (const [input, v] of cases) {
+      const ts = titles(input).filter(
+        (t) => t.startsWith("Derivative") || t.startsWith("Indefinite"),
+      );
+      expect(ts, input).toContain(`Derivative (d/d${v})`);
+      expect(
+        ts.every((t) => t.includes(`d${v}`) || t.includes(`d/d${v}`)),
+        `${input}: calculus pods not only for ${v}: ${ts}`,
+      ).toBe(true);
+    }
+    expect(titles("(x+y)^3").some((t) => t.includes("dy"))).toBe(false);
+    expect(pod("(x+y)^3", "Derivative (d/dx)")!.text).toContain("3x^2 + 6xy + 3y^2");
+    expect(evaluate("differentiate((x+y)^3)").pods[1]!.tex).toMatch(/d\}\{dx\}/);
+    expect(evaluate("integrate((y+z)^2)").pods[0]!.tex).toMatch(/d y|dy/);
+  });
+  test("commands factor/expand/differentiate/integrate", () => {
+    expect(pod("factor(x^2-1)", "Result")!.tex).toContain("x - 1");
+    expect(titles("factor(x^2-1)")).toEqual(["Input interpretation", "Result", "Plots"]);
+    expect(pod("expand((x+1)^2)", "Result")!.tex).toContain("x^{2} + 2x + 1");
+    expect(titles("differentiate(x^3)")).toContain("Derivative (d/dx)");
+    expect(titles("integrate(x^2)")).toEqual(["Indefinite integral (dx)", "Plots"]);
+    expect(evaluate("expand((x+1)^3)").ok).toBe(true);
+  });
+  test("series expansions render correct TeX", () => {
+    expect(pod("sin(x)", "Taylor series")!.tex).toBe(
+      "\\sin\\left(x\\right) = x - \\frac{x^{3}}{6} + \\frac{x^{5}}{120} - \\cdots",
+    );
+    for (const [s, frag] of [
+      ["sin(x)", "\\frac{x^{3}}{6}"],
+      ["cos(x)", "\\frac{x^{2}}{2}"],
+      ["tan(x)", "\\frac{x^{3}}{3}"],
+      ["exp(x)", "\\frac{x^{2}}{2}"],
+    ] as const) {
+      const p = pod(s, "Taylor series")!;
+      expect(p.tex, s).toContain(frag);
+      expect(p.tex, s).toContain("\\cdots");
+      // oxlint-disable-next-line eslint/no-control-regex -- intentionally matching control chars
+      expect(/[\u0000-\u001f]/.test(p.tex), `${s}: control char`).toBe(false);
+      expect(p.tex, s).toContain(" = ");
+    }
+  });
+  test("trig identity, partial fractions, numeric roots", () => {
+    expect(pod("sin(x)^2+cos(x)^2", "Simplified form")!.text).toBe("1");
+    expect(titles("1/(x^2-1)")).toContain("Partial fraction decomposition");
+    const r = evaluate("x^3-x-2");
+    expect(r.pods.some((p) => p.title.startsWith("Real roots") && p.text.includes("1.521"))).toBe(
+      true,
+    );
+    expect(
+      evaluate("x^3-6x^2+11x-6").pods.some(
+        (p) => p.title === "Roots" && p.text === "x = 1, x = 2, x = 3",
+      ),
+    ).toBe(true);
+  });
+  test("matrix pods", () => {
+    expect(pod("[[1,2],[3,4]]", "Determinant")!.text).toBe("-2");
+    expect(titles("[[1,2],[3,4]]")).toContain("Inverse");
+    expect(pod("[[1,2],[3,4]]", "Trace")!.text).toBe("5");
+    expect(evaluate("[[1,2,3],[4,5,6]]").ok).toBe(false);
+    expect(pod("[[x,1],[0,x]]", "Determinant")!.text).toBe("x^2");
+  });
+  test("linear systems via solve()", () => {
+    expect(pod("solve(x+y=3, x-y=1)", "Results")!.text).toContain("x = 2");
+    expect(pod("solve(x+y=3,x-y=1)", "Results")!.text).toContain("x = 2");
+    expect(evaluate("solve(x+y=3)").ok).toBe(false);
+    expect(evaluate("solve(x^2=1)").ok).toBe(false);
+  });
+  test("x^x pod structure", () => {
+    expect(titles("x^x").slice(0, 4)).toEqual([
+      "Input",
+      "Plots",
+      "Roots",
+      "Properties as a real function",
+    ]);
+    expect(evaluate("x^x").pods[0]!.tex).toBe("x^{x}");
+    expect(evaluate("(x^x)^x").pods[0]!.tex).toContain("\\left(x^{x}\\right)^{x}");
+    expect(evaluate("e^x").ok).toBe(true);
+  });
+});
+
+describe("evaluate pods: equations", () => {
+  test("linear and quadratic, numeric and symbolic", () => {
+    expect(pod("2x+4=0", "Results")!.text).toBe("x = -2");
+    expect(pod("2x=0", "Results")!.text).toBe("x = 0");
+    expect(pod("ax+b=0", "Results")!.text).toContain("assuming a != 0");
+    expect(pod("ax^2+bx+c=0", "Results")!.tex).toContain("\\sqrt{b^{2} - 4ac}");
+    expect(pod("x^2+2x+1=0", "Results")!.text).toBe("x = -1");
+    expect(pod("x^2-1=0", "Results")).toBeDefined();
+  });
+  test("cubic, quartic, quintic", () => {
+    expect(pod("x^3-6x^2+11x-6=0", "Results")!.text).toBe("x = 1, x = 2, x = 3");
+    expect(pod("ax^3+bx^2+cx+d=0", "Results")!.text).toContain("assuming a != 0");
+    expect(pod("ax^4+bx^3+cx^2+dx+e=0", "Results")!.text).toContain("Ferrari");
+    expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Results")!.text).toContain("Abel-Ruffini");
+    expect(pod("x^5-x=0", "Results")!.text).toContain("0");
+  });
+});
+
+describe("evaluate pods: factorial and errors", () => {
+  test("small factorial expands exactly", () => {
+    expect(pod("10!", "Expanded form")!.text).toBe("3628800");
+  });
+  test("huge factorial pods, no factorial-function note", () => {
+    const r = evaluate("(10^100)!");
+    expect(r.ok).toBe(true);
+    expect(r.pods.map((p) => p.title)).toEqual([
+      "Input",
+      "Power of 10 representation",
+      "First few digits",
+      "Number length",
+      "Number of trailing zeroes",
+      "Last non-zero digits",
+    ]);
+    expect(JSON.stringify(r)).not.toContain("factorial function");
+    expect(r.pods[2]!.text.startsWith("162940433245")).toBe(true);
+    expect(r.pods[3]!.text.startsWith("995657055180967481723")).toBe(true);
+    expect(r.pods.at(-1)!.text.endsWith("735616")).toBe(true);
+    expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
+    for (const s of ["(10^100)!", "10!"]) {
+      expect(evaluate(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
+    }
+  });
+  test("errors are JSON, never thrown", () => {
+    for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
+      const r = evaluate(bad);
+      expect(r.ok, bad).toBe(false);
+      expect(r.pods[0]!.title).toBe("Error");
+      expect(typeof r.error).toBe("string");
+    }
+  });
+  test("result is plain JSON and schema-valid", () => {
+    for (const s of ["x^2-1", "12", "sin(x)", "(10^100)!", "ax^3+bx^2+cx+d=0", ""]) {
+      const r = evaluate(s);
+      expect(JSON.parse(JSON.stringify(r))).toEqual(r);
+      expect(parseCasResult(r)).toEqual(r);
+    }
+  });
+  test("property: evaluate always returns schema-valid JSON", () => {
+    const polyText = fc
+      .array(fc.integer({ min: -5, max: 5 }), { minLength: 1, maxLength: 5 })
+      .map((cs) => cs.map((c, i) => `(${c})*x^${i}`).join("+"));
+    fc.assert(
+      fc.property(polyText, (a) => {
+        const r = evaluate(a);
+        return r.ok && parseCasResult(r).ok;
+      }),
+      { numRuns: 100 },
+    );
+  });
+  test("never freezes on hostile input", () => {
+    const inputs = [
+      "(10^10^10)!",
+      "9^9^9^9",
+      "(".repeat(500) + "x" + ")".repeat(500),
+      "(x+1)^100000",
+      "((((((((((x))))))))))^999",
+      "1/0",
+      "x^^2",
+      "",
+      "!!!",
+      "(10^100000)!",
+      "999999999999999999999999999999^999999999",
+      "sqrt(",
+      "x+".repeat(400),
+    ];
+    for (const s of inputs) {
+      const t0 = Date.now();
+      const r = evaluate(s);
+      expect(Date.now() - t0, `too slow: ${s.slice(0, 40)}`).toBeLessThan(5000);
+      expect(r.pods.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
