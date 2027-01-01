@@ -206,14 +206,15 @@ describe("evaluate pods: factorial and errors", () => {
       "Input",
       "Power of 10 representation",
       "First few digits",
-      "Number length",
-      "Number of trailing zeroes",
+      "Last few digits",
       "Last non-zero digits",
+      "Number length",
     ]);
     expect(JSON.stringify(r)).not.toContain("factorial function");
     expect(r.pods[2]!.text.startsWith("162940433245")).toBe(true);
-    expect(r.pods[3]!.text.startsWith("995657055180967481723")).toBe(true);
-    expect(r.pods.at(-1)!.text.endsWith("735616")).toBe(true);
+    expect(r.pods[3]!.text).toMatch(/^\.\.\.000000 \(approx\. 2\.\d{5}e99 trailing zeroes\)$/);
+    expect(r.pods[4]!.text.endsWith("735616")).toBe(true);
+    expect(r.pods.at(-1)!.text.startsWith("995657055180967481723")).toBe(true);
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
     for (const s of ["(10^100)!", "10!"]) {
       expect(evaluate(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);

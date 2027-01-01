@@ -37,9 +37,9 @@ describe("m.evaluate", () => {
       "Input",
       "Power of 10 representation",
       "First few digits",
-      "Number length",
-      "Number of trailing zeroes",
+      "Last few digits",
       "Last non-zero digits",
+      "Number length",
     ]);
     // the result is plain JSON, exactly what the SPA renders
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);

@@ -384,6 +384,9 @@ function evaluateInner(input) {
                 const info = factorialInfo(n);
                 const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
                 const fd = factorialDigits(n);
+                const zeros = info.trailingZeros.toString();
+                const zerosSci = `${zeros[0]}.${zeros.slice(1, 6)}`;
+                const zerosExp = zeros.length - 1;
                 return {
                     ok: true,
                     pods: [
@@ -399,19 +402,19 @@ function evaluateInner(input) {
                             text: `${fd.firstDigits}...`,
                         },
                         {
-                            title: "Number length",
-                            tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
-                            text: `${fd.numberLength} digits`,
-                        },
-                        {
-                            title: "Number of trailing zeroes",
-                            tex: `${info.trailingZeros}`,
-                            text: `${info.trailingZeros}`,
+                            title: "Last few digits",
+                            tex: `\\ldots 000000\\ \\left(\\approx ${zerosSci} \\times 10^{${zerosExp}}\\ \\text{trailing zeroes}\\right)`,
+                            text: `...000000 (approx. ${zerosSci}e${zerosExp} trailing zeroes)`,
                         },
                         {
                             title: "Last non-zero digits",
                             tex: `\\ldots ${lastDigits}`,
                             text: `...${lastDigits}`,
+                        },
+                        {
+                            title: "Number length",
+                            tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
+                            text: `${fd.numberLength} digits`,
                         },
                     ],
                 };
