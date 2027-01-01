@@ -17,6 +17,8 @@ m.expand("(a+b)^2"); // "a^2 + 2ab + b^2"
 m.factor("x^2-1"); // "\\left(x - 1\\right)\\left(x + 1\\right)" (TeX, or null)
 m.differentiate("x^3"); // "3x^2"
 m.integrate("x^2"); // "1/3x^3 + C"
+m.eigenvalues("[[2,1],[1,2]]"); // [{ text: "1", ... }, { text: "3", ... }]
+m.eigenvectors("[[2,1],[1,2]]"); // eigenvalue/eigenvector pairs
 m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 ```
 
@@ -32,23 +34,46 @@ m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 }
 ```
 
-Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), only for the main variable: the alphabetically first of `t, u, v, w, x, y, z` that occurs in the expression (so `(x+y)^3` differentiates with respect to `x` alone), falling back to the alphabetically first variable present when none of those occurs. Equations with symbolic coefficients are solved assuming the leading coefficient is nonzero and stating that assumption in the result: linear and quadratic by formula (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`), cubic by Cardano's formula with the auxiliary quantities `alpha = b/a`, `beta = c/a`, `gamma = d/a`, `p`, `q`, `Delta`, `u`, `v` defined before the three roots. Numeric coefficients get exact rational roots first (a numeric cubic with no rational root uses Cardano with exact rational `p`, `q`, `Delta`). The quartic formula (Ferrari) is not implemented, and degree 5 or higher has no general solution by radicals (Abel–Ruffini); both are stated in the result. Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
+Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), only for the main variable: the alphabetically first of `t, u, v, w, x, y, z` that occurs in the expression (so `(x+y)^3` differentiates with respect to `x` alone), falling back to the alphabetically first variable present when none of those occurs. Equations with symbolic coefficients are solved assuming the leading coefficient is nonzero and stating that assumption in the result: linear and quadratic by formula (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`), cubic by Cardano's formula written out in full. No auxiliary variables are introduced: each of the at most three roots is written as `x = ...` using only the coefficients present in the input (for `ax^3+bx^2+cx+d=0`, only `a`, `b`, `c`, `d`, numbers, arithmetic and radicals; the primitive cube roots of unity appear as `(-1 ± sqrt(-3))/2`), however long the expression becomes. Numeric coefficients get exact rational roots first, and a numeric cubic with no rational root uses the same written-out Cardano form. The quartic formula (Ferrari) is not implemented, and degree 5 or higher has no general solution by radicals (Abel–Ruffini); both are stated in the result. Matrices are written `[[1,2],[3,4]]` (square, at most 4x4) and get determinant, trace, characteristic polynomial, eigenvalues and eigenvectors pods: numeric 2x2 and 3x3 matrices exactly (rational roots first, then the quadratic formula or written-out Cardano), symbolic 2x2 matrices by the trace/determinant formula in the entries themselves, symbolic 3x3 eigenvalues written out from the characteristic coefficients. Eigenvectors for rational eigenvalues are an exact rational nullspace basis (free variable set to 1, geometric multiplicity stated when it is smaller than the algebraic multiplicity); for irrational or complex eigenvalues, an adjugate column of `A - lambda I` with the eigenvalue expression substituted, not normalized. `m.eigen(input)` returns the same data structured, with numeric approximations for numeric matrices; `m.eigenvalues` and `m.eigenvectors` return the respective parts. Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
 
 ## Layout
 
 - `packages/m/` — the `m` module (private npm package, workspace member)
-  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `parse`)
+  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `eigen`, `eigenvalues`, `eigenvectors`, `parse`)
   - `src/parser.ts`, `src/ast.ts` — M language parser and AST
   - `src/rat.ts`, `src/poly.ts`, `src/polyops.ts`, `src/convert.ts`, `src/factor.ts` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization
   - `src/factorial.ts` — huge-factorial digit algorithms
   - `src/evaluate.ts`, `src/pods.ts` — result pods (the `m.evaluate` JSON)
-  - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic, symbolic coefficients)
+  - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic written out in full, symbolic coefficients)
+  - `src/matrix.ts` — matrices `[[1,2],[3,4]]`: determinant, characteristic polynomial, eigenvalues/eigenvectors
   - `src/symbolic.ts`, `src/values.ts`, `src/tex.ts`, `src/budget.ts` — calculus/simplification, exact/approximate values, TeX generation, computation budgets
   - `src/schema.ts` — zod schema for the `m.evaluate` JSON (`casResultSchema`); `evaluate` validates its own output
   - `dist/` — built JS + type declarations (`pnpm run build:m`)
 - `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`); `src/state.ts` is its xstate state machine (idle/computing/done/error), `src/styles.css` its tailwind stylesheet
 - `packages/m/test/` — the `m` module's vitest unit/property tests, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`); they import the `m` sources directly and run standalone with `pnpm --filter m test`, with no dependency on the SPA
 - `test/` — SPA tests only (the xstate state machine); `e2e/` — playwright E2E tests
+
+## Layers
+
+1. **`m` module** (`packages/m/`, public API in `src/m.ts` / `src/index.ts`)
+   - No DOM, UI, or MathJax dependency. Pure TypeScript + `bigint`, usable from local Node.js via `import m from "m"` (workspace member; built JS + type declarations in `packages/m/dist/`). `m` is the formal name, not a placeholder: friendly method names on the one-letter class `m`.
+   - Parser (`parser.ts`, `ast.ts`): natural mathematical notation to an AST (`Ast`). Exact arithmetic (`rat.ts`): `Rat`, rational numbers on `bigint`. Symbolic algebra (`poly.ts`, `polyops.ts`, `convert.ts`, `factor.ts`): multivariate polynomials (`Poly`) over the rationals — expansion, factorization, division, GCD, derivatives, integrals.
+   - Huge-factorial analysis (`factorial.ts`) without materializing the number. Every operation is budgeted (`budget.ts`); no input can freeze the caller, and public entry points reset the budget per call.
+   - `m.evaluate(input)` returns Wolfram Alpha-style pods as plain JSON, validated against the zod schema in `src/schema.ts` (`casResultSchema`, also exported for consumers). TeX generation (`tex.ts`) lives in the core because it is a property of the expression, not of the renderer; rendering (MathJax, Neo Euler font) lives in the SPA.
+2. **Static SPA** (`index.html`, `src/main.ts`, `src/worker.ts`)
+   - A wrapper around `m.evaluate`: the input box sends its text to a Web Worker, the worker calls `m.evaluate(...)`, and the SPA renders the returned JSON pods. It adds no computation of its own.
+   - Computation runs in a Web Worker with a hard timeout; the worker is terminated and respawned on timeout. UI state (idle/computing/done/error) is an xstate machine (`src/state.ts`); styling is tailwind (`src/styles.css`, built to `dist/styles.css`). The page title shows the input, e.g. `(10^100)! - Math`.
+
+The two layers are loosely coupled through the workspace dependency `"m": "workspace:*"`: the SPA imports only the public API of `m`, and `m` knows nothing about the SPA.
+
+## Toward a Turing-complete pseudolanguage
+
+The core is structured so it can grow into an interpreter without rewriting the algebra:
+
+- **Expressions** are already a separate AST (`Ast`) with a parser, a simplifier (`simplifyAst`), and evaluators (`toPoly`, `intValue`, `approxValue`). A statement layer (assignment, sequencing, `if`, loops) can be added as new AST node kinds beside expressions.
+- **Environment**: variables are currently free symbols in `Poly`. An environment mapping names to values (numbers, polynomials, functions) can be threaded through evaluation without changing the polynomial representation.
+- **Evaluator separation**: parsing, symbolic evaluation, numeric evaluation, and TeX generation are separate functions over the same AST, so a pseudolanguage evaluator can reuse all of them.
+- **Budgets**: the existing computation budget is the natural place for step limits in a Turing-complete language, keeping the "never freezes" guarantee.
 
 ## Development
 
@@ -69,7 +94,7 @@ pnpm run typecheck    # TypeScript 7
 pnpm exec nx run-many -t build   # same tasks through nx (math, m projects)
 ```
 
-Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but not run: it is heavy, so it stays opt-in and local.
+The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise. The repository root `test/` holds only the SPA tests (the xstate state machine); `pnpm test` at the root runs both suites, and `pnpm run test:coverage` reports v8 coverage. `pnpm run test:e2e` runs the playwright E2E tests in `e2e/` against a locally served build. Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but deliberately not run: it is heavy, so it stays opt-in and local. `pnpm run lint` (oxlint), `pnpm run format:check` (oxfmt), `pnpm run knip`, and `pnpm run typecheck` (TypeScript 7) cover static checks; nx runs the same tasks per project (`math`, `m`).
 
 ## Input language (formal language only)
 
@@ -85,7 +110,9 @@ factor   := ("-" | "+") factor | postfix ("^" factor)?
 postfix  := atom "!"*
 atom     := number | variable | "pi" | "(" expression ")"
           | function "(" arguments ")"
-          | "[[" rows "]]"            (matrix)
+          | "[[" rows "]]"            (matrix: rows of comma-separated
+                                       entries, square, at most 4x4,
+                                       e.g. [[1,2],[3,4]])
 function := sqrt | sin | cos | tan | exp | log | ln | abs
           | gcd | lcm | binom | sum | product | limit
           | factor | expand | differentiate | integrate | solve
