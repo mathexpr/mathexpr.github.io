@@ -27,15 +27,11 @@ const FUNCTIONS = new Set([
 export function parse(input) {
     if (input.length > MAX_INPUT)
         throw new CasError("input too long");
-    const s = input
-        .replaceAll("−", "-")
-        .replaceAll("×", "*")
-        .replaceAll("·", "*")
-        .replaceAll("÷", "/")
-        .replaceAll("π", "pi")
-        .replaceAll("ζ", "zeta")
-        .replaceAll("{", "(")
-        .replaceAll("}", ")");
+    // The M language is ASCII-only for now: any non-ASCII character
+    // (e.g. a Greek letter) is ill-defined input, not notation.
+    if (/[^\x00-\x7F]/.test(input))
+        throw new CasError("non-ASCII input is not part of the M language");
+    const s = input.replaceAll("{", "(").replaceAll("}", ")");
     let pos = 0;
     const peek = () => s[pos] ?? "";
     const skip = () => {

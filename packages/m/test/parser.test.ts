@@ -22,11 +22,13 @@ describe("parse", () => {
     }
     expect(parse("sin(x)").t).toBe("call");
   });
-  test("unicode notation is normalized", () => {
-    expect(parse("2π").t).toBe("mul");
-    expect(parse("3×4").t).toBe("mul");
-    expect(parse("6÷2").t).toBe("div");
-    expect(parse("−x").t).toBe("neg");
+  test("non-ASCII input is ill-defined (the M language is ASCII-only)", () => {
+    expect(() => parse("ζ(2)")).toThrow(CasError);
+    expect(() => parse("2π")).toThrow(CasError);
+    expect(() => parse("3×4")).toThrow(CasError);
+    expect(() => parse("6÷2")).toThrow(CasError);
+    expect(() => parse("−x")).toThrow(CasError);
+    expect(parse("zeta(2)").t).toBe("call");
   });
   test("rejects bad input", () => {
     expect(() => parse(")(")).toThrow(CasError);

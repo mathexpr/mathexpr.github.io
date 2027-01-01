@@ -126,7 +126,9 @@ var FUNCTIONS = new Set([
 function parse(input) {
   if (input.length > MAX_INPUT)
     throw new CasError("input too long");
-  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*").replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("ζ", "zeta").replaceAll("{", "(").replaceAll("}", ")");
+  if (/[^\x00-\x7F]/.test(input))
+    throw new CasError("non-ASCII input is not part of the M language");
+  const s = input.replaceAll("{", "(").replaceAll("}", ")");
   let pos = 0;
   const peek = () => s[pos] ?? "";
   const skip = () => {
