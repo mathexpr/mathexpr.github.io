@@ -70,6 +70,11 @@ function run(query) {
   };
   w.postMessage(query);
 }
+function updateTitle() {
+  const q = input.value.trim();
+  document.title = q ? `${q} - Math` : "Math";
+}
+input.addEventListener("input", updateTitle);
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
@@ -83,3 +88,4 @@ if (initial) {
   input.value = initial;
   run(initial);
 }
+updateTitle();
