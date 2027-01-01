@@ -32,7 +32,7 @@ m.evaluate("(10^100)!");  // JSON result pods, exactly what the SPA displays
 }
 ```
 
-Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
+Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), for every variable of an algebraic polynomial. Equations with symbolic coefficients are solved by the quadratic formula (or the linear analogue), assuming the leading coefficient is nonzero and stating that assumption in the result (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`). Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
 
 ## Layout
 
