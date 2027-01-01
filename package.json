@@ -1,13 +1,21 @@
 {
   "name": "math",
   "private": true,
-  "scripts": {
-    "build": "bun build src/main.ts src/worker.ts --outdir dist --target browser",
-    "test": "node --test test/cas.test.ts"
-  },
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:m": "bun run --cwd packages/m build",
+    "build": "bun run build:m && bun build src/main.ts src/worker.ts --outdir dist --target browser",
+    "test": "bun run build:m && node --test test/cas.test.ts test/m.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
   },
-  "main": "./src/index.ts"
+  "dependencies": {
+    "m": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.1.2"
+  }
 }

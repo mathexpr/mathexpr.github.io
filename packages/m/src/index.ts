@@ -1,0 +1,35 @@
+// Public API of the m module: the M language implementation.
+//
+// The friendly entry point is the default export, class m:
+//
+//   import m from "m";
+//   m.expand("(a+b)^2");
+//   m.evaluate("(10^100)!");
+//
+// The named exports below are the lower-level building blocks (parser,
+// exact rationals, polynomials, factorization, factorial analysis)
+// for consumers that need them directly. This module has no DOM, UI,
+// or MathJax dependency; the static SPA is only one possible consumer.
+
+export { m, m as default } from "./m.ts";
+
+export { CasError } from "./budget.ts";
+export { Rat } from "./rat.ts";
+export { Poly } from "./poly.ts";
+export { parse } from "./parser.ts";
+export { astTex } from "./tex.ts";
+export { simplifyAst, astDerivative } from "./symbolic.ts";
+export { toPoly } from "./convert.ts";
+export { polyDivide, polyGcd } from "./polyops.ts";
+export { factorTex } from "./factor.ts";
+export { intValue, approxValue } from "./values.ts";
+export {
+  factorialInfo,
+  factorialDigits,
+  lastNonZeroDigitOfFactorial,
+  lastNonZeroDigitsOfFactorial,
+} from "./factorial.ts";
+export { evaluate } from "./evaluate.ts";
+export type { Ast } from "./ast.ts";
+export type { Pod, CasResult } from "./evaluate.ts";
+export type { FactorialInfo } from "./factorial.ts";

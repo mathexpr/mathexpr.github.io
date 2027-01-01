@@ -1,0 +1,164 @@
+import { substitute } from "./ast.js";
+import { CasError, tick } from "./budget.js";
+import { monoKey, parseKey, Poly } from "./poly.js";
+import { polyDivide, polyGcd } from "./polyops.js";
+import { bgcd, R1, Rat } from "./rat.js";
+import { factorialBig, intValue, isqrt } from "./values.js";
+// ---------- AST -> polynomial (when possible) ----------
+export function toPoly(a) {
+    tick();
+    switch (a.t) {
+        case "num": return Poly.constant(a.v);
+        case "var": return Poly.variable(a.name);
+        case "neg": return toPoly(a.a).neg();
+        case "add": return toPoly(a.a).add(toPoly(a.b));
+        case "sub": return toPoly(a.a).sub(toPoly(a.b));
+        case "mul": return toPoly(a.a).mul(toPoly(a.b));
+        case "div": {
+            const num = toPoly(a.a), den = toPoly(a.b);
+            const dc = den.constantValue();
+            if (dc !== null)
+                return num.scale(R1.div(dc));
+            const q = polyDivide(num, den);
+            if (q !== null)
+                return q;
+            // monomial denominator: shift exponents
+            if (den.terms.size === 1) {
+                const [[dk, dc2]] = [...den.terms.entries()];
+                const dm = parseKey(dk);
+                const p = new Poly();
+                for (const [k, c] of num.terms) {
+                    const m = parseKey(k);
+                    for (const [v, e] of dm) {
+                        const ne = (m.get(v) ?? 0) - e;
+                        if (ne < 0)
+                            throw new CasError("not a polynomial (negative exponent)");
+                        m.set(v, ne);
+                    }
+                    p.terms.set(monoKey(m), c.div(dc2));
+                }
+                return p;
+            }
+            throw new CasError("not a polynomial (division by a polynomial)");
+        }
+        case "pow": {
+            const e = toPoly(a.b).constantValue();
+            if (e === null || e.d !== 1n) {
+                // symbolic power of an atom, e.g. x^y or 2^x: keep as an atom
+                return Poly.variable(atomName(a));
+            }
+            const k = Number(e.n);
+            if (!Number.isSafeInteger(k))
+                throw new CasError("exponent too large");
+            if (k >= 0)
+                return toPoly(a.a).pow(k);
+            const base = toPoly(a.a);
+            const bc = base.constantValue();
+            if (bc !== null)
+                return Poly.constant(bc.pow(k));
+            return toPoly({ t: "div", a: { t: "num", v: R1 }, b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } } });
+        }
+        case "fact": {
+            const v = intValue(a.a);
+            if (v !== null) {
+                if (v < 0n)
+                    throw new CasError("factorial of a negative integer");
+                if (v <= 5000n)
+                    return Poly.constant(new Rat(factorialBig(v)));
+                throw new CasError("factorial too large for exact expansion");
+            }
+            return Poly.variable(atomName(a));
+        }
+        case "call": {
+            if ((a.name === "sum" || a.name === "product") && a.args?.length === 4) {
+                const [body, varAst, loAst, hiAst] = a.args;
+                if (varAst.t !== "var")
+                    throw new CasError("sum variable must be a variable");
+                const lo = intValue(loAst), hi = intValue(hiAst);
+                if (lo === null || hi === null)
+                    throw new CasError("sum bounds must be integers");
+                if (hi - lo > 100000n || hi < lo - 1n)
+                    throw new CasError("sum range too large");
+                let acc = a.name === "sum" ? Poly.zero() : Poly.constant(R1);
+                for (let k = lo; k <= hi; k++) {
+                    tick(10);
+                    const term = toPoly(substitute(body, varAst.name, { t: "num", v: new Rat(k) }));
+                    acc = a.name === "sum" ? acc.add(term) : acc.mul(term);
+                }
+                return acc;
+            }
+            if (a.name === "gcd" && a.args?.length === 2) {
+                const pa = toPoly(a.args[0]), pb = toPoly(a.args[1]);
+                if (pa.variables().length || pb.variables().length) {
+                    const g = polyGcd(pa, pb);
+                    if (g)
+                        return g;
+                }
+            }
+            if (["gcd", "lcm", "binom"].includes(a.name) && a.args) {
+                const vals = a.args.map(intValue);
+                if (vals.every((v) => v !== null)) {
+                    if (a.name === "gcd")
+                        return Poly.constant(new Rat(vals.reduce((x, y) => bgcd(x, y), 0n)));
+                    if (a.name === "lcm")
+                        return Poly.constant(new Rat(vals.reduce((x, y) => x === 0n || y === 0n ? 0n : x / bgcd(x, y) * (y < 0n ? -y : y), 1n)));
+                    const [n, k] = vals;
+                    if (k < 0n || k > n)
+                        return Poly.zero();
+                    if (n > 100000n)
+                        throw new CasError("binomial too large");
+                    let r = 1n;
+                    const kk = k > n - k ? n - k : k;
+                    for (let i = 1n; i <= kk; i++) {
+                        tick();
+                        r = r * (n - kk + i) / i;
+                    }
+                    return Poly.constant(new Rat(r));
+                }
+            }
+            if (a.name === "sqrt") {
+                const v = toPoly(a.a).constantValue();
+                if (v !== null) {
+                    const rn = isqrt(v.n), rd = isqrt(v.d);
+                    if (v.n >= 0n && rn * rn === v.n && rd * rd === v.d)
+                        return Poly.constant(new Rat(rn, rd));
+                }
+                if (v !== null && v.n > 0n) {
+                    // extract square factors from numerator and denominator
+                    const extract = (n) => {
+                        let out = 1n, rest = n;
+                        for (let i = 2n; i * i <= rest && i < 100000n; i++) {
+                            tick();
+                            while (rest % (i * i) === 0n) {
+                                rest /= i * i;
+                                out *= i;
+                            }
+                        }
+                        return [out, rest];
+                    };
+                    const [on, rn] = extract(v.n);
+                    const [od, rd] = extract(v.d);
+                    if (rn === 1n && rd === 1n)
+                        return Poly.constant(new Rat(on, od));
+                    const coeff = new Rat(on, od * rd);
+                    const inside = rn * rd;
+                    return Poly.variable(`sqrt(${inside})`).scale(coeff);
+                }
+                return Poly.variable(`sqrt(${toPoly(a.a).toString()})`);
+            }
+            return Poly.variable(atomName(a));
+        }
+    }
+}
+function atomName(a) {
+    // stable printable name for non-polynomial atoms
+    switch (a.t) {
+        case "var": return a.name;
+        case "num": return a.v.toString();
+        case "call": return `${a.name}(${atomName(a.a)})`;
+        case "fact": return `(${atomName(a.a)})!`;
+        case "pow": return `(${atomName(a.a)})^(${atomName(a.b)})`;
+        case "neg": return `-(${atomName(a.a)})`;
+        default: return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
+    }
+}

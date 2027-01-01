@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parse, toPoly, factorTex, factorialInfo, lastNonZeroDigitOfFactorial, evaluate } from "../src/cas.ts";
+import { parse, toPoly, factorTex, factorialInfo, lastNonZeroDigitOfFactorial, evaluate } from "m";
 
 const expand = (s: string): string => toPoly(parse(s)).toString();
 
@@ -164,7 +164,7 @@ test("LaTeX generation does not break", () => {
 });
 
 test("last non-zero digits (plural) match brute force", async () => {
-  const { lastNonZeroDigitsOfFactorial } = await import("../src/cas.ts");
+  const { lastNonZeroDigitsOfFactorial } = await import("m");
   let f = 1n;
   for (let n = 0; n <= 200; n++) {
     if (n > 0) f *= BigInt(n);

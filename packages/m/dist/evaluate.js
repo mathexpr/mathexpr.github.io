@@ -1,0 +1,497 @@
+// Wolfram Alpha-style result pods: the JSON returned by m.evaluate().
+// The SPA renders exactly this JSON; it adds no computation of its own.
+import { substitute } from "./ast.js";
+import { CasError, resetBudget, tick } from "./budget.js";
+import { toPoly } from "./convert.js";
+import { factorTex, findRationalRoot } from "./factor.js";
+import { factorialDigits, factorialInfo, lastNonZeroDigitsOfFactorial, } from "./factorial.js";
+import { decimalToRat, parse } from "./parser.js";
+import { monoKey, parseKey, Poly } from "./poly.js";
+import { polyDivide } from "./polyops.js";
+import { R0, R1, Rat } from "./rat.js";
+import { astDerivative, quadraticRoots, simplifyAst } from "./symbolic.js";
+import { astTex } from "./tex.js";
+import { approxValue, intValue } from "./values.js";
+export function evaluate(input) {
+    resetBudget();
+    try {
+        const solveM = /^solve\((.+)\)$/i.exec(input.trim());
+        if (solveM) {
+            const parts = [];
+            let depth = 0, cur = "";
+            for (const ch of solveM[1]) {
+                if (ch === "(")
+                    depth++;
+                if (ch === ")")
+                    depth--;
+                if (ch === "," && depth === 0) {
+                    parts.push(cur);
+                    cur = "";
+                }
+                else
+                    cur += ch;
+            }
+            parts.push(cur);
+            const eqs = parts.map((part) => {
+                const i = part.indexOf("=");
+                if (i < 0)
+                    throw new CasError("solve expects equations");
+                return toPoly(parse(part.slice(0, i))).sub(toPoly(parse(part.slice(i + 1))));
+            });
+            const vars = [...new Set(eqs.flatMap((e) => e.variables()))].filter((v) => /^[a-zA-Z]$/.test(v)).sort();
+            if (vars.length !== eqs.length || vars.length > 4)
+                throw new CasError("solve needs as many equations as variables (max 4)");
+            // Gaussian elimination over the rationals (linear systems)
+            const rows = eqs.map((e) => {
+                if (e.degree() > 1)
+                    throw new CasError("solve handles linear systems");
+                return [...vars.map((v) => {
+                        let c = R0;
+                        for (const [k, coeff] of e.terms)
+                            if (parseKey(k).get(v) === 1)
+                                c = coeff;
+                        return c;
+                    }), (e.terms.get("") ?? R0).neg()];
+            });
+            const n = vars.length;
+            for (let col = 0, row = 0; col < n && row < n; col++, row++) {
+                let piv = row;
+                while (piv < n && rows[piv][col].isZero())
+                    piv++;
+                if (piv === n)
+                    throw new CasError("system is singular");
+                [rows[row], rows[piv]] = [rows[piv], rows[row]];
+                const pv = rows[row][col];
+                rows[row] = rows[row].map((x) => x.div(pv));
+                for (let r = 0; r < n; r++) {
+                    if (r === row || rows[r][col].isZero())
+                        continue;
+                    const f = rows[r][col];
+                    rows[r] = rows[r].map((x, j) => x.sub(f.mul(rows[row][j])));
+                }
+            }
+            const sol = vars.map((v, i) => `${v} = ${rows[i][n].tex()}`).join(",\\quad ");
+            return { ok: true, pods: [
+                    { title: "Input interpretation", tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "), text: input.trim() },
+                    { title: "Results", tex: sol, text: sol },
+                ] };
+        }
+        const mat = /^\[\[(.+)\]\]$/.exec(input.trim());
+        if (mat) {
+            const rows = mat[1].split(/\]\s*,\s*\[/).map((r) => r.split(",").map((e) => toPoly(parse(e.trim()))));
+            const n = rows.length;
+            if (rows.some((r) => r.length !== n) || n > 4)
+                throw new CasError("matrix must be square, at most 4x4");
+            const texMat = (m) => `\\begin{pmatrix}${m.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
+            const pods = [{ title: "Input interpretation", tex: texMat(rows), text: input.trim() }];
+            const det = (m) => {
+                if (m.length === 1)
+                    return m[0][0];
+                let acc = Poly.zero();
+                for (let j = 0; j < m.length; j++) {
+                    tick();
+                    const minor = m.slice(1).map((r) => r.filter((_, k) => k !== j));
+                    const term = m[0][j].mul(det(minor));
+                    acc = j % 2 ? acc.sub(term) : acc.add(term);
+                }
+                return acc;
+            };
+            const d = det(rows);
+            pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
+            if (n === 2) {
+                const [[a, b], [c, e]] = rows;
+                const dc = d.constantValue();
+                if (dc !== null && !dc.isZero()) {
+                    const inv = [[e, b.neg()], [c.neg(), a]].map((r) => r.map((x) => x.scale(R1.div(dc))));
+                    pods.push({ title: "Inverse", tex: texMat(inv), text: "inverse matrix" });
+                }
+                const trace = a.add(e);
+                pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+            }
+            return { ok: true, pods };
+        }
+        const body = input.trim();
+        const eq = body.indexOf("=");
+        if (eq > 0) {
+            const lhs = parse(body.slice(0, eq)), rhs = parse(body.slice(eq + 1));
+            const diff = toPoly(lhs).sub(toPoly(rhs));
+            const pods = [
+                { title: "Input interpretation", tex: `${astTex(lhs)} = ${astTex(rhs)}`, text: body },
+                { title: "Expanded form", tex: `${diff.tex()} = 0`, text: `${diff.toString()} = 0` },
+            ];
+            const f = factorTex(diff);
+            if (f)
+                pods.push({ title: "Factored form", tex: `${f} = 0`, text: f });
+            const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v));
+            if (vars.length === 1) {
+                const roots = quadraticRoots(diff, vars[0])
+                    ?? (diff.degree() === 1 ? `${vars[0]} = ${diff.terms.get("").neg().div(diff.sortedTerms()[0][1]).tex()}` : null);
+                if (roots)
+                    pods.push({ title: "Results", tex: roots, text: roots });
+            }
+            return { ok: true, pods };
+        }
+        const ast = parse(body);
+        if (ast.t === "call" && ["factor", "expand", "differentiate", "integrate"].includes(ast.name)) {
+            const poly = toPoly(ast.a);
+            const resultTex = ast.name === "factor" ? (factorTex(poly) ?? poly.tex())
+                : ast.name === "differentiate" ? astTex(simplifyAst(astDerivative(ast.a, "x")))
+                    : ast.name === "integrate" ? `${poly.integral("x").tex()} + C`
+                        : poly.tex();
+            const pods = ast.name === "integrate"
+                ? [{ title: "Indefinite integral", tex: resultTex, text: resultTex }]
+                : [
+                    { title: "Input interpretation", tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`, text: input.trim() },
+                    { title: "Result", tex: resultTex, text: resultTex },
+                ];
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
+            if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
+                const points = [];
+                for (let i = 0; i <= 100; i++) {
+                    const x = -5 + i / 10;
+                    let y = 0;
+                    for (const [k, c] of poly.terms)
+                        y += c.toNumber() * x ** (parseKey(k).get(vars[0]) ?? 0);
+                    if (Number.isFinite(y) && Math.abs(y) < 1e6)
+                        points.push({ x, y });
+                }
+                pods.push({ title: "Plots", tex: `y = ${poly.tex()}`, text: `plot of y = ${poly.toString()}`, plot: points });
+            }
+            return { ok: true, pods };
+        }
+        const pods = [{ title: "Input interpretation", tex: astTex(ast), text: input.trim() }];
+        // huge factorial: (10^100)! and friends
+        if (ast.t === "fact") {
+            const n = intValue(ast.a);
+            if (n !== null && n > 5000n) {
+                const info = factorialInfo(n);
+                const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
+                const fd = factorialDigits(n);
+                const mantissa = `${fd.firstDigits[0]}.${fd.firstDigits.slice(1)}`;
+                const exponent = fd.numberLength - 1n;
+                return { ok: true, pods: [
+                        { title: "Input", tex: `${astTex(ast)} \\quad \\text{(n! is the factorial function)}`, text: input.trim() },
+                        { title: "Power of 10 representation",
+                            tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
+                            text: `10^(10^${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)})` },
+                        { title: "First few digits", tex: `${fd.firstDigits}\\ldots`, text: `${fd.firstDigits}...` },
+                        { title: "Number length",
+                            tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
+                            text: `${fd.numberLength} digits` },
+                        { title: "Number of trailing zeroes", tex: `${info.trailingZeros}`, text: `${info.trailingZeros}` },
+                        { title: "Last non-zero digits", tex: `\\ldots ${lastDigits}`, text: `...${lastDigits}` },
+                    ] };
+            }
+        }
+        if (ast.t === "call" && ast.name === "limit" && ast.args?.length === 3) {
+            const [body, varAst, atAst] = ast.args;
+            if (varAst.t === "var") {
+                const at = approxValue(atAst);
+                if (at !== null) {
+                    const vals = [];
+                    for (const h of [1e-4, 1e-6, 1e-8]) {
+                        for (const sgn of [1, -1]) {
+                            const v = approxValue(substitute(body, varAst.name, { t: "num", v: decimalToRat(String(at + sgn * h)) }));
+                            if (v !== null)
+                                vals.push(v);
+                        }
+                    }
+                    if (vals.length) {
+                        const est = vals[vals.length - 1];
+                        pods.push({ title: "Limit (approx.)", tex: `${est.toPrecision(10)}`, text: `${est}` });
+                    }
+                }
+            }
+            return { ok: true, pods };
+        }
+        if (ast.t === "div") {
+            try {
+                const num = toPoly(ast.a), den = toPoly(ast.b);
+                const vars = [...new Set([...num.variables(), ...den.variables()])];
+                if (vars.length === 1 && num.degree() < den.degree()) {
+                    const v = vars[0];
+                    // roots of denominator via rational root search on a copy
+                    const roots = [];
+                    let rest = den;
+                    for (;;) {
+                        const r = findRationalRoot((() => {
+                            const arr = Array.from({ length: rest.degree() + 1 }, () => R0);
+                            for (const [k, c] of rest.terms)
+                                arr[parseKey(k).get(v) ?? 0] = c;
+                            return arr;
+                        })());
+                        if (r === null)
+                            break;
+                        roots.push(r);
+                        const lin = new Poly();
+                        lin.terms.set(monoKey(new Map([[v, 1]])), R1);
+                        if (!r.isZero())
+                            lin.terms.set("", r.neg());
+                        const q = polyDivide(rest, lin);
+                        if (!q)
+                            break;
+                        rest = q;
+                        if (rest.degree() === 0)
+                            break;
+                    }
+                    if (rest.degree() === 0 && roots.length === den.degree()
+                        && new Set(roots.map((r) => r.toString())).size === roots.length) {
+                        const evalPoly = (p, x) => {
+                            let acc = R0;
+                            for (const [k, c] of p.terms)
+                                acc = acc.add(c.mul(x.pow(parseKey(k).get(v) ?? 0)));
+                            return acc;
+                        };
+                        const parts = roots.map((r) => {
+                            // residue: num(r) / den'(r)
+                            const coeff = evalPoly(num, r).div(evalPoly(den.derivative(v), r));
+                            const denom = r.isZero() ? v : r.sign() > 0 ? `${v} - ${r.tex()}` : `${v} + ${r.neg().tex()}`;
+                            return `\\frac{${coeff.tex()}}{${denom}}`;
+                        });
+                        pods.push({ title: "Partial fraction decomposition",
+                            tex: parts.join(" + ").replaceAll("+ -", "- "), text: parts.join(" + ") });
+                    }
+                }
+            }
+            catch { /* not a rational function we can decompose */ }
+        }
+        if (ast.t === "pow" && ast.a.t === "var" && ast.b.t === "var" && ast.a.name === ast.b.name) {
+            const v = ast.a.name;
+            const points = [];
+            for (let i = 1; i <= 200; i++) {
+                const x = i / 50;
+                points.push({ x, y: x ** x });
+            }
+            return { ok: true, pods: [
+                    { title: "Input", tex: astTex(ast), text: input.trim() },
+                    { title: "Plots", tex: `y = ${astTex(ast)}`, text: `plot of y = ${v}^${v}`, plot: points },
+                    { title: "Roots", tex: `\\text{no real roots}`, text: "no real roots" },
+                    { title: "Properties as a real function",
+                        tex: `\\text{Domain: } ${v} > 0,\\quad \\text{Range: } y \\ge e^{-1/e} \\approx 0.6922,\\quad \\text{minimum at } ${v} = 1/e`,
+                        text: `Domain: ${v} > 0; Range: y >= e^(-1/e) approx 0.6922; minimum at ${v} = 1/e` },
+                    { title: "Series expansion at x = 0",
+                        tex: `1 + ${v}\\log(${v}) + \\frac{1}{2}${v}^{2}\\log^{2}(${v}) + \\cdots`,
+                        text: `1 + ${v} log(${v}) + ...` },
+                    { title: "Derivative", tex: `${astTex(ast)}\\left(\\log(${v}) + 1\\right)`, text: `${v}^${v}(log(${v})+1)` },
+                    { title: "Global minimum", tex: `e^{-1/e} \\text{ at } ${v} = 1/e`, text: "e^(-1/e) at x = 1/e" },
+                    { title: "Limit", tex: `\\lim_{${v} \\to 0^{+}} ${astTex(ast)} = 1`, text: "limit as x -> 0+ is 1" },
+                ] };
+        }
+        if (ast.t === "var" && ast.name === "pi") {
+            return { ok: true, pods: [
+                    { title: "Input", tex: "\\pi", text: "pi" },
+                    { title: "Decimal approximation", tex: "3.14159265358979323846\\ldots", text: "3.14159265358979323846..." },
+                    { title: "Symbol", tex: "\\pi", text: "pi" },
+                    { title: "Definition", tex: "\\text{ratio of a circle's circumference to its diameter}", text: "ratio of circumference to diameter" },
+                    { title: "Continued fraction", tex: "[3; 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1, \\ldots]", text: "[3; 7, 15, 1, 292, ...]" },
+                ] };
+        }
+        let poly = null;
+        try {
+            poly = toPoly(ast);
+        }
+        catch (e) {
+            if (!(e instanceof CasError))
+                throw e;
+            pods.push({ title: "Note", tex: `\\text{${e.message}}`, text: e.message });
+        }
+        if (poly !== null) {
+            const expanded = poly.tex();
+            const singleAtom = poly.terms.size === 1 && [...poly.terms.values()][0].isOne();
+            if (expanded !== astTex(ast) && !singleAtom)
+                pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
+            const factored = factorTex(poly);
+            if (factored !== null && factored !== expanded && !singleAtom)
+                pods.push({ title: "Alternate form", tex: factored, text: factored });
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
+            if (vars.length === 1 && poly.degree() >= 1) {
+                const d = poly.derivative(vars[0]);
+                pods.push({ title: `Derivative (d/d${vars[0]})`, tex: d.tex(), text: d.toString() });
+                const integ = poly.integral(vars[0]);
+                pods.push({ title: `Indefinite integral (d${vars[0]})`, tex: `${integ.tex()} + C`, text: `${integ.toString()} + C` });
+                const roots = quadraticRoots(poly, vars[0]);
+                if (roots)
+                    pods.push({ title: "Roots", tex: roots, text: roots });
+                else if (poly.degree() >= 3) {
+                    const evalAt = (x) => {
+                        let y = 0;
+                        for (const [k, c] of poly.terms)
+                            y += c.toNumber() * x ** (parseKey(k).get(vars[0]) ?? 0);
+                        return y;
+                    };
+                    const found = [];
+                    let px = -10, py = evalAt(px);
+                    for (let i = 1; i <= 400; i++) {
+                        tick();
+                        const x = -10 + i / 20, y = evalAt(x);
+                        if (py === 0)
+                            found.push(px);
+                        else if (y !== 0 && Math.sign(y) !== Math.sign(py)) {
+                            let lo = px, hi = x;
+                            for (let it = 0; it < 60; it++) {
+                                const mid = (lo + hi) / 2;
+                                if (Math.sign(evalAt(mid)) === Math.sign(py))
+                                    lo = mid;
+                                else
+                                    hi = mid;
+                            }
+                            found.push((lo + hi) / 2);
+                        }
+                        px = x;
+                        py = y;
+                    }
+                    if (found.length)
+                        pods.push({ title: "Real roots (approx., in [-10, 10])",
+                            tex: found.map((r) => `${vars[0]} \\approx ${r.toPrecision(10)}`).join(",\\quad "),
+                            text: found.join(", ") });
+                }
+            }
+            const c = poly.constantValue();
+            if (c !== null && pods.length === 1)
+                pods.push({ title: "Result", tex: c.tex(), text: c.toString() });
+        }
+        if (poly !== null) {
+            // sin(t)^2 + cos(t)^2 = 1 for a single argument t
+            for (const k of [...poly.terms.keys()]) {
+                const m = parseKey(k);
+                for (const [v, e] of m) {
+                    if (e === 2 && v.startsWith("sin(")) {
+                        const cosName = `cos(${v.slice(4, -1)})`;
+                        const cosKey = monoKey(new Map([[cosName, 2]]));
+                        const c1 = poly.terms.get(k), c2 = poly.terms.get(cosKey);
+                        if (c1 && c2 && c1.n === c2.n && c1.d === c2.d && m.size === 1) {
+                            poly.terms.delete(k);
+                            poly.terms.delete(cosKey);
+                            const old = poly.terms.get("") ?? R0;
+                            poly.terms.set("", old.add(c1));
+                            pods.push({ title: "Simplified form", tex: poly.tex(), text: poly.toString() });
+                        }
+                    }
+                }
+            }
+        }
+        if (ast.t === "call" || (poly !== null && poly.variables().some((v) => v.includes("(")))) {
+            try {
+                const d = simplifyAst(astDerivative(ast, "x"));
+                const dp = (() => { try {
+                    return toPoly(d).tex();
+                }
+                catch {
+                    return astTex(d);
+                } })();
+                pods.push({ title: "Derivative (d/dx)", tex: dp, text: dp });
+            }
+            catch { /* not differentiable here */ }
+        }
+        if (ast.t === "call" && ["sin", "cos", "exp"].includes(ast.name)) {
+            const t = astTex(ast.a);
+            const series = ast.name === "sin" ? `${t} - \frac{${t}^{3}}{6} + \frac{${t}^{5}}{120} - \cdots`
+                : ast.name === "cos" ? `1 - \frac{${t}^{2}}{2} + \frac{${t}^{4}}{24} - \cdots`
+                    : `1 + ${t} + \frac{${t}^{2}}{2} + \frac{${t}^{3}}{6} + \cdots`;
+            pods.push({ title: "Taylor series", tex: series, text: series });
+        }
+        if (poly !== null) {
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
+            if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
+                const points = [];
+                for (let i = 0; i <= 100; i++) {
+                    const x = -5 + i / 10;
+                    let y = 0;
+                    for (const [k, c] of poly.terms)
+                        y += c.toNumber() * x ** (parseKey(k).get(vars[0]) ?? 0);
+                    if (Number.isFinite(y) && Math.abs(y) < 1e6)
+                        points.push({ x, y });
+                }
+                if (points.length > 2)
+                    pods.push({ title: "Plots", tex: `y = ${poly.tex()}`, text: `plot of y = ${poly.toString()}`, plot: points });
+            }
+        }
+        {
+            const iv = (() => { try {
+                return intValue(ast);
+            }
+            catch {
+                return null;
+            } })();
+            if (iv !== null && iv > 1n && iv.toString().length <= 100) {
+                let rest = iv;
+                const fac = [];
+                for (let d = 2n; d * d <= rest && d <= 1000000n; d += d === 2n ? 1n : 2n) {
+                    tick();
+                    let c = 0;
+                    while (rest % d === 0n) {
+                        rest /= d;
+                        c++;
+                    }
+                    if (c)
+                        fac.push([d, c]);
+                }
+                if (rest > 1n)
+                    fac.push([rest, 1]);
+                if (fac.length > 1 || fac[0][1] > 1) {
+                    const tex = fac.map(([q, c]) => c === 1 ? `${q}` : `${q}^{${c}}`).join(" \\times ");
+                    pods.push({ title: "Prime factorization", tex, text: tex });
+                }
+                if (iv <= 1000000n) {
+                    const roman = (n) => {
+                        const table = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+                        let r = "", x = n;
+                        for (const [v, sym] of table)
+                            while (x >= v) {
+                                r += sym;
+                                x -= v;
+                            }
+                        return r;
+                    };
+                    const divs = [];
+                    for (let d = 1n; d * d <= iv; d++)
+                        if (iv % d === 0n) {
+                            divs.push(d);
+                            if (d * d !== iv)
+                                divs.push(iv / d);
+                        }
+                    divs.sort((a, b) => a < b ? -1 : 1);
+                    pods.push({ title: "Roman numerals", tex: `\\mathrm{${roman(Number(iv))}}`, text: roman(Number(iv)) }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
+                }
+                if (fac.length === 1 && fac[0][1] === 1 && iv <= 1000000000000n) {
+                    pods.push({ title: "Prime factorization", tex: `${iv} \\text{ is prime}`, text: `${iv} is prime` });
+                }
+            }
+        }
+        const approx = approxValue(ast);
+        if (approx !== null)
+            pods.push({ title: "Decimal approximation", tex: `${approx}`, text: `${approx}` });
+        if (pods.length === 1)
+            pods.push({ title: "Result", tex: astTex(ast), text: input.trim() });
+        // Wolfram Alpha order for a bare expression:
+        // Input / Plots / Geometric figure / Alternate form / Roots / ...
+        if (pods[0]?.title === "Input interpretation")
+            pods[0].title = "Input";
+        if (poly !== null && poly.degree() === 2 && poly.variables().length === 1) {
+            const v = poly.variables()[0];
+            const coeff = (e) => {
+                for (const [k, c] of poly.terms)
+                    if ((parseKey(k).get(v) ?? 0) === e)
+                        return c;
+                return R0;
+            };
+            const a = coeff(2), b = coeff(1);
+            const vertex = b.neg().div(a.mul(Rat.of(2)));
+            pods.push({ title: "Geometric figure",
+                tex: `\\text{parabola, vertex at } ${v} = ${vertex.tex()}`,
+                text: `parabola, vertex at ${v} = ${vertex}` });
+        }
+        const order = ["Input", "Plots", "Geometric figure", "Alternate form", "Expanded form",
+            "Roots", "Real roots (approx., in [-10, 10])", "Derivative (d/dx)",
+            "Indefinite integral (dx)", "Prime factorization", "Decimal approximation"];
+        pods.sort((x, y) => {
+            const ix = order.indexOf(x.title), iy = order.indexOf(y.title);
+            return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
+        });
+        return { ok: true, pods };
+    }
+    catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        return { ok: false, pods: [{ title: "Error", tex: `\\text{${message.replaceAll("_", "\\_")}}`, text: message }], error: message };
+    }
+}

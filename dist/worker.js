@@ -1,4 +1,4 @@
-// src/cas.ts
+// packages/m/dist/budget.js
 class CasError extends Error {
 }
 var MAX_INPUT = 1000;
@@ -12,6 +12,28 @@ function tick(n = 1) {
   if (budget < 0)
     throw new CasError("computation budget exceeded");
 }
+function resetBudget() {
+  budget = 2000000;
+}
+
+// packages/m/dist/ast.js
+function substitute(a, v, value) {
+  switch (a.t) {
+    case "var":
+      return a.name === v ? value : a;
+    case "num":
+      return a;
+    case "neg":
+    case "fact":
+      return { t: a.t, a: substitute(a.a, v, value) };
+    case "call":
+      return { ...a, a: substitute(a.a, v, value), args: a.args?.map((x) => substitute(x, v, value)) };
+    default:
+      return { t: a.t, a: substitute(a.a, v, value), b: substitute(a.b, v, value) };
+  }
+}
+
+// packages/m/dist/rat.js
 function bgcd(a, b) {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -92,6 +114,196 @@ class Rat {
 }
 var R0 = Rat.of(0);
 var R1 = Rat.of(1);
+
+// packages/m/dist/parser.js
+var FUNCTIONS = new Set(["sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "gcd", "lcm", "min", "max", "binom", "sum", "product", "limit", "factor", "expand", "differentiate", "integrate"]);
+function parse(input) {
+  if (input.length > MAX_INPUT)
+    throw new CasError("input too long");
+  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*").replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("{", "(").replaceAll("}", ")");
+  let pos = 0;
+  const peek = () => s[pos] ?? "";
+  const skip = () => {
+    while (peek() === " " || peek() === "\t")
+      pos++;
+  };
+  function expr(depth) {
+    if (depth > MAX_DEPTH)
+      throw new CasError("expression nested too deeply");
+    let a = term(depth);
+    for (;; ) {
+      skip();
+      if (peek() === "+") {
+        pos++;
+        a = { t: "add", a, b: term(depth) };
+      } else if (peek() === "-") {
+        pos++;
+        a = { t: "sub", a, b: term(depth) };
+      } else
+        return a;
+    }
+  }
+  function term(depth) {
+    let a = factor(depth);
+    for (;; ) {
+      skip();
+      const c = peek();
+      if (c === "*") {
+        pos++;
+        a = { t: "mul", a, b: factor(depth) };
+      } else if (c === "/") {
+        pos++;
+        a = { t: "div", a, b: factor(depth) };
+      } else if (c === "(" || /[0-9a-zA-Z]/.test(c))
+        a = { t: "mul", a, b: factor(depth) };
+      else
+        return a;
+    }
+  }
+  function factor(depth) {
+    skip();
+    if (peek() === "-") {
+      pos++;
+      return { t: "neg", a: factor(depth + 1) };
+    }
+    if (peek() === "+") {
+      pos++;
+      return factor(depth + 1);
+    }
+    let a = postfix(depth);
+    skip();
+    if (peek() === "^") {
+      pos++;
+      a = { t: "pow", a, b: factor(depth + 1) };
+    }
+    return a;
+  }
+  function postfix(depth) {
+    let a = atom(depth);
+    for (;; ) {
+      skip();
+      if (peek() === "!") {
+        pos++;
+        a = { t: "fact", a };
+      } else
+        return a;
+    }
+  }
+  function atom(depth) {
+    skip();
+    const c = peek();
+    if (c === "(") {
+      pos++;
+      const a = expr(depth + 1);
+      skip();
+      if (peek() !== ")")
+        throw new CasError("missing closing parenthesis");
+      pos++;
+      return a;
+    }
+    if (/[0-9.]/.test(c)) {
+      const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(pos));
+      if (!m)
+        throw new CasError(`bad number at position ${pos}`);
+      pos += m[0].length;
+      return { t: "num", v: decimalToRat(m[0]) };
+    }
+    if (/[a-zA-Z]/.test(c)) {
+      const m = /^[a-zA-Z]+/.exec(s.slice(pos));
+      const name = m[0];
+      if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name) && s[pos + name.length] !== "(") {
+        throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
+      }
+      if (name === "pi" || FUNCTIONS.has(name)) {
+        pos += name.length;
+        if (FUNCTIONS.has(name)) {
+          skip();
+          if (peek() === "(") {
+            pos++;
+            const args = [expr(depth + 1)];
+            skip();
+            while (peek() === ",") {
+              pos++;
+              args.push(expr(depth + 1));
+              skip();
+            }
+            if (peek() !== ")")
+              throw new CasError(`missing ) after ${name}(`);
+            pos++;
+            return { t: "call", name, a: args[0], args };
+          }
+          return { t: "call", name, a: postfix(depth + 1) };
+        }
+        return { t: "var", name };
+      }
+      pos += 1;
+      return { t: "var", name: c };
+    }
+    throw new CasError(c ? `unexpected character '${c}'` : "unexpected end of input");
+  }
+  const a = expr(0);
+  skip();
+  if (pos < s.length)
+    throw new CasError(`unexpected trailing input at position ${pos}`);
+  return a;
+}
+function decimalToRat(text) {
+  const [mant, exp] = text.toLowerCase().split("e");
+  const [ip, fp = ""] = mant.split(".");
+  let r = new Rat(BigInt((ip || "0") + fp), 10n ** BigInt(fp.length));
+  const e = exp ? Number(exp) : 0;
+  if (Math.abs(e) > 1e4)
+    throw new CasError("exponent too large");
+  if (e > 0)
+    r = r.mul(new Rat(10n ** BigInt(e)));
+  if (e < 0)
+    r = r.div(new Rat(10n ** BigInt(-e)));
+  return r;
+}
+
+// packages/m/dist/tex.js
+function texAtom(v) {
+  if (v === "pi")
+    return "\\pi";
+  if (/^[a-zA-Z]$/.test(v))
+    return v;
+  try {
+    return astTex(parse(v));
+  } catch {
+    return `\\mathrm{${v.replaceAll("_", "\\_").replaceAll("^", "\\^{\\ }")}}`;
+  }
+}
+function astTex(a) {
+  switch (a.t) {
+    case "num":
+      return a.v.tex();
+    case "var":
+      return texAtom(a.name);
+    case "neg":
+      return `-${wrap(a.a)}`;
+    case "fact":
+      return `${wrap(a.a)}!`;
+    case "add":
+      return `${astTex(a.a)} + ${astTex(a.b)}`;
+    case "sub":
+      return `${astTex(a.a)} - ${wrap(a.b)}`;
+    case "mul":
+      return `${wrap(a.a)}${wrap(a.b)}`;
+    case "div":
+      return `\\frac{${astTex(a.a)}}{${astTex(a.b)}}`;
+    case "pow":
+      return `${wrap(a.a)}^{${astTex(a.b)}}`;
+    case "call":
+      if (a.name === "binom" && a.args?.length === 2)
+        return `\\binom{${astTex(a.args[0])}}{${astTex(a.args[1])}}`;
+      return a.name === "sqrt" ? `\\sqrt{${astTex(a.a)}}` : `\\${a.name === "ln" ? "ln" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
+  }
+}
+function wrap(a) {
+  return a.t === "add" || a.t === "sub" || a.t === "neg" || a.t === "pow" || a.t === "fact" ? `\\left(${astTex(a)}\\right)` : astTex(a);
+}
+
+// packages/m/dist/poly.js
 function monoKey(m) {
   return [...m.entries()].filter(([, e]) => e !== 0).sort(([a], [b]) => a < b ? -1 : 1).map(([v, e]) => `${v}\x02${e}`).join("\x01");
 }
@@ -284,190 +496,195 @@ class Poly {
     }).join("");
   }
 }
-function texAtom(v) {
-  if (v === "pi")
-    return "\\pi";
-  if (/^[a-zA-Z]$/.test(v))
-    return v;
-  try {
-    return astTex(parse(v));
-  } catch {
-    return `\\mathrm{${v.replaceAll("_", "\\_").replaceAll("^", "\\^{\\ }")}}`;
-  }
-}
-var FUNCTIONS = new Set(["sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "gcd", "lcm", "min", "max", "binom", "sum", "product", "limit", "factor", "expand", "differentiate", "integrate"]);
-function parse(input) {
-  if (input.length > MAX_INPUT)
-    throw new CasError("input too long");
-  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*").replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("{", "(").replaceAll("}", ")");
-  let pos = 0;
-  const peek = () => s[pos] ?? "";
-  const skip = () => {
-    while (peek() === " " || peek() === "\t")
-      pos++;
-  };
-  function expr(depth) {
-    if (depth > MAX_DEPTH)
-      throw new CasError("expression nested too deeply");
-    let a = term(depth);
-    for (;; ) {
-      skip();
-      if (peek() === "+") {
-        pos++;
-        a = { t: "add", a, b: term(depth) };
-      } else if (peek() === "-") {
-        pos++;
-        a = { t: "sub", a, b: term(depth) };
-      } else
-        return a;
-    }
-  }
-  function term(depth) {
-    let a = factor(depth);
-    for (;; ) {
-      skip();
-      const c = peek();
-      if (c === "*") {
-        pos++;
-        a = { t: "mul", a, b: factor(depth) };
-      } else if (c === "/") {
-        pos++;
-        a = { t: "div", a, b: factor(depth) };
-      } else if (c === "(" || /[0-9a-zA-Z]/.test(c))
-        a = { t: "mul", a, b: factor(depth) };
-      else
-        return a;
-    }
-  }
-  function factor(depth) {
-    skip();
-    if (peek() === "-") {
-      pos++;
-      return { t: "neg", a: factor(depth + 1) };
-    }
-    if (peek() === "+") {
-      pos++;
-      return factor(depth + 1);
-    }
-    let a = postfix(depth);
-    skip();
-    if (peek() === "^") {
-      pos++;
-      a = { t: "pow", a, b: factor(depth + 1) };
-    }
+
+// packages/m/dist/polyops.js
+function polyDivide(num, den) {
+  const vars = [...new Set([...num.variables(), ...den.variables()])];
+  if (vars.length !== 1)
+    return null;
+  const v = vars[0];
+  const coeff = (p) => {
+    const a = Array.from({ length: p.degree() + 1 }, () => R0);
+    for (const [k, c] of p.terms)
+      a[parseKey(k).get(v) ?? 0] = c;
     return a;
+  };
+  let rem = coeff(num);
+  const d = coeff(den);
+  if (d.length > rem.length)
+    return null;
+  const quot = Array.from({ length: rem.length - d.length + 1 }, () => R0);
+  for (let i = rem.length - d.length;i >= 0; i--) {
+    tick();
+    const c = rem[i + d.length - 1].div(d[d.length - 1]);
+    quot[i] = c;
+    for (let j = 0;j < d.length; j++)
+      rem[i + j] = rem[i + j].sub(c.mul(d[j]));
   }
-  function postfix(depth) {
-    let a = atom(depth);
-    for (;; ) {
-      skip();
-      if (peek() === "!") {
-        pos++;
-        a = { t: "fact", a };
-      } else
-        return a;
-    }
-  }
-  function atom(depth) {
-    skip();
-    const c = peek();
-    if (c === "(") {
-      pos++;
-      const a = expr(depth + 1);
-      skip();
-      if (peek() !== ")")
-        throw new CasError("missing closing parenthesis");
-      pos++;
-      return a;
-    }
-    if (/[0-9.]/.test(c)) {
-      const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(pos));
-      if (!m)
-        throw new CasError(`bad number at position ${pos}`);
-      pos += m[0].length;
-      return { t: "num", v: decimalToRat(m[0]) };
-    }
-    if (/[a-zA-Z]/.test(c)) {
-      const m = /^[a-zA-Z]+/.exec(s.slice(pos));
-      const name = m[0];
-      if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name) && s[pos + name.length] !== "(") {
-        throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
-      }
-      if (name === "pi" || FUNCTIONS.has(name)) {
-        pos += name.length;
-        if (FUNCTIONS.has(name)) {
-          skip();
-          if (peek() === "(") {
-            pos++;
-            const args = [expr(depth + 1)];
-            skip();
-            while (peek() === ",") {
-              pos++;
-              args.push(expr(depth + 1));
-              skip();
-            }
-            if (peek() !== ")")
-              throw new CasError(`missing ) after ${name}(`);
-            pos++;
-            return { t: "call", name, a: args[0], args };
-          }
-          return { t: "call", name, a: postfix(depth + 1) };
-        }
-        return { t: "var", name };
-      }
-      pos += 1;
-      return { t: "var", name: c };
-    }
-    throw new CasError(c ? `unexpected character '${c}'` : "unexpected end of input");
-  }
-  const a = expr(0);
-  skip();
-  if (pos < s.length)
-    throw new CasError(`unexpected trailing input at position ${pos}`);
-  return a;
+  if (rem.some((c) => !c.isZero()))
+    return null;
+  const p = new Poly;
+  quot.forEach((c, e) => {
+    if (!c.isZero())
+      p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+  });
+  return p;
 }
-function decimalToRat(text) {
-  const [mant, exp] = text.toLowerCase().split("e");
-  const [ip, fp = ""] = mant.split(".");
-  let r = new Rat(BigInt((ip || "0") + fp), 10n ** BigInt(fp.length));
-  const e = exp ? Number(exp) : 0;
-  if (Math.abs(e) > 1e4)
-    throw new CasError("exponent too large");
-  if (e > 0)
-    r = r.mul(new Rat(10n ** BigInt(e)));
-  if (e < 0)
-    r = r.div(new Rat(10n ** BigInt(-e)));
+function polyGcd(a, b) {
+  const vars = [...new Set([...a.variables(), ...b.variables()])];
+  if (vars.length !== 1)
+    return null;
+  const v = vars[0];
+  const coeff = (p) => {
+    const arr = Array.from({ length: p.degree() + 1 }, () => R0);
+    for (const [k, c] of p.terms)
+      arr[parseKey(k).get(v) ?? 0] = c;
+    return arr;
+  };
+  const fromCoeff = (arr) => {
+    const p = new Poly;
+    arr.forEach((c, e) => {
+      if (!c.isZero())
+        p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+    });
+    return p;
+  };
+  const rem = (x, y) => {
+    const r = [...x];
+    while (r.length >= y.length && r.some((c) => !c.isZero())) {
+      tick();
+      const c = r[r.length - 1].div(y[y.length - 1]);
+      const shift = r.length - y.length;
+      for (let j = 0;j < y.length; j++)
+        r[shift + j] = r[shift + j].sub(c.mul(y[j]));
+      while (r.length && r[r.length - 1].isZero())
+        r.pop();
+    }
+    return r;
+  };
+  let x = coeff(a), y = coeff(b);
+  while (y.length && y.some((c) => !c.isZero())) {
+    const r = rem(x, y);
+    x = y;
+    y = r;
+  }
+  if (!x.length)
+    return null;
+  const lead = x[x.length - 1];
+  return fromCoeff(x.map((c) => c.div(lead)));
+}
+
+// packages/m/dist/values.js
+function isqrt(n) {
+  if (n < 0n)
+    return -1n;
+  if (n < 2n)
+    return n;
+  let x = n, y = (x + 1n) / 2n;
+  while (y < x) {
+    x = y;
+    y = (x + n / x) / 2n;
+  }
+  return x;
+}
+function factorialBig(n) {
+  let r = 1n;
+  for (let i = 2n;i <= n; i++) {
+    tick();
+    r *= i;
+  }
   return r;
 }
-function astTex(a) {
+function intValue(a) {
+  tick();
   switch (a.t) {
     case "num":
-      return a.v.tex();
-    case "var":
-      return texAtom(a.name);
-    case "neg":
-      return `-${wrap(a.a)}`;
-    case "fact":
-      return `${wrap(a.a)}!`;
+      return a.v.d === 1n ? a.v.n : null;
+    case "neg": {
+      const v = intValue(a.a);
+      return v === null ? null : -v;
+    }
     case "add":
-      return `${astTex(a.a)} + ${astTex(a.b)}`;
     case "sub":
-      return `${astTex(a.a)} - ${wrap(a.b)}`;
-    case "mul":
-      return `${wrap(a.a)}${wrap(a.b)}`;
-    case "div":
-      return `\\frac{${astTex(a.a)}}{${astTex(a.b)}}`;
-    case "pow":
-      return `${wrap(a.a)}^{${astTex(a.b)}}`;
-    case "call":
-      if (a.name === "binom" && a.args?.length === 2)
-        return `\\binom{${astTex(a.args[0])}}{${astTex(a.args[1])}}`;
-      return a.name === "sqrt" ? `\\sqrt{${astTex(a.a)}}` : `\\${a.name === "ln" ? "ln" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
+    case "mul": {
+      const x = intValue(a.a), y = intValue(a.b);
+      if (x === null || y === null)
+        return null;
+      const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : x * y;
+      if (r.toString().length > 1e5)
+        throw new CasError("integer too large");
+      return r;
+    }
+    case "div": {
+      const x = intValue(a.a), y = intValue(a.b);
+      if (x === null || y === null || y === 0n || x % y !== 0n)
+        return null;
+      return x / y;
+    }
+    case "pow": {
+      const x = intValue(a.a), y = intValue(a.b);
+      if (x === null || y === null || y < 0n)
+        return null;
+      if (x === 0n)
+        return y === 0n ? 1n : 0n;
+      if (x === 1n || x === -1n)
+        return x ** y;
+      const digits = Number(y) * Math.log10(Math.abs(Number(x)));
+      if (!Number.isFinite(digits) || digits > 1e5)
+        throw new CasError("power too large");
+      return x ** y;
+    }
+    case "fact": {
+      const v = intValue(a.a);
+      if (v === null || v < 0n)
+        return null;
+      if (v > 5000n)
+        throw new CasError("factorial too large for exact value");
+      return factorialBig(v);
+    }
+    default:
+      return null;
   }
 }
-function wrap(a) {
-  return a.t === "add" || a.t === "sub" || a.t === "neg" || a.t === "pow" || a.t === "fact" ? `\\left(${astTex(a)}\\right)` : astTex(a);
+function approxValue(a) {
+  tick();
+  switch (a.t) {
+    case "num":
+      return a.v.toNumber();
+    case "var":
+      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : null;
+    case "neg": {
+      const v = approxValue(a.a);
+      return v === null ? null : -v;
+    }
+    case "fact": {
+      const v = approxValue(a.a);
+      if (v === null || v < 0 || v > 170 || !Number.isInteger(v))
+        return null;
+      let r = 1;
+      for (let i = 2;i <= v; i++)
+        r *= i;
+      return r;
+    }
+    case "call": {
+      const v = approxValue(a.a);
+      if (v === null)
+        return null;
+      const f = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs }[a.name];
+      const r = f ? f(v) : null;
+      return r !== null && Number.isFinite(r) ? r : null;
+    }
+    default: {
+      const x = approxValue(a.a), y = approxValue(a.b);
+      if (x === null || y === null)
+        return null;
+      const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : a.t === "mul" ? x * y : a.t === "div" ? x / y : x ** y;
+      return Number.isFinite(r) ? r : null;
+    }
+  }
 }
+
+// packages/m/dist/convert.js
 function toPoly(a) {
   tick();
   switch (a.t) {
@@ -634,146 +851,8 @@ function atomName(a) {
       return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
   }
 }
-function isqrt(n) {
-  if (n < 0n)
-    return -1n;
-  if (n < 2n)
-    return n;
-  let x = n, y = (x + 1n) / 2n;
-  while (y < x) {
-    x = y;
-    y = (x + n / x) / 2n;
-  }
-  return x;
-}
-function factorialBig(n) {
-  let r = 1n;
-  for (let i = 2n;i <= n; i++) {
-    tick();
-    r *= i;
-  }
-  return r;
-}
-function intValue(a) {
-  tick();
-  switch (a.t) {
-    case "num":
-      return a.v.d === 1n ? a.v.n : null;
-    case "neg": {
-      const v = intValue(a.a);
-      return v === null ? null : -v;
-    }
-    case "add":
-    case "sub":
-    case "mul": {
-      const x = intValue(a.a), y = intValue(a.b);
-      if (x === null || y === null)
-        return null;
-      const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : x * y;
-      if (r.toString().length > 1e5)
-        throw new CasError("integer too large");
-      return r;
-    }
-    case "div": {
-      const x = intValue(a.a), y = intValue(a.b);
-      if (x === null || y === null || y === 0n || x % y !== 0n)
-        return null;
-      return x / y;
-    }
-    case "pow": {
-      const x = intValue(a.a), y = intValue(a.b);
-      if (x === null || y === null || y < 0n)
-        return null;
-      if (x === 0n)
-        return y === 0n ? 1n : 0n;
-      if (x === 1n || x === -1n)
-        return x ** y;
-      const digits = Number(y) * Math.log10(Math.abs(Number(x)));
-      if (!Number.isFinite(digits) || digits > 1e5)
-        throw new CasError("power too large");
-      return x ** y;
-    }
-    case "fact": {
-      const v = intValue(a.a);
-      if (v === null || v < 0n)
-        return null;
-      if (v > 5000n)
-        throw new CasError("factorial too large for exact value");
-      return factorialBig(v);
-    }
-    default:
-      return null;
-  }
-}
-function approxValue(a) {
-  tick();
-  switch (a.t) {
-    case "num":
-      return a.v.toNumber();
-    case "var":
-      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : null;
-    case "neg": {
-      const v = approxValue(a.a);
-      return v === null ? null : -v;
-    }
-    case "fact": {
-      const v = approxValue(a.a);
-      if (v === null || v < 0 || v > 170 || !Number.isInteger(v))
-        return null;
-      let r = 1;
-      for (let i = 2;i <= v; i++)
-        r *= i;
-      return r;
-    }
-    case "call": {
-      const v = approxValue(a.a);
-      if (v === null)
-        return null;
-      const f = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs }[a.name];
-      const r = f ? f(v) : null;
-      return r !== null && Number.isFinite(r) ? r : null;
-    }
-    default: {
-      const x = approxValue(a.a), y = approxValue(a.b);
-      if (x === null || y === null)
-        return null;
-      const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : a.t === "mul" ? x * y : a.t === "div" ? x / y : x ** y;
-      return Number.isFinite(r) ? r : null;
-    }
-  }
-}
-function polyDivide(num, den) {
-  const vars = [...new Set([...num.variables(), ...den.variables()])];
-  if (vars.length !== 1)
-    return null;
-  const v = vars[0];
-  const coeff = (p) => {
-    const a = Array.from({ length: p.degree() + 1 }, () => R0);
-    for (const [k, c] of p.terms)
-      a[parseKey(k).get(v) ?? 0] = c;
-    return a;
-  };
-  let rem = coeff(num);
-  const d = coeff(den);
-  if (d.length > rem.length)
-    return null;
-  const quot = Array.from({ length: rem.length - d.length + 1 }, () => R0);
-  for (let i = rem.length - d.length;i >= 0; i--) {
-    tick();
-    const c = rem[i + d.length - 1].div(d[d.length - 1]);
-    quot[i] = c;
-    for (let j = 0;j < d.length; j++)
-      rem[i + j] = rem[i + j].sub(c.mul(d[j]));
-  }
-  if (rem.some((c) => !c.isZero()))
-    return null;
-  const p = new Poly;
-  quot.forEach((c, e) => {
-    if (!c.isZero())
-      p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
-  });
-  return p;
-}
+
+// packages/m/dist/factor.js
 function factorTex(p) {
   if (p.isZero() || p.terms.size < 2 && p.constantValue() !== null)
     return null;
@@ -962,6 +1041,8 @@ function findRationalRoot(coeffs) {
     }
   return null;
 }
+
+// packages/m/dist/factorial.js
 function factorialInfo(n) {
   if (n < 0n)
     throw new CasError("factorial of a negative integer");
@@ -1022,8 +1103,264 @@ function lastNonZeroDigitOfFactorial(n) {
   const pow2 = diff === 0n ? 1 : [6, 2, 4, 8][Number(diff % 4n)];
   return F(n) * pow2 % 10;
 }
+var prefixCache = new Map;
+function lastNonZeroDigitsOfFactorial(n, k = 6) {
+  if (k < 1 || k > 6)
+    throw new CasError("last non-zero digits: k must be 1..6");
+  const mod = 10n ** BigInt(k);
+  const period = Number(mod);
+  let prefix = prefixCache.get(k);
+  if (!prefix) {
+    prefix = new Float64Array(period + 1);
+    prefix[0] = 1;
+    for (let i = 1;i <= period; i++) {
+      prefix[i] = i % 2 && i % 5 ? prefix[i - 1] * i % period : prefix[i - 1];
+    }
+    prefixCache.set(k, prefix);
+  }
+  const invMod = (a) => {
+    let [oldR, r] = [a % mod, mod];
+    let [oldS, s2] = [1n, 0n];
+    while (r) {
+      const q = oldR / r;
+      [oldR, r] = [r, oldR - q * r];
+      [oldS, s2] = [s2, oldS - q * s2];
+    }
+    return (oldS % mod + mod) % mod;
+  };
+  const memo = new Map;
+  const F = (m) => {
+    if (m === 0n)
+      return 1n;
+    const key = m.toString();
+    const hit = memo.get(key);
+    if (hit !== undefined)
+      return hit;
+    tick();
+    const q = m / mod, r = Number(m % mod);
+    const a = (q % 2n === 0n ? 1n : mod - 1n) * BigInt(prefix[r]) % mod;
+    const v = a * F(m / 2n) % mod * F(m / 5n) % mod * invMod(F(m / 10n)) % mod;
+    memo.set(key, v);
+    return v;
+  };
+  let e2 = 0n, e5 = 0n;
+  for (let p = 2n;p <= n; ) {
+    e2 += n / p;
+    if (p > n / 2n)
+      break;
+    p *= 2n;
+  }
+  for (let p = 5n;p <= n; ) {
+    e5 += n / p;
+    if (p > n / 5n)
+      break;
+    p *= 5n;
+  }
+  let pow2 = 1n, base = 2n, e = e2 - e5;
+  while (e > 0n) {
+    if (e & 1n)
+      pow2 = pow2 * base % mod;
+    base = base * base % mod;
+    e >>= 1n;
+  }
+  return (F(n) * pow2 % mod).toString().padStart(k, "0");
+}
+function factorialDigits(n) {
+  const SCALE = 10n ** 160n;
+  const div = (a, b) => a * SCALE / b;
+  const atanh = (x) => {
+    let sum = 0n, term = x;
+    const x2 = x * x / SCALE;
+    for (let k = 1n;term > 0n; k += 2n) {
+      sum += term / k;
+      term = term * x2 / SCALE;
+      tick();
+    }
+    return sum;
+  };
+  const ln2 = 2n * atanh(SCALE / 3n);
+  const ln10 = 3n * ln2 + 2n * atanh(SCALE / 9n);
+  const arctanInv = (m) => {
+    let sum = 0n;
+    let term = SCALE / m;
+    const m2 = m * m;
+    for (let k = 1n, sign = 1n;term > 0n; k += 2n, sign = -sign) {
+      sum += sign * (term / k);
+      term /= m2;
+      tick();
+    }
+    return sum;
+  };
+  const pi = 16n * arctanInv(5n) - 4n * arctanInv(239n);
+  const lnPi = ln2 + 2n * atanh((pi - 2n * SCALE) * SCALE / (pi + 2n * SCALE));
+  const digits = n.toString();
+  const k = BigInt(digits.length - 1);
+  const mFixed = BigInt(digits.slice(0, 30).padEnd(30, "0")) * SCALE / 10n ** 29n;
+  const lnM = 2n * atanh((mFixed - SCALE) * SCALE / (mFixed + SCALE));
+  const lnN = lnM + k * ln10;
+  const term1 = n * (lnN - SCALE) * SCALE / ln10;
+  const term2 = (ln2 + lnPi + lnN) * SCALE / (2n * ln10);
+  const total = term1 + term2;
+  const intPart = total / SCALE;
+  const frac = total % SCALE;
+  const x = frac * ln10 / SCALE;
+  let expSum = SCALE, expTerm = SCALE;
+  for (let i = 1n;expTerm > 0n; i++) {
+    expTerm = expTerm * x / SCALE / i;
+    expSum += expTerm;
+    tick();
+  }
+  const mantissa = expSum;
+  const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 12);
+  return { firstDigits, numberLength: intPart + 1n };
+}
+
+// packages/m/dist/symbolic.js
+function quadraticRoots(p, v) {
+  if (p.degree() !== 2)
+    return null;
+  const coeff = (e) => {
+    for (const [k, c] of p.terms)
+      if ((parseKey(k).get(v) ?? 0) === e)
+        return c;
+    return R0;
+  };
+  const a = coeff(2), b = coeff(1), c = coeff(0);
+  const disc = b.mul(b).sub(a.mul(c).mul(Rat.of(4)));
+  const two = a.mul(Rat.of(2));
+  if (disc.sign() < 0)
+    return `${v} = \\frac{${b.neg().tex()} \\pm i\\sqrt{${disc.neg().tex()}}}{${two.tex()}}`;
+  const rn = isqrt(disc.n), rd = isqrt(disc.d);
+  if (rn * rn === disc.n && rd * rd === disc.d) {
+    const s = new Rat(rn, rd);
+    const r1 = b.neg().add(s).div(two), r2 = b.neg().sub(s).div(two);
+    return r1.n === r2.n && r1.d === r2.d ? `${v} = ${r1.tex()}` : `${v} = ${r1.tex()},\\quad ${v} = ${r2.tex()}`;
+  }
+  return `${v} = \\frac{${b.neg().tex()} \\pm \\sqrt{${disc.tex()}}}{${two.tex()}}`;
+}
+function astDerivative(a, v) {
+  tick();
+  const num = (n) => ({ t: "num", v: Rat.of(n) });
+  switch (a.t) {
+    case "num":
+      return num(0);
+    case "var":
+      return num(a.name === v ? 1 : a.name === "pi" || a.name === "e" ? 0 : 0);
+    case "neg":
+      return { t: "neg", a: astDerivative(a.a, v) };
+    case "add":
+      return { t: "add", a: astDerivative(a.a, v), b: astDerivative(a.b, v) };
+    case "sub":
+      return { t: "sub", a: astDerivative(a.a, v), b: astDerivative(a.b, v) };
+    case "mul":
+      return {
+        t: "add",
+        a: { t: "mul", a: astDerivative(a.a, v), b: a.b },
+        b: { t: "mul", a: a.a, b: astDerivative(a.b, v) }
+      };
+    case "div":
+      return {
+        t: "div",
+        a: {
+          t: "sub",
+          a: { t: "mul", a: astDerivative(a.a, v), b: a.b },
+          b: { t: "mul", a: a.a, b: astDerivative(a.b, v) }
+        },
+        b: { t: "pow", a: a.b, b: num(2) }
+      };
+    case "pow": {
+      const e = a.b.t === "num" ? a.b.v : null;
+      if (e !== null)
+        return {
+          t: "mul",
+          a: { t: "mul", a: { t: "num", v: e }, b: { t: "pow", a: a.a, b: { t: "num", v: e.sub(R1) } } },
+          b: astDerivative(a.a, v)
+        };
+      return { t: "mul", a, b: {
+        t: "add",
+        a: { t: "mul", a: astDerivative(a.b, v), b: { t: "call", name: "ln", a: a.a } },
+        b: { t: "div", a: { t: "mul", a: a.b, b: astDerivative(a.a, v) }, b: a.a }
+      } };
+    }
+    case "call": {
+      const d = astDerivative(a.a, v);
+      const chain = (f) => ({ t: "mul", a: f, b: d });
+      switch (a.name) {
+        case "sin":
+          return chain({ t: "call", name: "cos", a: a.a });
+        case "cos":
+          return chain({ t: "neg", a: { t: "call", name: "sin", a: a.a } });
+        case "exp":
+          return chain(a);
+        case "ln":
+        case "log":
+          return { t: "div", a: d, b: a.name === "ln" ? a.a : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } } };
+        case "sqrt":
+          return { t: "div", a: d, b: { t: "mul", a: num(2), b: a } };
+        case "tan":
+          return { t: "div", a: d, b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) } };
+        default:
+          throw new CasError(`derivative of ${a.name} not implemented`);
+      }
+    }
+    case "fact":
+      throw new CasError("derivative of factorial not implemented");
+  }
+}
+function simplifyAst(a) {
+  const isNum = (x, n) => x.t === "num" && x.v.n === BigInt(n) && x.v.d === 1n;
+  switch (a.t) {
+    case "num":
+    case "var":
+      return a;
+    case "neg": {
+      const x = simplifyAst(a.a);
+      return x.t === "num" ? { t: "num", v: x.v.neg() } : x.t === "neg" ? x.a : { t: "neg", a: x };
+    }
+    case "fact":
+      return { t: "fact", a: simplifyAst(a.a) };
+    case "call": {
+      const x = simplifyAst(a.a);
+      if (a.name === "ln" && x.t === "var" && x.name === "e")
+        return { t: "num", v: R1 };
+      return { ...a, a: x, args: a.args?.map(simplifyAst) };
+    }
+    default: {
+      const x = simplifyAst(a.a), y = simplifyAst(a.b);
+      if (x.t === "num" && y.t === "num") {
+        try {
+          const v = a.t === "add" ? x.v.add(y.v) : a.t === "sub" ? x.v.sub(y.v) : a.t === "mul" ? x.v.mul(y.v) : a.t === "div" ? x.v.div(y.v) : null;
+          if (v)
+            return { t: "num", v };
+        } catch {}
+      }
+      if (a.t === "add")
+        return isNum(x, 0) ? y : isNum(y, 0) ? x : { t: "add", a: x, b: y };
+      if (a.t === "sub")
+        return isNum(y, 0) ? x : { t: "sub", a: x, b: y };
+      if (a.t === "mul") {
+        if (isNum(x, 0) || isNum(y, 0))
+          return { t: "num", v: R0 };
+        if (isNum(x, 1))
+          return y;
+        if (isNum(y, 1))
+          return x;
+        return { t: "mul", a: x, b: y };
+      }
+      if (a.t === "div")
+        return isNum(x, 0) ? x : isNum(y, 1) ? x : { t: "div", a: x, b: y };
+      if (isNum(y, 0))
+        return { t: "num", v: R1 };
+      if (isNum(y, 1))
+        return x;
+      return { t: "pow", a: x, b: y };
+    }
+  }
+}
+
+// packages/m/dist/evaluate.js
 function evaluate(input) {
-  budget = 2000000;
+  resetBudget();
   try {
     const solveM = /^solve\((.+)\)$/i.exec(input.trim());
     if (solveM) {
@@ -1511,317 +1848,44 @@ function evaluate(input) {
     return { ok: false, pods: [{ title: "Error", tex: `\\text{${message.replaceAll("_", "\\_")}}`, text: message }], error: message };
   }
 }
-function quadraticRoots(p, v) {
-  if (p.degree() !== 2)
-    return null;
-  const coeff = (e) => {
-    for (const [k, c] of p.terms)
-      if ((parseKey(k).get(v) ?? 0) === e)
-        return c;
-    return R0;
-  };
-  const a = coeff(2), b = coeff(1), c = coeff(0);
-  const disc = b.mul(b).sub(a.mul(c).mul(Rat.of(4)));
-  const two = a.mul(Rat.of(2));
-  if (disc.sign() < 0)
-    return `${v} = \\frac{${b.neg().tex()} \\pm i\\sqrt{${disc.neg().tex()}}}{${two.tex()}}`;
-  const rn = isqrt(disc.n), rd = isqrt(disc.d);
-  if (rn * rn === disc.n && rd * rd === disc.d) {
-    const s = new Rat(rn, rd);
-    const r1 = b.neg().add(s).div(two), r2 = b.neg().sub(s).div(two);
-    return r1.n === r2.n && r1.d === r2.d ? `${v} = ${r1.tex()}` : `${v} = ${r1.tex()},\\quad ${v} = ${r2.tex()}`;
+
+// packages/m/dist/m.js
+class m {
+  static evaluate(input) {
+    return evaluate(input);
   }
-  return `${v} = \\frac{${b.neg().tex()} \\pm \\sqrt{${disc.tex()}}}{${two.tex()}}`;
-}
-function astDerivative(a, v) {
-  tick();
-  const num = (n) => ({ t: "num", v: Rat.of(n) });
-  switch (a.t) {
-    case "num":
-      return num(0);
-    case "var":
-      return num(a.name === v ? 1 : a.name === "pi" || a.name === "e" ? 0 : 0);
-    case "neg":
-      return { t: "neg", a: astDerivative(a.a, v) };
-    case "add":
-      return { t: "add", a: astDerivative(a.a, v), b: astDerivative(a.b, v) };
-    case "sub":
-      return { t: "sub", a: astDerivative(a.a, v), b: astDerivative(a.b, v) };
-    case "mul":
-      return {
-        t: "add",
-        a: { t: "mul", a: astDerivative(a.a, v), b: a.b },
-        b: { t: "mul", a: a.a, b: astDerivative(a.b, v) }
-      };
-    case "div":
-      return {
-        t: "div",
-        a: {
-          t: "sub",
-          a: { t: "mul", a: astDerivative(a.a, v), b: a.b },
-          b: { t: "mul", a: a.a, b: astDerivative(a.b, v) }
-        },
-        b: { t: "pow", a: a.b, b: num(2) }
-      };
-    case "pow": {
-      const e = a.b.t === "num" ? a.b.v : null;
-      if (e !== null)
-        return {
-          t: "mul",
-          a: { t: "mul", a: { t: "num", v: e }, b: { t: "pow", a: a.a, b: { t: "num", v: e.sub(R1) } } },
-          b: astDerivative(a.a, v)
-        };
-      return { t: "mul", a, b: {
-        t: "add",
-        a: { t: "mul", a: astDerivative(a.b, v), b: { t: "call", name: "ln", a: a.a } },
-        b: { t: "div", a: { t: "mul", a: a.b, b: astDerivative(a.a, v) }, b: a.a }
-      } };
-    }
-    case "call": {
-      const d = astDerivative(a.a, v);
-      const chain = (f) => ({ t: "mul", a: f, b: d });
-      switch (a.name) {
-        case "sin":
-          return chain({ t: "call", name: "cos", a: a.a });
-        case "cos":
-          return chain({ t: "neg", a: { t: "call", name: "sin", a: a.a } });
-        case "exp":
-          return chain(a);
-        case "ln":
-        case "log":
-          return { t: "div", a: d, b: a.name === "ln" ? a.a : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } } };
-        case "sqrt":
-          return { t: "div", a: d, b: { t: "mul", a: num(2), b: a } };
-        case "tan":
-          return { t: "div", a: d, b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) } };
-        default:
-          throw new CasError(`derivative of ${a.name} not implemented`);
-      }
-    }
-    case "fact":
-      throw new CasError("derivative of factorial not implemented");
+  static expand(input) {
+    resetBudget();
+    return toPoly(parse(input)).toString();
   }
-}
-function substitute(a, v, value) {
-  switch (a.t) {
-    case "var":
-      return a.name === v ? value : a;
-    case "num":
-      return a;
-    case "neg":
-    case "fact":
-      return { t: a.t, a: substitute(a.a, v, value) };
-    case "call":
-      return { ...a, a: substitute(a.a, v, value), args: a.args?.map((x) => substitute(x, v, value)) };
-    default:
-      return { t: a.t, a: substitute(a.a, v, value), b: substitute(a.b, v, value) };
+  static factor(input) {
+    resetBudget();
+    return factorTex(toPoly(parse(input)));
   }
-}
-function polyGcd(a, b) {
-  const vars = [...new Set([...a.variables(), ...b.variables()])];
-  if (vars.length !== 1)
-    return null;
-  const v = vars[0];
-  const coeff = (p) => {
-    const arr = Array.from({ length: p.degree() + 1 }, () => R0);
-    for (const [k, c] of p.terms)
-      arr[parseKey(k).get(v) ?? 0] = c;
-    return arr;
-  };
-  const fromCoeff = (arr) => {
-    const p = new Poly;
-    arr.forEach((c, e) => {
-      if (!c.isZero())
-        p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
-    });
-    return p;
-  };
-  const rem = (x, y) => {
-    const r = [...x];
-    while (r.length >= y.length && r.some((c) => !c.isZero())) {
-      tick();
-      const c = r[r.length - 1].div(y[y.length - 1]);
-      const shift = r.length - y.length;
-      for (let j = 0;j < y.length; j++)
-        r[shift + j] = r[shift + j].sub(c.mul(y[j]));
-      while (r.length && r[r.length - 1].isZero())
-        r.pop();
-    }
-    return r;
-  };
-  let x = coeff(a), y = coeff(b);
-  while (y.length && y.some((c) => !c.isZero())) {
-    const r = rem(x, y);
-    x = y;
-    y = r;
-  }
-  if (!x.length)
-    return null;
-  const lead = x[x.length - 1];
-  return fromCoeff(x.map((c) => c.div(lead)));
-}
-function simplifyAst(a) {
-  const isNum = (x, n) => x.t === "num" && x.v.n === BigInt(n) && x.v.d === 1n;
-  switch (a.t) {
-    case "num":
-    case "var":
-      return a;
-    case "neg": {
-      const x = simplifyAst(a.a);
-      return x.t === "num" ? { t: "num", v: x.v.neg() } : x.t === "neg" ? x.a : { t: "neg", a: x };
-    }
-    case "fact":
-      return { t: "fact", a: simplifyAst(a.a) };
-    case "call": {
-      const x = simplifyAst(a.a);
-      if (a.name === "ln" && x.t === "var" && x.name === "e")
-        return { t: "num", v: R1 };
-      return { ...a, a: x, args: a.args?.map(simplifyAst) };
-    }
-    default: {
-      const x = simplifyAst(a.a), y = simplifyAst(a.b);
-      if (x.t === "num" && y.t === "num") {
-        try {
-          const v = a.t === "add" ? x.v.add(y.v) : a.t === "sub" ? x.v.sub(y.v) : a.t === "mul" ? x.v.mul(y.v) : a.t === "div" ? x.v.div(y.v) : null;
-          if (v)
-            return { t: "num", v };
-        } catch {}
-      }
-      if (a.t === "add")
-        return isNum(x, 0) ? y : isNum(y, 0) ? x : { t: "add", a: x, b: y };
-      if (a.t === "sub")
-        return isNum(y, 0) ? x : { t: "sub", a: x, b: y };
-      if (a.t === "mul") {
-        if (isNum(x, 0) || isNum(y, 0))
-          return { t: "num", v: R0 };
-        if (isNum(x, 1))
-          return y;
-        if (isNum(y, 1))
-          return x;
-        return { t: "mul", a: x, b: y };
-      }
-      if (a.t === "div")
-        return isNum(x, 0) ? x : isNum(y, 1) ? x : { t: "div", a: x, b: y };
-      if (isNum(y, 0))
-        return { t: "num", v: R1 };
-      if (isNum(y, 1))
-        return x;
-      return { t: "pow", a: x, b: y };
+  static differentiate(input, variable = "x") {
+    resetBudget();
+    const derivative = simplifyAst(astDerivative(parse(input), variable));
+    try {
+      return toPoly(derivative).toString();
+    } catch {
+      return astTex(derivative);
     }
   }
-}
-var prefixCache = new Map;
-function lastNonZeroDigitsOfFactorial(n, k = 6) {
-  if (k < 1 || k > 6)
-    throw new CasError("last non-zero digits: k must be 1..6");
-  const mod = 10n ** BigInt(k);
-  const period = Number(mod);
-  let prefix = prefixCache.get(k);
-  if (!prefix) {
-    prefix = new Float64Array(period + 1);
-    prefix[0] = 1;
-    for (let i = 1;i <= period; i++) {
-      prefix[i] = i % 2 && i % 5 ? prefix[i - 1] * i % period : prefix[i - 1];
-    }
-    prefixCache.set(k, prefix);
+  static integrate(input, variable = "x") {
+    resetBudget();
+    return `${toPoly(parse(input)).integral(variable).toString()} + C`;
   }
-  const invMod = (a) => {
-    let [oldR, r] = [a % mod, mod];
-    let [oldS, s2] = [1n, 0n];
-    while (r) {
-      const q = oldR / r;
-      [oldR, r] = [r, oldR - q * r];
-      [oldS, s2] = [s2, oldS - q * s2];
-    }
-    return (oldS % mod + mod) % mod;
-  };
-  const memo = new Map;
-  const F = (m) => {
-    if (m === 0n)
-      return 1n;
-    const key = m.toString();
-    const hit = memo.get(key);
-    if (hit !== undefined)
-      return hit;
-    tick();
-    const q = m / mod, r = Number(m % mod);
-    const a = (q % 2n === 0n ? 1n : mod - 1n) * BigInt(prefix[r]) % mod;
-    const v = a * F(m / 2n) % mod * F(m / 5n) % mod * invMod(F(m / 10n)) % mod;
-    memo.set(key, v);
-    return v;
-  };
-  let e2 = 0n, e5 = 0n;
-  for (let p = 2n;p <= n; ) {
-    e2 += n / p;
-    if (p > n / 2n)
-      break;
-    p *= 2n;
+  static parse(input) {
+    return parse(input);
   }
-  for (let p = 5n;p <= n; ) {
-    e5 += n / p;
-    if (p > n / 5n)
-      break;
-    p *= 5n;
-  }
-  let pow2 = 1n, base = 2n, e = e2 - e5;
-  while (e > 0n) {
-    if (e & 1n)
-      pow2 = pow2 * base % mod;
-    base = base * base % mod;
-    e >>= 1n;
-  }
-  return (F(n) * pow2 % mod).toString().padStart(k, "0");
-}
-function factorialDigits(n) {
-  const SCALE = 10n ** 160n;
-  const div = (a, b) => a * SCALE / b;
-  const atanh = (x) => {
-    let sum = 0n, term = x;
-    const x2 = x * x / SCALE;
-    for (let k = 1n;term > 0n; k += 2n) {
-      sum += term / k;
-      term = term * x2 / SCALE;
-      tick();
-    }
-    return sum;
-  };
-  const ln2 = 2n * atanh(SCALE / 3n);
-  const ln10 = 3n * ln2 + 2n * atanh(SCALE / 9n);
-  const arctanInv = (m) => {
-    let sum = 0n;
-    let term = SCALE / m;
-    const m2 = m * m;
-    for (let k = 1n, sign = 1n;term > 0n; k += 2n, sign = -sign) {
-      sum += sign * (term / k);
-      term /= m2;
-      tick();
-    }
-    return sum;
-  };
-  const pi = 16n * arctanInv(5n) - 4n * arctanInv(239n);
-  const lnPi = ln2 + 2n * atanh((pi - 2n * SCALE) * SCALE / (pi + 2n * SCALE));
-  const digits = n.toString();
-  const k = BigInt(digits.length - 1);
-  const mFixed = BigInt(digits.slice(0, 30).padEnd(30, "0")) * SCALE / 10n ** 29n;
-  const lnM = 2n * atanh((mFixed - SCALE) * SCALE / (mFixed + SCALE));
-  const lnN = lnM + k * ln10;
-  const term1 = n * (lnN - SCALE) * SCALE / ln10;
-  const term2 = (ln2 + lnPi + lnN) * SCALE / (2n * ln10);
-  const total = term1 + term2;
-  const intPart = total / SCALE;
-  const frac = total % SCALE;
-  const x = frac * ln10 / SCALE;
-  let expSum = SCALE, expTerm = SCALE;
-  for (let i = 1n;expTerm > 0n; i++) {
-    expTerm = expTerm * x / SCALE / i;
-    expSum += expTerm;
-    tick();
-  }
-  const mantissa = expSum;
-  const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 12);
-  return { firstDigits, numberLength: intPart + 1n };
+  evaluate = m.evaluate;
+  expand = m.expand;
+  factor = m.factor;
+  differentiate = m.differentiate;
+  integrate = m.integrate;
+  parse = m.parse;
 }
 // src/worker.ts
 self.onmessage = (e) => {
-  self.postMessage(evaluate(e.data));
+  self.postMessage(m.evaluate(e.data));
 };

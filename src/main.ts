@@ -1,4 +1,4 @@
-import type { CasResult } from "./index.ts";
+import type { CasResult } from "m";
 
 declare const MathJax: {
   typesetPromise: (elements?: HTMLElement[]) => Promise<void>;
