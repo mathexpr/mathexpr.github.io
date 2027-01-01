@@ -12,8 +12,14 @@ import { R0, R1, Rat } from "./rat.js";
 import { numericRoots, symbolicSolve } from "./solve.js";
 import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
 import { astTex } from "./tex.js";
+import { casResultSchema } from "./schema.js";
 import { approxValue, intValue } from "./values.js";
 export function evaluate(input) {
+    // The returned JSON is validated against the zod schema, so the
+    // contract with consumers (the SPA) cannot silently drift.
+    return casResultSchema.parse(evaluateInner(input));
+}
+function evaluateInner(input) {
     resetBudget();
     try {
         const solveM = /^solve\((.+)\)$/i.exec(input.trim());

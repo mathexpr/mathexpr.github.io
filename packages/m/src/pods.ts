@@ -1,9 +1,9 @@
 // Wolfram Alpha-style result pods: the JSON returned by m.evaluate().
 // The SPA renders exactly this JSON; it adds no computation of its own.
 import type { Ast } from "./ast.ts";
+import type { Pod } from "./schema.ts";
 
-export interface Pod { title: string; tex: string; text: string; plot?: { x: number; y: number }[] }
-export interface CasResult { ok: boolean; pods: Pod[]; error?: string }
+export type { CasResult, Pod } from "./schema.ts";
 
 // Calculus pods always show the operation itself on the left-hand side:
 // d/dx (x^3) = 3x^2, \int (x^2) dx = 1/3 x^3 + C.

@@ -11,16 +11,23 @@ import {
   lastNonZeroDigitsOfFactorial,
 } from "./factorial.ts";
 import { decimalToRat, parse } from "./parser.ts";
-import { derivativePod, freeVariables, integralPod, type CasResult, type Pod } from "./pods.ts";
+import { derivativePod, freeVariables, integralPod, type Pod } from "./pods.ts";
 import { monoKey, parseKey, Poly } from "./poly.ts";
 import { polyDivide } from "./polyops.ts";
 import { R0, R1, Rat } from "./rat.ts";
 import { numericRoots, symbolicSolve } from "./solve.ts";
 import { astDerivative, mainVariable, simplifyAst } from "./symbolic.ts";
 import { astTex } from "./tex.ts";
+import { casResultSchema, type CasResult } from "./schema.ts";
 import { approxValue, intValue } from "./values.ts";
 
 export function evaluate(input: string): CasResult {
+  // The returned JSON is validated against the zod schema, so the
+  // contract with consumers (the SPA) cannot silently drift.
+  return casResultSchema.parse(evaluateInner(input));
+}
+
+function evaluateInner(input: string): CasResult {
   resetBudget();
   try {
     const solveM = /^solve\((.+)\)$/i.exec(input.trim());
