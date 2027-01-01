@@ -39,7 +39,12 @@ function fromCoeffs(arr, v) {
         if (!c.re.isZero())
             p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c.re);
         if (!c.im.isZero())
-            p.terms.set(monoKey(new Map(e ? [[v, e], ["i", 1]] : [["i", 1]])), c.im);
+            p.terms.set(monoKey(new Map(e
+                ? [
+                    [v, e],
+                    ["i", 1],
+                ]
+                : [["i", 1]])), c.im);
     });
     return p;
 }

@@ -121,7 +121,7 @@ function exactComplexForm(ast: Ast): { tex: string; text: string } | null {
     for (const [k, c] of arg.terms) {
       const m = parseKey(k);
       if (arg.terms.size === 1 && m.get("i") === 1 && m.get("pi") === 1 && m.size === 2) {
-        const r = ((Number(c.n) / Number(c.d)) % 2 + 2) % 2;
+        const r = (((Number(c.n) / Number(c.d)) % 2) + 2) % 2;
         if (r === 0) return { tex: "1", text: "1" };
         if (r === 0.5) return { tex: "i", text: "i" };
         if (r === 1) return { tex: "-1", text: "-1" };
@@ -184,8 +184,7 @@ function evaluateInner(input: string): CasResult {
           const m = parseKey(k);
           const rest = new Map(m);
           rest.delete("i");
-          const isCoeff =
-            v === null ? rest.size === 0 : rest.size === 1 && rest.get(v) === 1;
+          const isCoeff = v === null ? rest.size === 0 : rest.size === 1 && rest.get(v) === 1;
           if (!isCoeff) continue;
           if (m.get("i") === 1) out.im = coeff;
           else out.re = coeff;
@@ -370,11 +369,7 @@ function evaluateInner(input: string): CasResult {
                 { title: "Result", tex: resultTex, text: resultTex },
               ];
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
-      if (
-        vars.length === 1 &&
-        poly.variables().length === 1 &&
-        poly.degree() >= 1
-      ) {
+      if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
         const points: { x: number; y: number }[] = [];
         for (let i = 0; i <= 100; i++) {
           const x = -5 + i / 10;
@@ -648,8 +643,7 @@ function evaluateInner(input: string): CasResult {
         !exactGamma
       )
         pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
-      const factored =
-        gaussian === null || gaussian.im.isZero() ? factorTex(poly) : null;
+      const factored = gaussian === null || gaussian.im.isZero() ? factorTex(poly) : null;
       if (factored !== null && factored !== expanded && !singleAtom)
         pods.push({ title: "Alternate form", tex: factored, text: factored });
       // i is the imaginary unit, a constant coefficient, not a variable.

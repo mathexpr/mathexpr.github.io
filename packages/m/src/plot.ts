@@ -10,8 +10,8 @@ import { approxValue } from "./values.ts";
 
 // The SPA draws x in [-5, 5]; keep the sampled domain the same as
 // the polynomial plots.
-export const PLOT_X_MIN = -5;
-export const PLOT_X_MAX = 5;
+const PLOT_X_MIN = -5;
+const PLOT_X_MAX = 5;
 // Samples whose |y| exceeds this are dropped (with a break, below),
 // so tan(x) asymptotes do not squash the whole graph.
 export const PLOT_Y_LIMIT = 10;

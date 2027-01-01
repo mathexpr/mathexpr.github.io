@@ -172,9 +172,11 @@ describe("eigen: complex entries", () => {
     const r = eigenOf("[[i,0,0],[0,2,0],[0,0,3]]");
     expect(r.eigenvalues).toHaveLength(3);
     const approx = r.eigenvalues.map((e) => e.approx!);
-    for (const want of [{ re: 0, im: 1 }, { re: 2, im: 0 }, { re: 3, im: 0 }])
-      expect(
-        approx.some((z) => Math.hypot(z.re - want.re, z.im - want.im) < 1e-8),
-      ).toBe(true);
+    for (const want of [
+      { re: 0, im: 1 },
+      { re: 2, im: 0 },
+      { re: 3, im: 0 },
+    ])
+      expect(approx.some((z) => Math.hypot(z.re - want.re, z.im - want.im) < 1e-8)).toBe(true);
   });
 });

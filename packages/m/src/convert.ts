@@ -76,9 +76,7 @@ export function toPoly(a: Ast): Poly {
       const v = intValue(a.a);
       if (v !== null) {
         if (v < 0n)
-          throw new CasError(
-            `(${v})! is undefined: the gamma function has a pole at ${v + 1n}`,
-          );
+          throw new CasError(`(${v})! is undefined: the gamma function has a pole at ${v + 1n}`);
         if (v <= 5000n) return Poly.constant(new Rat(factorialBig(v)));
         throw new CasError("factorial too large for exact expansion");
       }
@@ -222,7 +220,8 @@ function exactGammaPoly(arg: Poly): Poly | null {
     return Poly.constant(new Rat(factorialBig(r.n - 1n)));
   }
   if (r.d !== 2n) return null;
-  if (r.n > 10001n || r.n < -10001n) throw new CasError("gamma argument too large for exact expansion");
+  if (r.n > 10001n || r.n < -10001n)
+    throw new CasError("gamma argument too large for exact expansion");
   // Recurrence gamma(z+1) = z gamma(z) down/up to gamma(1/2).
   let coeff = R1;
   let z = r;

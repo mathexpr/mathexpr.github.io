@@ -300,9 +300,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("x+i=0", "Results")!.text).toBe("x = -i");
     expect(pod("ix+1=0", "Results")!.text).toBe("x = i");
     expect(pod("x^2+i=0", "Results")!.text.split("\n")).toHaveLength(2);
-    expect(pod("solve(x+y=i, x-y=1)", "Results")!.text).toBe(
-      "x = 1/2 + (1/2)i\ny = -1/2 + (1/2)i",
-    );
+    expect(pod("solve(x+y=i, x-y=1)", "Results")!.text).toBe("x = 1/2 + (1/2)i\ny = -1/2 + (1/2)i");
   });
   test("cubic solutions are one per line", () => {
     const r = pod("ax^3+bx^2+cx+d=0", "Results")!;
@@ -323,9 +321,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("sin(a*x)", "Plots")).toBeUndefined();
   });
   test("complex factorial and gamma", () => {
-    expect(pod("i!", "Result")!.text).toBe(
-      "Gamma(1 + i) approx 0.498015668118 - 0.154949828302i",
-    );
+    expect(pod("i!", "Result")!.text).toBe("Gamma(1 + i) approx 0.498015668118 - 0.154949828302i");
     expect(pod("(1/2)!", "Result")!.text).toBe("(1/2)*sqrt(pi)");
     expect(pod("gamma(1/2)", "Result")!.text).toBe("sqrt(pi)");
     expect(pod("gamma(-1/2)", "Result")!.text).toBe("(-2)*sqrt(pi)");

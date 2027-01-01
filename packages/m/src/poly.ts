@@ -183,7 +183,10 @@ export class Poly {
         const vars = [...parseKey(k).entries()]
           .map(([v, e]) => (e === 1 ? v : `${v}^${e}`))
           // i*sqrt(2), not isqrt(2) (which would re-parse wrongly).
-          .reduce((acc, f) => (acc && f.includes("(") && !acc.endsWith(")") ? `${acc}*${f}` : acc + f), "");
+          .reduce(
+            (acc, f) => (acc && f.includes("(") && !acc.endsWith(")") ? `${acc}*${f}` : acc + f),
+            "",
+          );
         const body = !k ? `${abs}` : abs.isOne() ? vars : `${abs}${vars}`;
         return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
       })

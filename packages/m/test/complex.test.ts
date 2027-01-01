@@ -28,9 +28,7 @@ describe("gaussianValue / formatGaussian", () => {
     expect(formatGaussian(g(1, 1)).text).toBe("1 + i");
     expect(formatGaussian(g(0, 2)).text).toBe("2i");
     expect(formatGaussian(g(0, -1)).text).toBe("-i");
-    expect(formatGaussian({ re: new Rat(1n, 2n), im: new Rat(-1n, 2n) }).text).toBe(
-      "1/2 - (1/2)i",
-    );
+    expect(formatGaussian({ re: new Rat(1n, 2n), im: new Rat(-1n, 2n) }).text).toBe("1/2 - (1/2)i");
     expect(formatGaussian(g(-1, 0)).tex).toBe("-1");
   });
   test("gaussian division", () => {
@@ -84,7 +82,10 @@ describe("gamma and complex factorial", () => {
     const b = gammaComplex({ re: 1 - z.re, im: -z.im })!;
     const prod = { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
     const s = complexValue(parse("sin(pi*(0.3+1.2i))"))!;
-    const rhs = { re: Math.PI * s.re / (s.re ** 2 + s.im ** 2), im: -Math.PI * s.im / (s.re ** 2 + s.im ** 2) };
+    const rhs = {
+      re: (Math.PI * s.re) / (s.re ** 2 + s.im ** 2),
+      im: (-Math.PI * s.im) / (s.re ** 2 + s.im ** 2),
+    };
     expect(prod.re).toBeCloseTo(rhs.re, 8);
     expect(prod.im).toBeCloseTo(rhs.im, 8);
   });

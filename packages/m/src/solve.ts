@@ -291,8 +291,7 @@ export function symbolicSolve(diff: Poly): Solution | null {
   // i is the imaginary unit: it may occur in coefficients, but it is
   // never the unknown or another variable.
   const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
-  if (!vars.length || diff.variables().some((v) => v !== "i" && !vars.includes(v)))
-    return null;
+  if (!vars.length || diff.variables().some((v) => v !== "i" && !vars.includes(v))) return null;
   let unknown: string | null = vars.includes("x") ? "x" : null;
   if (unknown === null) {
     const degrees = vars.map((v) => degreeIn(diff, v));

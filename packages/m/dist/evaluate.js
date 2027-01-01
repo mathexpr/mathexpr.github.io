@@ -120,7 +120,7 @@ function exactComplexForm(ast) {
         for (const [k, c] of arg.terms) {
             const m = parseKey(k);
             if (arg.terms.size === 1 && m.get("i") === 1 && m.get("pi") === 1 && m.size === 2) {
-                const r = ((Number(c.n) / Number(c.d)) % 2 + 2) % 2;
+                const r = (((Number(c.n) / Number(c.d)) % 2) + 2) % 2;
                 if (r === 0)
                     return { tex: "1", text: "1" };
                 if (r === 0.5)
@@ -350,9 +350,7 @@ function evaluateInner(input) {
                         { title: "Result", tex: resultTex, text: resultTex },
                     ];
             const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
-            if (vars.length === 1 &&
-                poly.variables().length === 1 &&
-                poly.degree() >= 1) {
+            if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
                 const points = [];
                 for (let i = 0; i <= 100; i++) {
                     const x = -5 + i / 10;

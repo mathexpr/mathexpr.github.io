@@ -120,9 +120,7 @@ function rootTexts(text: string): string[] {
   return text
     .replace(/ \(assuming [^)]*\)$/, "")
     .split("\n")
-    .map((part) =>
-      part.replace(/^x = /, "").replace(/ \((double|triple) root\)$/, ""),
-    );
+    .map((part) => part.replace(/^x = /, "").replace(/ \((double|triple) root\)$/, ""));
 }
 
 describe("symbolicSolve", () => {

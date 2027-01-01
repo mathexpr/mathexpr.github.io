@@ -141,9 +141,11 @@ export class m {
     return m.gammaLike(`(${input})!`);
   }
 
-  private static gammaLike(
-    expression: string,
-  ): { tex: string; text: string; approx: Complex | null } {
+  private static gammaLike(expression: string): {
+    tex: string;
+    text: string;
+    approx: Complex | null;
+  } {
     resetBudget();
     const result = evaluatePods(expression);
     if (!result.ok) throw new CasError(result.error ?? "undefined");

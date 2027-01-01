@@ -514,10 +514,7 @@ function complexEigen(rows: Poly[][]): EigenResult {
       for (const sign of [1, -1] as const) {
         const value = cxScale(cxAdd(gNum(trace), cxScale(sqrtNum, sign)), 0.5);
         if (root !== null) {
-          const ev = gaussianDiv(
-            sign > 0 ? gAdd(trace, root) : gSub(trace, root),
-            two,
-          );
+          const ev = gaussianDiv(sign > 0 ? gAdd(trace, root) : gSub(trace, root), two);
           const f = formatGaussian(ev);
           eigenvalues.push({ tex: f.tex, text: f.text, multiplicity: 1, value });
         } else {
@@ -558,10 +555,7 @@ function complexEigen(rows: Poly[][]): EigenResult {
       B = cxDiv(gNum(c1), gNum(c3)),
       C = cxDiv(gNum(c0), gNum(c3));
     const p = cxSub(B, cxScale(cxMul(A, A), 1 / 3));
-    const q = cxAdd(
-      cxSub(cxScale(cxMul(cxMul(A, A), A), 2 / 27), cxScale(cxMul(A, B), 1 / 3)),
-      C,
-    );
+    const q = cxAdd(cxSub(cxScale(cxMul(cxMul(A, A), A), 2 / 27), cxScale(cxMul(A, B), 1 / 3)), C);
     const shift = cxScale(A, -1 / 3);
     const omega = cx(-0.5, Math.sqrt(3) / 2);
     const omega2 = cxMul(omega, omega);

@@ -53,9 +53,8 @@ const cxCos = (z: Complex): Complex =>
 // Lanczos approximation (g = 7), with reflection for Re(z) < 1/2.
 // Null at the poles z = 0, -1, -2, ... and on overflow.
 const LANCZOS = [
-  0.9999999999998099, 676.5203681218851, -1259.1392167224028, 771.3234287776531,
-  -176.6150291621406, 12.507343278686905, -0.1385710952657201, 9.984369578019572e-6,
-  1.5056327351493116e-7,
+  0.9999999999998099, 676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406,
+  12.507343278686905, -0.1385710952657201, 9.984369578019572e-6, 1.5056327351493116e-7,
 ];
 export function gammaComplex(z: Complex): Complex | null {
   tick();
@@ -127,9 +126,7 @@ export function complexValue(a: Ast, env?: ReadonlyMap<string, number>): Complex
         case "ln":
           return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "log":
-          return v.re === 0 && v.im === 0
-            ? null
-            : done(cxDiv(cxLog(v), cx(Math.LN10)));
+          return v.re === 0 && v.im === 0 ? null : done(cxDiv(cxLog(v), cx(Math.LN10)));
         case "abs":
           return cx(Math.hypot(v.re, v.im));
         case "gamma":
@@ -194,8 +191,7 @@ export function gaussianDiv(x: Gaussian, y: Gaussian): Gaussian {
   };
 }
 
-const imagCoeffText = (im: Rat): string =>
-  im.isOne() ? "i" : im.d === 1n ? `${im}i` : `(${im})i`;
+const imagCoeffText = (im: Rat): string => (im.isOne() ? "i" : im.d === 1n ? `${im}i` : `(${im})i`);
 const imagCoeffTex = (im: Rat): string => (im.isOne() ? "i" : `${im.tex()}i`);
 
 // Exact display: 1 + i, 2i, -i, 1/2 + (1/3)i, -1.
@@ -296,8 +292,6 @@ export function sqrtGaussianExact(g: Gaussian): { tex: string; text: string } {
     tex:
       `\\sqrt{\\frac{\\sqrt{${r2.tex()}} + ${a.tex()}}{2}} ${s} ` +
       `i\\sqrt{\\frac{\\sqrt{${r2.tex()}} - ${a.tex()}}{2}}`,
-    text:
-      `sqrt((sqrt(${r2}) + ${a})/2) ${s} ` +
-      `i*sqrt((sqrt(${r2}) - ${a})/2)`,
+    text: `sqrt((sqrt(${r2}) + ${a})/2) ${s} ` + `i*sqrt((sqrt(${r2}) - ${a})/2)`,
   };
 }
