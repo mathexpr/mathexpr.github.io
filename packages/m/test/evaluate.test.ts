@@ -11,10 +11,31 @@ describe("evaluate pods: numbers", () => {
     expect(titles("12")).toEqual([
       "Input",
       "Prime factorization",
+      "Previous prime",
+      "Next prime",
       "Divisors",
       "Roman numerals",
       "Binary form",
     ]);
+    expect(pod("12", "Previous prime")!.text).toBe("11");
+    expect(pod("12", "Next prime")!.text).toBe("13");
+    // Adjacent primes are always shown for a positive integer,
+    // including n = 1, 2 (no previous prime, stated explicitly)
+    // and prime inputs (neighbours, not itself).
+    expect(pod("1", "Previous prime")!.text).toBe("none (no prime below 1)");
+    expect(pod("1", "Next prime")!.text).toBe("2");
+    expect(pod("2", "Previous prime")!.text).toBe("none (no prime below 2)");
+    expect(pod("2", "Next prime")!.text).toBe("3");
+    expect(pod("97", "Previous prime")!.text).toBe("89");
+    expect(pod("97", "Next prime")!.text).toBe("101");
+    expect(pod("1111111111111111111", "Previous prime")!.text).toBe("1111111111111111037");
+    expect(pod("1111111111111111111", "Next prime")!.text).toBe("1111111111111111171");
+    expect(pod("10^100", "Previous prime")!.text).toBe(
+      `${(10n ** 100n - 797n).toString()} (probable prime, Baillie-PSW)`,
+    );
+    expect(pod("10^100", "Next prime")!.text).toBe(
+      `${(10n ** 100n + 267n).toString()} (probable prime, Baillie-PSW)`,
+    );
     expect(pod("360", "Divisors")!.text.startsWith("1, 2, 3, 4, 5, 6")).toBe(true);
     expect(pod("2^10", "Prime factorization")!.text).toContain("2^{10}");
     expect(pod("360", "Prime factorization")!.text).toContain("2^{3}");
@@ -32,7 +53,9 @@ describe("evaluate pods: numbers", () => {
       expect(titles(s)).not.toContain("Result");
     }
     const t = titles("12");
-    expect(t.indexOf("Divisors")).toBe(t.indexOf("Prime factorization") + 1);
+    expect(t.indexOf("Previous prime")).toBe(t.indexOf("Prime factorization") + 1);
+    expect(t.indexOf("Next prime")).toBe(t.indexOf("Previous prime") + 1);
+    expect(t.indexOf("Divisors")).toBe(t.indexOf("Next prime") + 1);
   });
   test("non-integer exact values keep Decimal approximation", () => {
     expect(pod("sqrt(2)", "Decimal approximation")!.text).toContain("1.4142135623730951");

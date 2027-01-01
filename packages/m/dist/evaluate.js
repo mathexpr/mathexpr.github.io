@@ -11,7 +11,7 @@ import { containsTrigFunction, samplePlot } from "./plot.js";
 import { derivativePod, freeVariables, integralPod } from "./pods.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { polyDivide } from "./polyops.js";
-import { factorInteger } from "./prime.js";
+import { factorInteger, nextPrime, previousPrime } from "./prime.js";
 import { R0, R1, Rat } from "./rat.js";
 import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.js";
 import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
@@ -850,7 +850,8 @@ function evaluateInner(input) {
         }
         {
             const iv = exactInt;
-            if (iv !== null && iv > 1n && iv.toString().length <= 100) {
+            const digits = iv === null ? 0 : iv.toString().length;
+            if (iv !== null && iv > 1n && digits <= 100) {
                 // Deterministic Miller-Rabin below 2^64, Baillie-PSW above,
                 // Pollard-Brent splitting (see prime.ts). Always produces a
                 // pod: prime, probable prime, full factorization, or an
@@ -925,6 +926,34 @@ function evaluateInner(input) {
                     }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
                 }
             }
+            if (iv !== null && iv >= 1n && digits <= 300) {
+                // Adjacent primes are always shown for a positive integer
+                // (up to 300 digits; beyond that each Baillie-PSW candidate
+                // test costs tens of milliseconds and the search would
+                // exceed the worker budget), including when the input is
+                // itself prime (its neighbours,
+                // not itself) and when no previous prime exists (n <= 2).
+                // Above 2^64 the neighbour is a Baillie-PSW probable prime
+                // and is labelled as such; a search that runs out of span
+                // says so instead of omitting the pod.
+                const adjacentPod = (title, result, direction) => {
+                    if (result.prime !== null) {
+                        const note = result.proven ? "" : " (probable prime, Baillie-PSW)";
+                        return {
+                            title,
+                            tex: result.proven
+                                ? `${result.prime}`
+                                : `${result.prime} \\text{ (probable prime, Baillie-PSW)}`,
+                            text: `${result.prime}${note}`,
+                        };
+                    }
+                    const message = result.complete
+                        ? `none (no prime ${direction} ${iv})`
+                        : `none found within 1000000 ${direction} ${iv} (search incomplete)`;
+                    return { title, tex: `\\text{${message}}`, text: message };
+                };
+                pods.push(adjacentPod("Previous prime", previousPrime(iv), "below"), adjacentPod("Next prime", nextPrime(iv), "above"));
+            }
         }
         // An exact integer needs neither a decimal approximation nor a
         // Result pod restating itself.
@@ -991,14 +1020,18 @@ function evaluateInner(input) {
                 return 8;
             if (title === "Prime factorization")
                 return 9;
-            if (title === "Divisors")
+            if (title === "Previous prime")
                 return 10;
-            if (title === "Roman numerals")
+            if (title === "Next prime")
                 return 11;
-            if (title === "Binary form")
+            if (title === "Divisors")
                 return 12;
-            if (title === "Decimal approximation")
+            if (title === "Roman numerals")
                 return 13;
+            if (title === "Binary form")
+                return 14;
+            if (title === "Decimal approximation")
+                return 15;
             return 99;
         };
         pods.sort((x, y) => rank(x.title) - rank(y.title));

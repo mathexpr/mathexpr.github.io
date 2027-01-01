@@ -127,4 +127,13 @@ describe("m.primality, m.isPrime, m.factorInteger", () => {
     ]);
     expect(new m().isPrime(97n)).toBe(true);
   });
+
+  test("adjacent primes and primePi", () => {
+    expect(m.previousPrime("12").prime).toBe(11n);
+    expect(m.nextPrime(12n).prime).toBe(13n);
+    expect(m.previousPrime(2n).prime).toBeNull();
+    expect(new m().nextPrime("1111111111111111111").prime).toBe(1111111111111111171n);
+    expect(m.primePi(100)).toBe(25);
+    expect(m.primePi(10_000_000)).toBe(664579);
+  });
 });

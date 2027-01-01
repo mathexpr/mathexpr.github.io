@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { factorInteger, isPrime, primality } from "../src/prime.ts";
+import {
+  SMALL_PRIME_LIMIT,
+  factorInteger,
+  isPrime,
+  nextPrime,
+  previousPrime,
+  primePi,
+  primality,
+  smallPrimesUpTo,
+} from "../src/prime.ts";
 
 describe("primality (src/prime.ts)", () => {
   test("small cases and Carmichael numbers", () => {
@@ -101,6 +110,94 @@ describe("factorInteger (src/prime.ts)", () => {
       expect(f.complete).toBe(true);
       const product = f.factors.reduce((acc, [p, c]) => acc * p ** BigInt(c), 1n);
       expect(product).toBe(n);
+    }
+  });
+});
+
+describe("small-prime wheel bitmap (src/prime.ts)", () => {
+  test("pi(x) matches known values up to the bitmap limit", () => {
+    expect(SMALL_PRIME_LIMIT).toBe(10_000_000);
+    expect(primePi(1)).toBe(0);
+    expect(primePi(2)).toBe(1);
+    expect(primePi(10)).toBe(4);
+    expect(primePi(100)).toBe(25);
+    expect(primePi(1000)).toBe(168);
+    expect(primePi(1_000_000)).toBe(78498);
+    expect(primePi(10_000_000)).toBe(664579);
+  });
+
+  test("bitmap agrees with trial division exhaustively below 10000", () => {
+    const primes = new Set(smallPrimesUpTo(10_000));
+    for (let n = 0; n < 10_000; n++) {
+      let prime = n >= 2;
+      for (let d = 2; d * d <= n; d++)
+        if (n % d === 0) {
+          prime = false;
+          break;
+        }
+      expect(primes.has(n)).toBe(prime);
+      expect(primality(BigInt(n)) === "prime").toBe(prime);
+    }
+    // Wheel primes themselves and their multiples.
+    expect(smallPrimesUpTo(20)).toEqual([2, 3, 5, 7, 11, 13, 17, 19]);
+    expect(primality(210n)).toBe("composite");
+    expect(primality(211n)).toBe("prime");
+  });
+});
+
+describe("previousPrime / nextPrime (src/prime.ts)", () => {
+  test("small cases, including no previous prime", () => {
+    expect(previousPrime(1n)).toEqual({ prime: null, proven: true, complete: true });
+    expect(previousPrime(2n)).toEqual({ prime: null, proven: true, complete: true });
+    expect(previousPrime(3n).prime).toBe(2n);
+    expect(nextPrime(1n).prime).toBe(2n);
+    expect(nextPrime(2n).prime).toBe(3n);
+    expect(previousPrime(12n).prime).toBe(11n);
+    expect(nextPrime(12n).prime).toBe(13n);
+    // A prime input gets its neighbours, not itself.
+    expect(previousPrime(13n).prime).toBe(11n);
+    expect(nextPrime(13n).prime).toBe(17n);
+    expect(previousPrime(100n).prime).toBe(97n);
+    expect(nextPrime(100n).prime).toBe(101n);
+  });
+
+  test("bitmap boundary at 10^7", () => {
+    expect(previousPrime(10_000_000n).prime).toBe(9_999_991n);
+    expect(nextPrime(9_999_991n).prime).toBe(10_000_019n);
+    expect(nextPrime(10_000_000n).prime).toBe(10_000_019n);
+    expect(previousPrime(10_000_019n).prime).toBe(9_999_991n);
+  });
+
+  test("19-digit repunit neighbours are proven", () => {
+    const n = 1111111111111111111n;
+    expect(previousPrime(n)).toEqual({
+      prime: 1111111111111111037n,
+      proven: true,
+      complete: true,
+    });
+    expect(nextPrime(n)).toEqual({ prime: 1111111111111111171n, proven: true, complete: true });
+  });
+
+  test("10^100 neighbours are Baillie-PSW probable primes", () => {
+    const n = 10n ** 100n;
+    expect(previousPrime(n)).toEqual({ prime: n - 797n, proven: false, complete: true });
+    expect(nextPrime(n)).toEqual({ prime: n + 267n, proven: false, complete: true });
+  });
+
+  test("span exhaustion is reported incomplete, never omitted", () => {
+    const n = 10n ** 100n;
+    expect(previousPrime(n, 100)).toEqual({ prime: null, proven: true, complete: false });
+    expect(nextPrime(n, 100)).toEqual({ prime: null, proven: true, complete: false });
+  });
+
+  test("neighbours bracket n with no prime between (sampled)", () => {
+    for (const n of [50n, 1000n, 123456789n, 999999999989n]) {
+      const prev = previousPrime(n).prime!;
+      const next = nextPrime(n).prime!;
+      expect(prev).toBeLessThan(n);
+      expect(next).toBeGreaterThan(n);
+      for (let c = prev + 1n; c < n; c++) expect(primality(c)).toBe("composite");
+      for (let c = n + 1n; c < next; c++) expect(primality(c)).toBe("composite");
     }
   });
 });

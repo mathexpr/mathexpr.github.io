@@ -41,8 +41,17 @@ export {
 export type { Complex, Gaussian } from "./complex.ts";
 export { containsTrigFunction, samplePlot } from "./plot.ts";
 export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.ts";
-export { factorInteger, isPrime, primality } from "./prime.ts";
-export type { Factorization, Primality } from "./prime.ts";
+export {
+  SMALL_PRIME_LIMIT,
+  factorInteger,
+  isPrime,
+  nextPrime,
+  previousPrime,
+  primePi,
+  primality,
+  smallPrimesUpTo,
+} from "./prime.ts";
+export type { AdjacentPrime, Factorization, Primality } from "./prime.ts";
 export type { EigenPair, EigenResult, EigenValue } from "./matrix.ts";
 export type { Ast } from "./ast.ts";
 export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.ts";

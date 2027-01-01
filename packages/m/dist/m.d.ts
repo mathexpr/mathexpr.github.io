@@ -2,7 +2,7 @@ import type { Ast } from "./ast.ts";
 import { type Complex } from "./complex.ts";
 import { type CasResult } from "./evaluate.ts";
 import { type EigenPair, type EigenResult, type EigenValue } from "./matrix.ts";
-import { type Factorization } from "./prime.ts";
+import { type AdjacentPrime, type Factorization } from "./prime.ts";
 export declare class m {
     /**
      * Evaluate an M language input and return the full result as JSON:
@@ -93,6 +93,18 @@ export declare class m {
      * unfactored composite remainder, never a silent omission.
      */
     static factorInteger(input: string | bigint): Factorization;
+    /**
+     * The largest prime strictly below the integer (decimal string
+     * or bigint): { prime, proven, complete }. prime is null with
+     * complete: true when none exists (n <= 2), and complete: false
+     * when the search span ran out. Above 2^64 the result is a
+     * Baillie-PSW probable prime (proven: false).
+     */
+    static previousPrime(input: string | bigint): AdjacentPrime;
+    /** The smallest prime strictly above the integer. See previousPrime. */
+    static nextPrime(input: string | bigint): AdjacentPrime;
+    /** pi(x): the number of primes <= x, for x up to 10^7 (bitmap). */
+    static primePi(x: number): number;
     /** Parse M language input text into its AST. Throws CasError on bad input. */
     static parse(input: string): Ast;
     evaluate: typeof m.evaluate;
@@ -108,5 +120,8 @@ export declare class m {
     primality: typeof m.primality;
     isPrime: typeof m.isPrime;
     factorInteger: typeof m.factorInteger;
+    previousPrime: typeof m.previousPrime;
+    nextPrime: typeof m.nextPrime;
+    primePi: typeof m.primePi;
     parse: typeof m.parse;
 }

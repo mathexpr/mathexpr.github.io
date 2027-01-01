@@ -2786,19 +2786,108 @@ function freeVariables(a, out = new Set) {
 
 // packages/m/dist/prime.js
 var TWO_POW_64 = 1n << 64n;
-var SMALL_PRIMES = (() => {
-  const limit = 1000;
-  const composite = Array.from({ length: limit + 1 }, () => false);
-  const primes = [];
-  for (let i = 2;i <= limit; i++) {
-    if (composite[i])
+var SMALL_PRIME_LIMIT = 1e7;
+var WHEEL = 210;
+var WHEEL_RESIDUES = [];
+for (let r = 1;r < WHEEL; r++) {
+  let a = r;
+  let b = WHEEL;
+  while (b !== 0)
+    [a, b] = [b, a % b];
+  if (a === 1)
+    WHEEL_RESIDUES.push(r);
+}
+var WHEEL_PHI = WHEEL_RESIDUES.length;
+var WHEEL_POS = new Int16Array(WHEEL).fill(-1);
+WHEEL_RESIDUES.forEach((r, i) => {
+  WHEEL_POS[r] = i;
+});
+var WHEEL_GAPS = WHEEL_RESIDUES.map((r, i) => WHEEL_RESIDUES[(i + 1) % WHEEL_PHI] + (i + 1 === WHEEL_PHI ? WHEEL : 0) - r);
+var primeBitmap = null;
+function bitmap() {
+  if (primeBitmap !== null)
+    return primeBitmap;
+  const blocks = Math.floor(SMALL_PRIME_LIMIT / WHEEL) + 1;
+  const bits = new Uint8Array(Math.ceil(blocks * WHEEL_PHI / 8));
+  const indexOf = (n) => Math.floor(n / WHEEL) * WHEEL_PHI + WHEEL_POS[n % WHEEL];
+  const isMarked = (n) => {
+    const i = indexOf(n);
+    return (bits[i >> 3] >> (i & 7) & 1) === 1;
+  };
+  for (let p = 11;p * p <= SMALL_PRIME_LIMIT; p += 2) {
+    if (WHEEL_POS[p % WHEEL] < 0 || isMarked(p))
       continue;
-    primes.push(BigInt(i));
-    for (let j = i * i;j <= limit; j += i)
-      composite[j] = true;
+    let q = p;
+    let qi = WHEEL_POS[p % WHEEL];
+    while (p * q <= SMALL_PRIME_LIMIT) {
+      const i = indexOf(p * q);
+      bits[i >> 3] |= 1 << (i & 7);
+      q += WHEEL_GAPS[qi];
+      qi = (qi + 1) % WHEEL_PHI;
+    }
+  }
+  primeBitmap = bits;
+  return bits;
+}
+function isSmallPrime(n) {
+  if (n < 2)
+    return false;
+  if (n <= 7)
+    return n === 2 || n === 3 || n === 5 || n === 7;
+  const pos = WHEEL_POS[n % WHEEL];
+  if (pos < 0)
+    return false;
+  const bits = bitmap();
+  const i = Math.floor(n / WHEEL) * WHEEL_PHI + pos;
+  return (bits[i >> 3] >> (i & 7) & 1) === 0;
+}
+function primePi(x) {
+  const limit = Math.min(Math.floor(x), SMALL_PRIME_LIMIT);
+  if (limit < 2)
+    return 0;
+  const bits = bitmap();
+  let count = 0;
+  for (const p of [2, 3, 5, 7])
+    if (p <= limit)
+      count++;
+  let n = 11;
+  let qi = WHEEL_POS[11];
+  let i = Math.floor(n / WHEEL) * WHEEL_PHI + qi;
+  while (n <= limit) {
+    if ((bits[i >> 3] >> (i & 7) & 1) === 0)
+      count++;
+    n += WHEEL_GAPS[qi];
+    qi = (qi + 1) % WHEEL_PHI;
+    i++;
+  }
+  return count;
+}
+function smallPrimesUpTo(limit) {
+  const cap = Math.min(Math.floor(limit), SMALL_PRIME_LIMIT);
+  const primes = [];
+  for (const p of [2, 3, 5, 7])
+    if (p <= cap)
+      primes.push(p);
+  if (cap < 11)
+    return primes;
+  const bits = bitmap();
+  let n = 11;
+  let qi = WHEEL_POS[11];
+  let i = Math.floor(n / WHEEL) * WHEEL_PHI + qi;
+  while (n <= cap) {
+    if ((bits[i >> 3] >> (i & 7) & 1) === 0)
+      primes.push(n);
+    n += WHEEL_GAPS[qi];
+    qi = (qi + 1) % WHEEL_PHI;
+    i++;
   }
   return primes;
-})();
+}
+var trialPrimes = null;
+function smallTrialPrimes() {
+  trialPrimes ??= smallPrimesUpTo(1000).map(BigInt);
+  return trialPrimes;
+}
 function modNorm(a, n) {
   const r = a % n;
   return r < 0n ? r + n : r;
@@ -2914,13 +3003,11 @@ function primality(n0) {
   const n = n0 < 0n ? -n0 : n0;
   if (n < 2n)
     return "composite";
-  for (const p of SMALL_PRIMES) {
-    if (n === p)
-      return "prime";
+  if (n <= BigInt(SMALL_PRIME_LIMIT))
+    return isSmallPrime(Number(n)) ? "prime" : "composite";
+  for (const p of smallTrialPrimes()) {
     if (n % p === 0n)
       return "composite";
-    if (p * p > n)
-      return "prime";
   }
   if (n < TWO_POW_64) {
     return BASES_64.every((a) => strongProbablePrime(n, a)) ? "prime" : "composite";
@@ -2936,6 +3023,88 @@ function primality(n0) {
     if (!strongProbablePrime(n, a))
       return "composite";
   return "probable-prime";
+}
+var filterPrimes = null;
+function adjacentPrimeSegmented(start, dir, maxSpan) {
+  filterPrimes ??= smallPrimesUpTo(1e5).filter((p) => p > 2);
+  const blockSpan = 1e4;
+  let searched = 0;
+  let edge = start;
+  while (searched < maxSpan) {
+    const span = Math.min(blockSpan, maxSpan - searched);
+    let lo;
+    let hi;
+    if (dir === 1) {
+      lo = edge + 1n;
+      if ((lo & 1n) === 0n)
+        lo += 1n;
+      hi = edge + BigInt(span);
+      if ((hi & 1n) === 0n)
+        hi -= 1n;
+    } else {
+      hi = edge - 1n;
+      if ((hi & 1n) === 0n)
+        hi -= 1n;
+      lo = edge - BigInt(span);
+      if ((lo & 1n) === 0n)
+        lo += 1n;
+    }
+    if (lo <= hi && hi >= 3n) {
+      if (lo < 3n)
+        lo = 3n;
+      const count = Number((hi - lo) / 2n) + 1;
+      const composite = new Uint8Array(count);
+      for (const p of filterPrimes) {
+        const pBig = BigInt(p);
+        const r = lo % pBig;
+        let m = r === 0n ? lo : lo + (pBig - r);
+        if ((m & 1n) === 0n)
+          m += pBig;
+        if (m === pBig)
+          m += 2n * pBig;
+        for (let k = Number((m - lo) / 2n);k < count; k += p)
+          composite[k] = 1;
+      }
+      for (let k = 0;k < count; k++) {
+        const idx = dir === 1 ? k : count - 1 - k;
+        if (composite[idx] === 1)
+          continue;
+        const candidate = lo + 2n * BigInt(idx);
+        if (!strongProbablePrime(candidate, 2n))
+          continue;
+        const kind = primality(candidate);
+        if (kind !== "composite")
+          return { prime: candidate, proven: kind === "prime", complete: true };
+      }
+    }
+    searched += span;
+    edge += BigInt(dir * span);
+    if (dir === -1 && edge <= 2n)
+      break;
+  }
+  return { prime: null, proven: true, complete: false };
+}
+function previousPrime(n, maxSpan = 1e6) {
+  if (n <= 2n)
+    return { prime: null, proven: true, complete: true };
+  if (n - 1n <= BigInt(SMALL_PRIME_LIMIT)) {
+    for (let c = Number(n) - 1;c >= 2; c--)
+      if (isSmallPrime(c))
+        return { prime: BigInt(c), proven: true, complete: true };
+    return { prime: null, proven: true, complete: true };
+  }
+  return adjacentPrimeSegmented(n, -1, maxSpan);
+}
+function nextPrime(n, maxSpan = 1e6) {
+  if (n < 2n)
+    return { prime: 2n, proven: true, complete: true };
+  if (n + 1n <= BigInt(SMALL_PRIME_LIMIT)) {
+    for (let c = Number(n) + 1;c <= SMALL_PRIME_LIMIT; c++)
+      if (isSmallPrime(c))
+        return { prime: BigInt(c), proven: true, complete: true };
+    return adjacentPrimeSegmented(BigInt(SMALL_PRIME_LIMIT), 1, maxSpan);
+  }
+  return adjacentPrimeSegmented(n, 1, maxSpan);
 }
 function makeRandom(seed) {
   let state = seed & (1n << 64n) - 1n;
@@ -3001,7 +3170,7 @@ function factorInteger(n0, maxIterations = 4000000) {
   };
   if (rest < 2n)
     return { factors: [], complete: true, proven: true, unfactored: null };
-  for (const p of SMALL_PRIMES) {
+  for (const p of smallTrialPrimes()) {
     if (p * p > rest)
       break;
     while (rest % p === 0n) {
@@ -9197,7 +9366,8 @@ function evaluateInner(input) {
     }
     {
       const iv = exactInt;
-      if (iv !== null && iv > 1n && iv.toString().length <= 100) {
+      const digits = iv === null ? 0 : iv.toString().length;
+      if (iv !== null && iv > 1n && digits <= 100) {
         const fac = factorInteger(iv);
         const facTex = fac.factors.map(([q, c]) => c === 1 ? `${q}` : `${q}^{${c}}`).join(" \\times ");
         if (fac.complete && fac.factors.length === 1 && fac.factors[0][1] === 1) {
@@ -9261,6 +9431,21 @@ function evaluateInner(input) {
           }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
         }
       }
+      if (iv !== null && iv >= 1n && digits <= 300) {
+        const adjacentPod = (title, result, direction) => {
+          if (result.prime !== null) {
+            const note = result.proven ? "" : " (probable prime, Baillie-PSW)";
+            return {
+              title,
+              tex: result.proven ? `${result.prime}` : `${result.prime} \\text{ (probable prime, Baillie-PSW)}`,
+              text: `${result.prime}${note}`
+            };
+          }
+          const message = result.complete ? `none (no prime ${direction} ${iv})` : `none found within 1000000 ${direction} ${iv} (search incomplete)`;
+          return { title, tex: `\\text{${message}}`, text: message };
+        };
+        pods.push(adjacentPod("Previous prime", previousPrime(iv), "below"), adjacentPod("Next prime", nextPrime(iv), "above"));
+      }
     }
     const approx = exactInt === null ? approxValue(ast) : null;
     if (approx !== null)
@@ -9315,14 +9500,18 @@ function evaluateInner(input) {
         return 8;
       if (title === "Prime factorization")
         return 9;
-      if (title === "Divisors")
+      if (title === "Previous prime")
         return 10;
-      if (title === "Roman numerals")
+      if (title === "Next prime")
         return 11;
-      if (title === "Binary form")
+      if (title === "Divisors")
         return 12;
-      if (title === "Decimal approximation")
+      if (title === "Roman numerals")
         return 13;
+      if (title === "Binary form")
+        return 14;
+      if (title === "Decimal approximation")
+        return 15;
       return 99;
     };
     pods.sort((x, y) => rank(x.title) - rank(y.title));
@@ -9400,6 +9589,15 @@ class m {
   static factorInteger(input) {
     return factorInteger(typeof input === "bigint" ? input : BigInt(input.trim()));
   }
+  static previousPrime(input) {
+    return previousPrime(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+  static nextPrime(input) {
+    return nextPrime(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+  static primePi(x) {
+    return primePi(x);
+  }
   static parse(input) {
     return parse(input);
   }
@@ -9416,6 +9614,9 @@ class m {
   primality = m.primality;
   isPrime = m.isPrime;
   factorInteger = m.factorInteger;
+  previousPrime = m.previousPrime;
+  nextPrime = m.nextPrime;
+  primePi = m.primePi;
   parse = m.parse;
 }
 // src/worker.ts

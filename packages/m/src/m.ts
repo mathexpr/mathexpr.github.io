@@ -33,7 +33,15 @@ import {
   type EigenValue,
 } from "./matrix.ts";
 import { parse } from "./parser.ts";
-import { factorInteger as factorIntegerImpl, primality, type Factorization } from "./prime.ts";
+import {
+  factorInteger as factorIntegerImpl,
+  nextPrime as nextPrimeImpl,
+  previousPrime as previousPrimeImpl,
+  primePi,
+  primality,
+  type AdjacentPrime,
+  type Factorization,
+} from "./prime.ts";
 import { astDerivative, simplifyAst } from "./symbolic.ts";
 import { astTex } from "./tex.ts";
 
@@ -185,6 +193,27 @@ export class m {
     return factorIntegerImpl(typeof input === "bigint" ? input : BigInt(input.trim()));
   }
 
+  /**
+   * The largest prime strictly below the integer (decimal string
+   * or bigint): { prime, proven, complete }. prime is null with
+   * complete: true when none exists (n <= 2), and complete: false
+   * when the search span ran out. Above 2^64 the result is a
+   * Baillie-PSW probable prime (proven: false).
+   */
+  static previousPrime(input: string | bigint): AdjacentPrime {
+    return previousPrimeImpl(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+
+  /** The smallest prime strictly above the integer. See previousPrime. */
+  static nextPrime(input: string | bigint): AdjacentPrime {
+    return nextPrimeImpl(typeof input === "bigint" ? input : BigInt(input.trim()));
+  }
+
+  /** pi(x): the number of primes <= x, for x up to 10^7 (bitmap). */
+  static primePi(x: number): number {
+    return primePi(x);
+  }
+
   /** Parse M language input text into its AST. Throws CasError on bad input. */
   static parse(input: string): Ast {
     return parse(input);
@@ -205,5 +234,8 @@ export class m {
   primality = m.primality;
   isPrime = m.isPrime;
   factorInteger = m.factorInteger;
+  previousPrime = m.previousPrime;
+  nextPrime = m.nextPrime;
+  primePi = m.primePi;
   parse = m.parse;
 }

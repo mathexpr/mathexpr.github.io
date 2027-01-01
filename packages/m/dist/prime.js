@@ -3,7 +3,20 @@
 // Algorithm choice (browser/Node, exact integer inputs up to the
 // 100-digit pod limit):
 //
-// - Trial division by the primes up to 1000 strips small factors.
+// - Small primes up to 10^7 are stored in a mod-210 wheel bitmap
+//   (only the 48 residues coprime to 2*3*5*7, one bit each:
+//   285,720 bytes), built lazily by a wheel sieve on first use
+//   (~20 ms once per worker) rather than embedded, which would
+//   add the same bytes to the SPA bundle. Measured against
+//   odd-only (625,001 bytes, ~11 ms to build), mod-30 (333,334
+//   bytes) and mod-2310 (259,800 bytes, 480 residues) wheels at
+//   10^7: mod-210 halves the memory of odd-only, its one-time
+//   build is still negligible, random lookup is comparable, and
+//   sequential candidate scan is faster because wheel candidates
+//   have consecutive bitmap indices. Trial division uses the
+//   bitmap's primes up to 1000; adjacent-prime search scans the
+//   bitmap directly up to 10^7 and uses a segmented sieve (filter
+//   primes up to 10^5 from the bitmap) beyond it.
 // - Primality below 2^64 is *proven* by deterministic Miller-Rabin
 //   with Sinclair's seven bases {2, 325, 9375, 28178, 450775,
 //   9780504, 1795265022}, a set verified to have no strong
@@ -27,20 +40,122 @@
 //   never silently dropped or mislabelled as prime.
 import { isqrt } from "./values.js";
 const TWO_POW_64 = 1n << 64n;
-// Primes up to 1000 by sieve, for trial division.
-const SMALL_PRIMES = (() => {
-    const limit = 1000;
-    const composite = Array.from({ length: limit + 1 }, () => false);
-    const primes = [];
-    for (let i = 2; i <= limit; i++) {
-        if (composite[i])
+/** Small primes are stored in a bitmap up to this limit. */
+export const SMALL_PRIME_LIMIT = 10_000_000;
+// Mod-210 wheel: only residues coprime to 2*3*5*7 = 210 are
+// stored, 48 residues per block of 210, one bit each (set =
+// composite). Candidates in increasing order have consecutive
+// bitmap indices, so sequential scans are a plain index walk.
+const WHEEL = 210;
+const WHEEL_RESIDUES = [];
+for (let r = 1; r < WHEEL; r++) {
+    let a = r;
+    let b = WHEEL;
+    while (b !== 0)
+        [a, b] = [b, a % b];
+    if (a === 1)
+        WHEEL_RESIDUES.push(r);
+}
+const WHEEL_PHI = WHEEL_RESIDUES.length; // 48
+const WHEEL_POS = new Int16Array(WHEEL).fill(-1);
+WHEEL_RESIDUES.forEach((r, i) => {
+    WHEEL_POS[r] = i;
+});
+const WHEEL_GAPS = WHEEL_RESIDUES.map((r, i) => WHEEL_RESIDUES[(i + 1) % WHEEL_PHI] + (i + 1 === WHEEL_PHI ? WHEEL : 0) - r);
+let primeBitmap = null;
+/** The wheel bitmap, sieved lazily on first use and then cached. */
+function bitmap() {
+    if (primeBitmap !== null)
+        return primeBitmap;
+    const blocks = Math.floor(SMALL_PRIME_LIMIT / WHEEL) + 1;
+    const bits = new Uint8Array(Math.ceil((blocks * WHEEL_PHI) / 8));
+    const indexOf = (n) => Math.floor(n / WHEEL) * WHEEL_PHI + WHEEL_POS[n % WHEEL];
+    const isMarked = (n) => {
+        const i = indexOf(n);
+        return ((bits[i >> 3] >> (i & 7)) & 1) === 1;
+    };
+    // Mark p*q for primes p >= 11 (2, 3, 5, 7 are the wheel itself)
+    // and q >= p coprime to 210, stepping q through the wheel.
+    for (let p = 11; p * p <= SMALL_PRIME_LIMIT; p += 2) {
+        if (WHEEL_POS[p % WHEEL] < 0 || isMarked(p))
             continue;
-        primes.push(BigInt(i));
-        for (let j = i * i; j <= limit; j += i)
-            composite[j] = true;
+        let q = p;
+        let qi = WHEEL_POS[p % WHEEL];
+        while (p * q <= SMALL_PRIME_LIMIT) {
+            const i = indexOf(p * q);
+            bits[i >> 3] |= 1 << (i & 7);
+            q += WHEEL_GAPS[qi];
+            qi = (qi + 1) % WHEEL_PHI;
+        }
+    }
+    primeBitmap = bits;
+    return bits;
+}
+/** Primality of a small integer from the bitmap; n <= SMALL_PRIME_LIMIT. */
+function isSmallPrime(n) {
+    if (n < 2)
+        return false;
+    if (n <= 7)
+        return n === 2 || n === 3 || n === 5 || n === 7;
+    const pos = WHEEL_POS[n % WHEEL];
+    if (pos < 0)
+        return false;
+    const bits = bitmap();
+    const i = Math.floor(n / WHEEL) * WHEEL_PHI + pos;
+    return ((bits[i >> 3] >> (i & 7)) & 1) === 0;
+}
+/** pi(x): the number of primes <= x, for x <= SMALL_PRIME_LIMIT. */
+export function primePi(x) {
+    const limit = Math.min(Math.floor(x), SMALL_PRIME_LIMIT);
+    if (limit < 2)
+        return 0;
+    const bits = bitmap();
+    let count = 0;
+    for (const p of [2, 3, 5, 7])
+        if (p <= limit)
+            count++;
+    // Wheel candidates from 11 upward have consecutive indices;
+    // walk them in order, stopping at the limit.
+    let n = 11;
+    let qi = WHEEL_POS[11];
+    let i = Math.floor(n / WHEEL) * WHEEL_PHI + qi;
+    while (n <= limit) {
+        if (((bits[i >> 3] >> (i & 7)) & 1) === 0)
+            count++;
+        n += WHEEL_GAPS[qi];
+        qi = (qi + 1) % WHEEL_PHI;
+        i++;
+    }
+    return count;
+}
+/** All primes <= limit (limit <= SMALL_PRIME_LIMIT), from the bitmap. */
+export function smallPrimesUpTo(limit) {
+    const cap = Math.min(Math.floor(limit), SMALL_PRIME_LIMIT);
+    const primes = [];
+    for (const p of [2, 3, 5, 7])
+        if (p <= cap)
+            primes.push(p);
+    if (cap < 11)
+        return primes;
+    const bits = bitmap();
+    let n = 11;
+    let qi = WHEEL_POS[11];
+    let i = Math.floor(n / WHEEL) * WHEEL_PHI + qi;
+    while (n <= cap) {
+        if (((bits[i >> 3] >> (i & 7)) & 1) === 0)
+            primes.push(n);
+        n += WHEEL_GAPS[qi];
+        qi = (qi + 1) % WHEEL_PHI;
+        i++;
     }
     return primes;
-})();
+}
+let trialPrimes = null;
+/** Primes up to 1000 (from the bitmap), for trial division. */
+function smallTrialPrimes() {
+    trialPrimes ??= smallPrimesUpTo(1000).map(BigInt);
+    return trialPrimes;
+}
 function modNorm(a, n) {
     const r = a % n;
     return r < 0n ? r + n : r;
@@ -175,13 +290,11 @@ export function primality(n0) {
     const n = n0 < 0n ? -n0 : n0;
     if (n < 2n)
         return "composite";
-    for (const p of SMALL_PRIMES) {
-        if (n === p)
-            return "prime";
+    if (n <= BigInt(SMALL_PRIME_LIMIT))
+        return isSmallPrime(Number(n)) ? "prime" : "composite";
+    for (const p of smallTrialPrimes()) {
         if (n % p === 0n)
             return "composite";
-        if (p * p > n)
-            return "prime";
     }
     if (n < TWO_POW_64) {
         return BASES_64.every((a) => strongProbablePrime(n, a)) ? "prime" : "composite";
@@ -200,6 +313,110 @@ export function primality(n0) {
 }
 export function isPrime(n) {
     return primality(n) !== "composite";
+}
+let filterPrimes = null;
+/**
+ * Segmented-sieve search for the first prime in direction `dir`
+ * from `start` (exclusive), scanning at most `maxSpan` integers.
+ * Blocks of odd candidates are sieved with the bitmap's primes up
+ * to 10^5; survivors get a Miller-Rabin base-2 prefilter and then
+ * the full primality test, so a 1000-digit search needs only about
+ * one full Baillie-PSW run instead of one per candidate.
+ */
+function adjacentPrimeSegmented(start, dir, maxSpan) {
+    filterPrimes ??= smallPrimesUpTo(100_000).filter((p) => p > 2);
+    const blockSpan = 10_000;
+    let searched = 0;
+    let edge = start;
+    while (searched < maxSpan) {
+        const span = Math.min(blockSpan, maxSpan - searched);
+        // Odd candidates in (edge, edge + dir*span], as [lo, hi] odds.
+        let lo;
+        let hi;
+        if (dir === 1) {
+            lo = edge + 1n;
+            if ((lo & 1n) === 0n)
+                lo += 1n;
+            hi = edge + BigInt(span);
+            if ((hi & 1n) === 0n)
+                hi -= 1n;
+        }
+        else {
+            hi = edge - 1n;
+            if ((hi & 1n) === 0n)
+                hi -= 1n;
+            lo = edge - BigInt(span);
+            if ((lo & 1n) === 0n)
+                lo += 1n;
+        }
+        if (lo <= hi && hi >= 3n) {
+            if (lo < 3n)
+                lo = 3n;
+            const count = Number((hi - lo) / 2n) + 1;
+            const composite = new Uint8Array(count);
+            for (const p of filterPrimes) {
+                const pBig = BigInt(p);
+                const r = lo % pBig;
+                let m = r === 0n ? lo : lo + (pBig - r);
+                if ((m & 1n) === 0n)
+                    m += pBig;
+                if (m === pBig)
+                    m += 2n * pBig;
+                // Mark by numeric index (step p in odd-candidate space),
+                // not by bigint stepping.
+                for (let k = Number((m - lo) / 2n); k < count; k += p)
+                    composite[k] = 1;
+            }
+            for (let k = 0; k < count; k++) {
+                const idx = dir === 1 ? k : count - 1 - k;
+                if (composite[idx] === 1)
+                    continue;
+                const candidate = lo + 2n * BigInt(idx);
+                if (!strongProbablePrime(candidate, 2n))
+                    continue;
+                const kind = primality(candidate);
+                if (kind !== "composite")
+                    return { prime: candidate, proven: kind === "prime", complete: true };
+            }
+        }
+        searched += span;
+        edge += BigInt(dir * span);
+        if (dir === -1 && edge <= 2n)
+            break;
+    }
+    return { prime: null, proven: true, complete: false };
+}
+/**
+ * The largest prime strictly below n. `prime: null` with
+ * `complete: true` when none exists (n <= 2); `complete: false`
+ * when no prime was found within `maxSpan` below n.
+ */
+export function previousPrime(n, maxSpan = 1_000_000) {
+    if (n <= 2n)
+        return { prime: null, proven: true, complete: true };
+    if (n - 1n <= BigInt(SMALL_PRIME_LIMIT)) {
+        for (let c = Number(n) - 1; c >= 2; c--)
+            if (isSmallPrime(c))
+                return { prime: BigInt(c), proven: true, complete: true };
+        return { prime: null, proven: true, complete: true };
+    }
+    return adjacentPrimeSegmented(n, -1, maxSpan);
+}
+/**
+ * The smallest prime strictly above n. `complete: false` when no
+ * prime was found within `maxSpan` above n.
+ */
+export function nextPrime(n, maxSpan = 1_000_000) {
+    if (n < 2n)
+        return { prime: 2n, proven: true, complete: true };
+    if (n + 1n <= BigInt(SMALL_PRIME_LIMIT)) {
+        for (let c = Number(n) + 1; c <= SMALL_PRIME_LIMIT; c++)
+            if (isSmallPrime(c))
+                return { prime: BigInt(c), proven: true, complete: true };
+        // Fall through to the segmented search above the bitmap.
+        return adjacentPrimeSegmented(BigInt(SMALL_PRIME_LIMIT), 1, maxSpan);
+    }
+    return adjacentPrimeSegmented(n, 1, maxSpan);
 }
 // Deterministic splitmix-style generator over bigint, seeded from n
 // and the attempt number, so factorization is reproducible.
@@ -282,7 +499,7 @@ export function factorInteger(n0, maxIterations = 4_000_000) {
     };
     if (rest < 2n)
         return { factors: [], complete: true, proven: true, unfactored: null };
-    for (const p of SMALL_PRIMES) {
+    for (const p of smallTrialPrimes()) {
         if (p * p > rest)
             break;
         while (rest % p === 0n) {
