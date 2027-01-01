@@ -32,7 +32,8 @@ export function parse(input: string): Ast {
   if (input.length > MAX_INPUT) throw new CasError("input too long");
   // The M language is ASCII-only for now: any non-ASCII character
   // (e.g. a Greek letter) is ill-defined input, not notation.
-  if (/[^\x00-\x7F]/.test(input)) throw new CasError("non-ASCII input is not part of the M language");
+  if ([...input].some((ch) => ch.codePointAt(0)! > 127))
+    throw new CasError("non-ASCII input is not part of the M language");
   const s = input.replaceAll("{", "(").replaceAll("}", ")");
   let pos = 0;
   const peek = (): string => s[pos] ?? "";
