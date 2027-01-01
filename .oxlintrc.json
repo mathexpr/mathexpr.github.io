@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "env": { "browser": true, "node": true, "es2024": true },
+  "ignorePatterns": ["dist/**", "packages/m/dist/**", "node_modules/**", "coverage/**"],
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "eqeqeq": "error"
+  }
+}

@@ -93,4 +93,3 @@ export class m {
     integrate = m.integrate;
     parse = m.parse;
 }
-export default m;

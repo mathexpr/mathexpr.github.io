@@ -93,6 +93,7 @@ export class Poly {
             throw new CasError("negative exponent of polynomial");
         if (k > MAX_DEGREE)
             throw new CasError("exponent too large");
+        // oxlint-disable-next-line typescript/no-this-alias -- exponentiation by squaring
         let result = Poly.constant(R1), base = this;
         while (k > 0) {
             if (k & 1)

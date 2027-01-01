@@ -132,6 +132,7 @@ test("Taylor series TeX is not corrupted by JS escapes", () => {
     const pod = m.evaluate(s).pods.find((p) => p.title === "Taylor series")!;
     assert.ok(pod.tex.includes(frag), `${s}: ${pod.tex}`);
     assert.ok(pod.tex.includes("\\cdots"), `${s}: ${pod.tex}`);
+    // oxlint-disable-next-line eslint/no-control-regex -- intentionally matching control chars
     assert.ok(!/[\u0000-\u001f]/.test(pod.tex), `${s}: control char in ${JSON.stringify(pod.tex)}`);
     assert.ok(pod.tex.includes(" = "), `${s}: ${pod.tex}`);
   }

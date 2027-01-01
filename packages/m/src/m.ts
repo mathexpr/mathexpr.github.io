@@ -102,4 +102,3 @@ export class m {
   parse = m.parse;
 }
 
-export default m;

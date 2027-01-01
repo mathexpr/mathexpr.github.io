@@ -180,8 +180,6 @@ function evaluateInner(input) {
                 const info = factorialInfo(n);
                 const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
                 const fd = factorialDigits(n);
-                const mantissa = `${fd.firstDigits[0]}.${fd.firstDigits.slice(1)}`;
-                const exponent = fd.numberLength - 1n;
                 return { ok: true, pods: [
                         { title: "Input", tex: astTex(ast), text: input.trim() },
                         { title: "Power of 10 representation",
@@ -387,6 +385,7 @@ function evaluateInner(input) {
         }
         if (poly !== null) {
             // sin(t)^2 + cos(t)^2 = 1 for a single argument t
+            // oxlint-disable-next-line unicorn/no-useless-spread -- terms are mutated in the loop
             for (const k of [...poly.terms.keys()]) {
                 const m = parseKey(k);
                 for (const [v, e] of m) {

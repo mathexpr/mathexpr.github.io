@@ -45,4 +45,3 @@ export declare class m {
     integrate: typeof m.integrate;
     parse: typeof m.parse;
 }
-export default m;
