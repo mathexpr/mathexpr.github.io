@@ -35,6 +35,7 @@ describe("m.evaluate", () => {
     expect(r.ok).toBe(true);
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
+      "Gamma form",
       "Power of 10 representation",
       "First few digits",
       "Last few digits",

@@ -240,6 +240,7 @@ describe("evaluate pods: factorial and errors", () => {
     expect(r.ok).toBe(true);
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
+      "Gamma form",
       "Power of 10 representation",
       "First few digits",
       "Last few digits",
@@ -247,9 +248,9 @@ describe("evaluate pods: factorial and errors", () => {
       "Number length",
     ]);
     expect(JSON.stringify(r)).not.toContain("factorial function");
-    expect(r.pods[2]!.text.startsWith("162940433245")).toBe(true);
-    expect(r.pods[3]!.text).toMatch(/^\.\.\.000000 \(approx\. 2\.\d{5}e99 trailing zeroes\)$/);
-    expect(r.pods[4]!.text.endsWith("735616")).toBe(true);
+    expect(r.pods[3]!.text.startsWith("162940433245")).toBe(true);
+    expect(r.pods[4]!.text).toMatch(/^\.\.\.000000 \(approx\. 2\.\d{5}e99 trailing zeroes\)$/);
+    expect(r.pods[5]!.text.endsWith("735616")).toBe(true);
     expect(r.pods.at(-1)!.text.startsWith("995657055180967481723")).toBe(true);
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
     for (const s of ["(10^100)!", "10!"]) {
@@ -369,5 +370,26 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
       expect(r.error, s).toContain("undefined");
       expect(r.error, s).toContain("pole");
     }
+  });
+  test("factorial/gamma conversion forms are shown both ways", () => {
+    expect(pod("5!", "Gamma form")!.text).toBe("Gamma(6)");
+    expect(pod("gamma(6)", "Factorial form")!.text).toBe("5!");
+    expect(pod("gamma(1)", "Factorial form")!.text).toBe("0!");
+    expect(pod("(1/2)!", "Gamma form")!.text).toBe("Gamma(3/2)");
+    expect(pod("gamma(1/2)", "Factorial form")!.text).toBe("(-1/2)!");
+    expect(pod("x!", "Gamma form")!.text).toBe("Gamma(x + 1)");
+    expect(pod("gamma(z)", "Factorial form")!.text).toBe("(z - 1)!");
+    expect(pod("gamma(x+1)", "Factorial form")!.text).toBe("x!");
+    expect(pod("gamma(i)", "Factorial form")!.text).toBe("(-1 + i)!");
+    // i! already states Gamma(1 + i) in its Result; no duplicate pod.
+    expect(pod("i!", "Gamma form")).toBeUndefined();
+    // Huge factorial keeps its digit pods, with the Gamma form after Input.
+    const huge = evaluate("(10^100)!");
+    expect(huge.pods[1]!.title).toBe("Gamma form");
+    expect(huge.pods[1]!.text).toBe("Gamma((10^100) + 1)");
+    expect(huge.pods.at(-1)!.title).toBe("Number length");
+    // Poles convert too: both sides are undefined.
+    expect(pod("(-1)!", "Gamma form")!.text).toBe("Gamma(0)");
+    expect(pod("gamma(0)", "Factorial form")!.text).toBe("(-1)!");
   });
 });

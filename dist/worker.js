@@ -126,7 +126,7 @@ var FUNCTIONS = new Set([
 function parse(input) {
   if (input.length > MAX_INPUT)
     throw new CasError("input too long");
-  if (/[^\x00-\x7F]/.test(input))
+  if ([...input].some((ch) => ch.codePointAt(0) > 127))
     throw new CasError("non-ASCII input is not part of the M language");
   const s = input.replaceAll("{", "(").replaceAll("}", ")");
   let pos = 0;
@@ -8931,6 +8931,33 @@ function exactComplexForm(ast) {
   }
   return null;
 }
+function conversionPod(ast, input) {
+  const isFact = ast.t === "fact";
+  if (!isFact && !(ast.t === "call" && ast.name === "gamma"))
+    return null;
+  let tex, text;
+  try {
+    const shifted = isFact ? toPoly(ast.a).add(Poly.constant(R1)) : toPoly(ast.a).sub(Poly.constant(R1));
+    tex = shifted.tex();
+    text = shifted.toString();
+    if (text.length > 30) {
+      tex = `${astTex(ast.a)} ${isFact ? "+" : "-"} 1`;
+      const argText = isFact ? input.trim().replace(/!$/, "") : input.trim().replace(/^gamma\((.*)\)$/i, "$1");
+      text = `${argText} ${isFact ? "+" : "-"} 1`;
+    }
+  } catch {
+    tex = `${astTex(ast.a)} ${isFact ? "+" : "-"} 1`;
+    text = tex;
+  }
+  if (isFact)
+    return { title: "Gamma form", tex: `\\Gamma\\left(${tex}\\right)`, text: `Gamma(${text})` };
+  const simple = /^[A-Za-z0-9]+$/.test(text);
+  return {
+    title: "Factorial form",
+    tex: simple ? `${tex}!` : `\\left(${tex}\\right)!`,
+    text: simple ? `${text}!` : `(${text})!`
+  };
+}
 function evaluate(input) {
   return casResultSchema.parse(evaluateInner(input));
 }
@@ -9145,6 +9172,7 @@ function evaluateInner(input) {
           ok: true,
           pods: [
             { title: "Input", tex: astTex(ast), text: input.trim() },
+            conversionPod(ast, input),
             {
               title: "Power of 10 representation",
               tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
@@ -9343,6 +9371,7 @@ function evaluateInner(input) {
         ok: false,
         pods: [
           { title: "Input", tex: astTex(ast), text: input.trim() },
+          conversionPod(ast, input),
           { title: "Error", tex: `\\text{${message}}`, text: message }
         ],
         error: message
@@ -9707,39 +9736,44 @@ function evaluateInner(input) {
         text: `parabola, vertex at ${v} = ${vertex}`
       });
     }
+    const conversion = conversionPod(ast, input);
+    if (conversion !== null && !(conversion.title === "Gamma form" && pods.some((pod) => pod.title === "Result" && pod.text.startsWith("Gamma("))))
+      pods.push(conversion);
     const rank = (title) => {
       if (title === "Input")
         return 0;
       if (title === "Result")
         return 1;
-      if (title === "Plots")
+      if (title === "Gamma form" || title === "Factorial form")
         return 2;
-      if (title === "Geometric figure")
+      if (title === "Plots")
         return 3;
-      if (title === "Alternate form")
+      if (title === "Geometric figure")
         return 4;
-      if (title === "Expanded form")
+      if (title === "Alternate form")
         return 5;
-      if (title === "Roots" || title.startsWith("Real roots"))
+      if (title === "Expanded form")
         return 6;
-      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral"))
+      if (title === "Roots" || title.startsWith("Real roots"))
         return 7;
-      if (title === "Taylor series")
+      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral"))
         return 8;
-      if (title === "Prime factorization")
+      if (title === "Taylor series")
         return 9;
-      if (title === "Previous prime")
+      if (title === "Prime factorization")
         return 10;
-      if (title === "Next prime")
+      if (title === "Previous prime")
         return 11;
-      if (title === "Divisors")
+      if (title === "Next prime")
         return 12;
-      if (title === "Roman numerals")
+      if (title === "Divisors")
         return 13;
-      if (title === "Binary form")
+      if (title === "Roman numerals")
         return 14;
-      if (title === "Decimal approximation")
+      if (title === "Binary form")
         return 15;
+      if (title === "Decimal approximation")
+        return 16;
       return 99;
     };
     pods.sort((x, y) => rank(x.title) - rank(y.title));
