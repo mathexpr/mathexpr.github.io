@@ -1,4 +1,6 @@
 import type { CasResult } from "m";
+import { createActor } from "xstate";
+import { spaMachine } from "./state.ts";
 
 declare const MathJax: {
   typesetPromise: (elements?: HTMLElement[]) => Promise<void>;
@@ -59,21 +61,31 @@ function render(result: CasResult): void {
   if (typeof MathJax !== "undefined") void MathJax.typesetPromise([podsEl]);
 }
 
+const actor = createActor(spaMachine).start();
+actor.subscribe((snapshot) => {
+  if ((snapshot.matches("done") || snapshot.matches("error")) && snapshot.context.result) {
+    render(snapshot.context.result);
+  }
+});
+
 function run(query: string): void {
+  actor.send({ type: "SUBMIT", query });
   const w = spawnWorker();
   window.clearTimeout(timer);
   // Hard timeout: terminate and respawn so no input can freeze the page.
   timer = window.setTimeout(() => {
     spawnWorker();
-    render({ ok: false, pods: [{ title: "Error", tex: "\\text{computation timed out}", text: "computation timed out" }] });
+    actor.send({ type: "TIMEOUT" });
   }, 5000);
   w.onmessage = (e: MessageEvent<CasResult>) => {
     window.clearTimeout(timer);
-    render(e.data);
+    if (actor.getSnapshot().context.query === query) {
+      actor.send({ type: "RESULT", result: e.data });
+    }
   };
   w.onerror = () => {
     window.clearTimeout(timer);
-    render({ ok: false, pods: [{ title: "Error", tex: "\\text{worker error}", text: "worker error" }] });
+    actor.send({ type: "WORKER_ERROR" });
   };
   w.postMessage(query);
 }

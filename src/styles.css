@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply font-serif mx-auto my-8 max-w-[52rem] px-4;
+  }
+  a {
+    color: #00e;
+    text-decoration: underline;
+  }
+}
+
+@layer components {
+  .pod {
+    @apply border-t border-[#ccc] mt-[1.2rem] pt-[0.4rem];
+  }
+  .pod h2 {
+    @apply text-[0.95rem] text-[#555] font-normal my-[0.2rem];
+  }
+  .pod-body {
+    overflow-x: auto;
+  }
+}
