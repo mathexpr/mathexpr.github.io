@@ -26,7 +26,7 @@ m.evaluate("(10^100)!");  // JSON result pods, exactly what the SPA displays
 {
   "ok": true,
   "pods": [
-    { "title": "Input", "tex": "\\left(10^{100}\\right)! \\quad \\text{(n! is the factorial function)}", "text": "(10^100)!" },
+    { "title": "Input", "tex": "\\left(10^{100}\\right)!", "text": "(10^100)!" },
     { "title": "Last non-zero digits", "tex": "\\ldots 735616", "text": "...735616" }
   ]
 }
