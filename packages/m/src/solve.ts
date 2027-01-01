@@ -13,7 +13,10 @@ import { monoKey, parseKey, Poly } from "./poly.ts";
 import { R0, Rat } from "./rat.ts";
 import { quadraticRoots } from "./symbolic.ts";
 
-export interface Solution { tex: string; text: string }
+export interface Solution {
+  tex: string;
+  text: string;
+}
 
 // Coefficient of v^e in p, as a polynomial in the remaining variables.
 function coeffIn(p: Poly, v: string, e: number): Poly {
@@ -31,10 +34,8 @@ function degreeIn(p: Poly, v: string): number {
   for (const k of p.terms.keys()) d = Math.max(d, parseKey(k).get(v) ?? 0);
   return d;
 }
-const factorTex = (p: Poly): string =>
-  p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex();
-const factorText = (p: Poly): string =>
-  p.terms.size > 1 ? `(${p.toString()})` : p.toString();
+const factorTex = (p: Poly): string => (p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex());
+const factorText = (p: Poly): string => (p.terms.size > 1 ? `(${p.toString()})` : p.toString());
 
 // num/den for coefficient polynomials, simplified when den is a
 // constant (1, -1, or a sign-normalized fraction).
@@ -67,16 +68,20 @@ function ratioText(num: Poly, den: Poly): string {
 // symbolic A, B, C given as TeX/text definitions of alpha, beta,
 // gamma. Greek letters cannot collide with input variables (single
 // Latin letters); p, q, u, v get a subscript if the input uses them.
-function cardanoSymbolic(v: string, a: Poly, b: Poly, c: Poly, d: Poly,
-    vars: string[]): Solution {
+function cardanoSymbolic(v: string, a: Poly, b: Poly, c: Poly, d: Poly, vars: string[]): Solution {
   const name = (base: string): { tex: string; text: string } =>
-    vars.includes(base)
-      ? { tex: `${base}_{1}`, text: `${base}_1` }
-      : { tex: base, text: base };
-  const p = name("p"), q = name("q"), u = name("u"), w = name("v");
-  const note = a.constantValue() !== null ? { tex: "", text: "" }
-    : { tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
-        text: ` (assuming ${a.toString()} != 0)` };
+    vars.includes(base) ? { tex: `${base}_{1}`, text: `${base}_1` } : { tex: base, text: base };
+  const p = name("p"),
+    q = name("q"),
+    u = name("u"),
+    w = name("v");
+  const note =
+    a.constantValue() !== null
+      ? { tex: "", text: "" }
+      : {
+          tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
+          text: ` (assuming ${a.toString()} != 0)`,
+        };
   const tex = [
     `\\alpha = ${ratioTex(b, a)},\\quad \\beta = ${ratioTex(c, a)},\\quad \\gamma = ${ratioTex(d, a)}${note.tex}`,
     `${p.tex} = \\beta - \\frac{\\alpha^{2}}{3},\\quad ${q.tex} = \\frac{2\\alpha^{3}}{27} - \\frac{\\alpha\\beta}{3} + \\gamma,\\quad \\Delta = \\left(\\frac{${q.tex}}{2}\\right)^{2} + \\left(\\frac{${p.tex}}{3}\\right)^{3}`,
@@ -98,16 +103,26 @@ function cardanoSymbolic(v: string, a: Poly, b: Poly, c: Poly, d: Poly,
 // no rational root. coeffs are ascending: d + c x + b x^2 + a x^3.
 function cardanoNumeric(v: string, coeffs: Rat[]): Solution {
   const [d, c, b, a] = coeffs as [Rat, Rat, Rat, Rat];
-  const A = b.div(a), B = c.div(a), C = d.div(a);
+  const A = b.div(a),
+    B = c.div(a),
+    C = d.div(a);
   const p = B.sub(A.mul(A).div(Rat.of(3)));
-  const q = A.pow(3).mul(Rat.of(2)).div(Rat.of(27))
-    .sub(A.mul(B).div(Rat.of(3))).add(C);
-  const delta = q.div(Rat.of(2)).pow(2).add(p.div(Rat.of(3)).pow(3));
+  const q = A.pow(3)
+    .mul(Rat.of(2))
+    .div(Rat.of(27))
+    .sub(A.mul(B).div(Rat.of(3)))
+    .add(C);
+  const delta = q
+    .div(Rat.of(2))
+    .pow(2)
+    .add(p.div(Rat.of(3)).pow(3));
   const shift = A.div(Rat.of(3)).neg();
-  const shiftTex = shift.isZero() ? ""
-    : shift.sign() > 0 ? ` + ${shift.tex()}` : ` - ${shift.neg().tex()}`;
-  const shiftText = shift.isZero() ? ""
-    : shift.sign() > 0 ? ` + ${shift}` : ` - ${shift.neg()}`;
+  const shiftTex = shift.isZero()
+    ? ""
+    : shift.sign() > 0
+      ? ` + ${shift.tex()}`
+      : ` - ${shift.neg().tex()}`;
+  const shiftText = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift}` : ` - ${shift.neg()}`;
   const omegaTex = `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`;
   const omegaText = `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`;
   if (p.isZero()) {
@@ -149,8 +164,7 @@ function cardanoNumeric(v: string, coeffs: Rat[]): Solution {
 // by formula, a remaining cubic (only when the whole equation is
 // cubic) by Cardano. A remaining factor of degree >= 3 in a higher
 // equation is reported, not silently dropped.
-export function numericRoots(coeffsIn: Rat[], v: string):
-    Solution & { complete: boolean } {
+export function numericRoots(coeffsIn: Rat[], v: string): Solution & { complete: boolean } {
   let coeffs = [...coeffsIn];
   while (coeffs.length > 1 && coeffs[coeffs.length - 1]!.isZero()) coeffs.pop();
   const rational: { root: Rat; mult: number }[] = [];
@@ -166,7 +180,8 @@ export function numericRoots(coeffsIn: Rat[], v: string):
     }
     coeffs = next;
     const ex = rational.find((f) => f.root.n === root.n && f.root.d === root.d);
-    if (ex) ex.mult++; else rational.push({ root, mult: 1 });
+    if (ex) ex.mult++;
+    else rational.push({ root, mult: 1 });
   }
   const parts: Solution[] = rational.map(({ root, mult }) => ({
     tex: `${v} = ${root.tex()}${mult > 1 ? ` \\text{ (${mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`} root)}` : ""}`,
@@ -179,8 +194,7 @@ export function numericRoots(coeffsIn: Rat[], v: string):
   } else if (remDeg === 2) {
     const rem = new Poly();
     coeffs.forEach((c, e) => {
-      if (!c.isZero())
-        rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+      if (!c.isZero()) rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
     });
     const roots = quadraticRoots(rem, v);
     if (roots) parts.push({ tex: roots, text: roots });
@@ -193,9 +207,10 @@ export function numericRoots(coeffsIn: Rat[], v: string):
       complete: true,
     };
   } else if (remDeg >= 4) {
-    const note = remDeg === 4
-      ? "remaining quartic factor: solvable by radicals (Ferrari's method), formula not implemented"
-      : `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
+    const note =
+      remDeg === 4
+        ? "remaining quartic factor: solvable by radicals (Ferrari's method), formula not implemented"
+        : `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
     parts.push({ tex: `\\text{${note}}`, text: note });
     return {
       tex: parts.map((s) => s.tex).join(",\\quad "),
@@ -227,22 +242,41 @@ export function symbolicSolve(diff: Poly): Solution | null {
   if (unknown === null) return null;
   const deg = degreeIn(diff, unknown);
   const assume = (a: Poly): Solution =>
-    a.constantValue() !== null ? { tex: "", text: "" }
-      : { tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`, text: ` (assuming ${a.toString()} != 0)` };
+    a.constantValue() !== null
+      ? { tex: "", text: "" }
+      : {
+          tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
+          text: ` (assuming ${a.toString()} != 0)`,
+        };
   if (deg === 1) {
-    const a = coeffIn(diff, unknown, 1), b = coeffIn(diff, unknown, 0);
+    const a = coeffIn(diff, unknown, 1),
+      b = coeffIn(diff, unknown, 0);
     const negB = b.neg();
-    const ac = a.constantValue(), bc = negB.constantValue();
+    const ac = a.constantValue(),
+      bc = negB.constantValue();
     const exact = ac !== null && bc !== null && !ac.isZero() ? bc.div(ac) : null;
-    const rhsTex = exact !== null ? exact.tex()
-      : a.tex() === "1" ? negB.tex() : `\\frac{${negB.tex()}}{${a.tex()}}`;
-    const rhsText = exact !== null ? exact.toString()
-      : a.toString() === "1" ? negB.toString() : `(${negB.toString()})/(${a.toString()})`;
+    const rhsTex =
+      exact !== null
+        ? exact.tex()
+        : a.tex() === "1"
+          ? negB.tex()
+          : `\\frac{${negB.tex()}}{${a.tex()}}`;
+    const rhsText =
+      exact !== null
+        ? exact.toString()
+        : a.toString() === "1"
+          ? negB.toString()
+          : `(${negB.toString()})/(${a.toString()})`;
     const note = assume(a);
-    return { tex: `${unknown} = ${rhsTex}${note.tex}`, text: `${unknown} = ${rhsText}${note.text}` };
+    return {
+      tex: `${unknown} = ${rhsTex}${note.tex}`,
+      text: `${unknown} = ${rhsText}${note.text}`,
+    };
   }
   if (deg === 2) {
-    const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
+    const a = coeffIn(diff, unknown, 2),
+      b = coeffIn(diff, unknown, 1),
+      c = coeffIn(diff, unknown, 0);
     if (vars.length === 1) {
       const roots = quadraticRoots(diff, unknown);
       return roots ? { tex: roots, text: roots } : null;
@@ -253,18 +287,25 @@ export function symbolicSolve(diff: Poly): Solution | null {
     const denom = a.scale(Rat.of(2)).tex();
     const note = assume(a);
     if (disc.isZero()) {
-      return { tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
-        text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}` };
+      return {
+        tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
+        text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}`,
+      };
     }
     // Discriminant in the conventional order b^2 - 4ac, not the
     // polynomial sort order (-4ac + b^2).
     const bSqTex = b.isZero() ? "" : b.tex() === "1" ? "1" : `${factorTex(b)}^{2}`;
-    const acTex = a.tex() === "1" && c.tex() === "1" ? "4"
-      : a.tex() === "1" ? `4${factorTex(c)}`
-      : c.tex() === "1" ? `4${factorTex(a)}`
-      : `4${factorTex(a)}${factorTex(c)}`;
+    const acTex =
+      a.tex() === "1" && c.tex() === "1"
+        ? "4"
+        : a.tex() === "1"
+          ? `4${factorTex(c)}`
+          : c.tex() === "1"
+            ? `4${factorTex(a)}`
+            : `4${factorTex(a)}${factorTex(c)}`;
     const discTex = bSqTex ? `${bSqTex} - ${acTex}` : `-${acTex}`;
-    const discText = b.isZero() ? `-4${factorText(a)}${factorText(c)}`
+    const discText = b.isZero()
+      ? `-4${factorText(a)}${factorText(c)}`
       : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
     return {
       tex: `${unknown} = \\frac{${negBTex} \\pm \\sqrt{${discTex}}}{${denom}}${note.tex}`,
@@ -272,8 +313,10 @@ export function symbolicSolve(diff: Poly): Solution | null {
     };
   }
   if (deg === 3) {
-    const a = coeffIn(diff, unknown, 3), b = coeffIn(diff, unknown, 2),
-      c = coeffIn(diff, unknown, 1), d = coeffIn(diff, unknown, 0);
+    const a = coeffIn(diff, unknown, 3),
+      b = coeffIn(diff, unknown, 2),
+      c = coeffIn(diff, unknown, 1),
+      d = coeffIn(diff, unknown, 0);
     const numeric = [a, b, c, d].map((p) => p.constantValue());
     if (numeric.every((x) => x !== null)) {
       // Ascending coefficients d, c, b, a.
@@ -289,13 +332,17 @@ export function symbolicSolve(diff: Poly): Solution | null {
     let numeric = true;
     for (let e = 0; e <= deg; e++) {
       const cv = coeffIn(diff, unknown, e).constantValue();
-      if (cv === null) { numeric = false; break; }
+      if (cv === null) {
+        numeric = false;
+        break;
+      }
       coeffs.push(cv);
     }
     if (numeric) return numericRoots(coeffs, unknown);
-    const note = deg === 4
-      ? "quartic equation: solvable by radicals (Ferrari's method), formula not implemented"
-      : `degree ${deg} equation: no general solution by radicals (Abel-Ruffini)`;
+    const note =
+      deg === 4
+        ? "quartic equation: solvable by radicals (Ferrari's method), formula not implemented"
+        : `degree ${deg} equation: no general solution by radicals (Abel-Ruffini)`;
     return { tex: `\\text{${note}}`, text: note };
   }
   return null;

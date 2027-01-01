@@ -2,10 +2,6 @@
   "name": "math",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.31.0",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
     "build:m": "pnpm --filter m build",
     "build": "pnpm run build:m && bun build src/main.ts src/worker.ts --outdir dist --target browser && tailwindcss -i src/styles.css -o dist/styles.css --minify",
@@ -40,5 +36,9 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
-  }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.31.0"
 }

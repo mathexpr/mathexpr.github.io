@@ -25,7 +25,9 @@ export function polyDivide(num: Poly, den: Poly): Poly | null {
   }
   if (rem.some((c) => !c.isZero())) return null;
   const p = new Poly();
-  quot.forEach((c, e) => { if (!c.isZero()) p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c); });
+  quot.forEach((c, e) => {
+    if (!c.isZero()) p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+  });
   return p;
 }
 
@@ -41,7 +43,9 @@ export function polyGcd(a: Poly, b: Poly): Poly | null {
   };
   const fromCoeff = (arr: Rat[]): Poly => {
     const p = new Poly();
-    arr.forEach((c, e) => { if (!c.isZero()) p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c); });
+    arr.forEach((c, e) => {
+      if (!c.isZero()) p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+    });
     return p;
   };
   const rem = (x: Rat[], y: Rat[]): Rat[] => {
@@ -55,8 +59,13 @@ export function polyGcd(a: Poly, b: Poly): Poly | null {
     }
     return r;
   };
-  let x = coeff(a), y = coeff(b);
-  while (y.length && y.some((c) => !c.isZero())) { const r = rem(x, y); x = y; y = r; }
+  let x = coeff(a),
+    y = coeff(b);
+  while (y.length && y.some((c) => !c.isZero())) {
+    const r = rem(x, y);
+    x = y;
+    y = r;
+  }
   if (!x.length) return null;
   const lead = x[x.length - 1]!;
   return fromCoeff(x.map((c) => c.div(lead)));

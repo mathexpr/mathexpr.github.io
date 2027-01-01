@@ -23,4 +23,4 @@ export { factorTex } from "./factor.js";
 export { intValue, approxValue } from "./values.js";
 export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./factorial.js";
 export { evaluate } from "./evaluate.js";
-export { casResultSchema, parseCasResult, plotPointSchema, podSchema, } from "./schema.js";
+export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.js";

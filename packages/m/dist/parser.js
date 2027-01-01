@@ -1,15 +1,44 @@
 import { CasError, MAX_DEPTH, MAX_INPUT } from "./budget.js";
 import { Rat } from "./rat.js";
-const FUNCTIONS = new Set(["sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "gcd", "lcm", "min", "max", "binom", "sum", "product", "limit", "factor", "expand", "differentiate", "integrate"]);
+const FUNCTIONS = new Set([
+    "sqrt",
+    "sin",
+    "cos",
+    "tan",
+    "exp",
+    "log",
+    "ln",
+    "abs",
+    "gcd",
+    "lcm",
+    "min",
+    "max",
+    "binom",
+    "sum",
+    "product",
+    "limit",
+    "factor",
+    "expand",
+    "differentiate",
+    "integrate",
+]);
 export function parse(input) {
     if (input.length > MAX_INPUT)
         throw new CasError("input too long");
-    const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*")
-        .replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("{", "(").replaceAll("}", ")");
+    const s = input
+        .replaceAll("−", "-")
+        .replaceAll("×", "*")
+        .replaceAll("·", "*")
+        .replaceAll("÷", "/")
+        .replaceAll("π", "pi")
+        .replaceAll("{", "(")
+        .replaceAll("}", ")");
     let pos = 0;
     const peek = () => s[pos] ?? "";
-    const skip = () => { while (peek() === " " || peek() === "\t")
-        pos++; };
+    const skip = () => {
+        while (peek() === " " || peek() === "\t")
+            pos++;
+    };
     function expr(depth) {
         if (depth > MAX_DEPTH)
             throw new CasError("expression nested too deeply");
@@ -100,8 +129,8 @@ export function parse(input) {
             const m = /^[a-zA-Z]+/.exec(s.slice(pos));
             const name = m[0];
             // multi-letter names only for known constants/functions; else split into single letters
-            if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name)
-                && s[pos + name.length] !== "(") {
+            if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name) &&
+                s[pos + name.length] !== "(") {
                 throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
             }
             if (name === "pi" || FUNCTIONS.has(name)) {

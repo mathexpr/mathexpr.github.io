@@ -17,23 +17,34 @@ export function texAtom(v: string): string {
 
 export function astTex(a: Ast): string {
   switch (a.t) {
-    case "num": return a.v.tex();
-    case "var": return texAtom(a.name);
-    case "neg": return `-${wrap(a.a)}`;
-    case "fact": return `${wrap(a.a)}!`;
-    case "add": return `${astTex(a.a)} + ${astTex(a.b)}`;
-    case "sub": return `${astTex(a.a)} - ${wrap(a.b)}`;
-    case "mul": return `${wrap(a.a)}${wrap(a.b)}`;
-    case "div": return `\\frac{${astTex(a.a)}}{${astTex(a.b)}}`;
-    case "pow": return `${wrap(a.a)}^{${astTex(a.b)}}`;
+    case "num":
+      return a.v.tex();
+    case "var":
+      return texAtom(a.name);
+    case "neg":
+      return `-${wrap(a.a)}`;
+    case "fact":
+      return `${wrap(a.a)}!`;
+    case "add":
+      return `${astTex(a.a)} + ${astTex(a.b)}`;
+    case "sub":
+      return `${astTex(a.a)} - ${wrap(a.b)}`;
+    case "mul":
+      return `${wrap(a.a)}${wrap(a.b)}`;
+    case "div":
+      return `\\frac{${astTex(a.a)}}{${astTex(a.b)}}`;
+    case "pow":
+      return `${wrap(a.a)}^{${astTex(a.b)}}`;
     case "call":
       if (a.name === "binom" && a.args?.length === 2)
         return `\\binom{${astTex(a.args[0]!)}}{${astTex(a.args[1]!)}}`;
-      return a.name === "sqrt" ? `\\sqrt{${astTex(a.a)}}`
+      return a.name === "sqrt"
+        ? `\\sqrt{${astTex(a.a)}}`
         : `\\${a.name === "ln" ? "ln" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
   }
 }
 function wrap(a: Ast): string {
   return a.t === "add" || a.t === "sub" || a.t === "neg" || a.t === "pow" || a.t === "fact"
-    ? `\\left(${astTex(a)}\\right)` : astTex(a);
+    ? `\\left(${astTex(a)}\\right)`
+    : astTex(a);
 }

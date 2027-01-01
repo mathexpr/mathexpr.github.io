@@ -3,24 +3,57 @@ import type { Ast } from "./ast.ts";
 import { CasError, MAX_DEPTH, MAX_INPUT } from "./budget.ts";
 import { Rat } from "./rat.ts";
 
-const FUNCTIONS = new Set(["sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "gcd", "lcm", "min", "max", "binom", "sum", "product", "limit", "factor", "expand", "differentiate", "integrate"]);
+const FUNCTIONS = new Set([
+  "sqrt",
+  "sin",
+  "cos",
+  "tan",
+  "exp",
+  "log",
+  "ln",
+  "abs",
+  "gcd",
+  "lcm",
+  "min",
+  "max",
+  "binom",
+  "sum",
+  "product",
+  "limit",
+  "factor",
+  "expand",
+  "differentiate",
+  "integrate",
+]);
 
 export function parse(input: string): Ast {
   if (input.length > MAX_INPUT) throw new CasError("input too long");
-  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*")
-    .replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("{", "(").replaceAll("}", ")");
+  const s = input
+    .replaceAll("−", "-")
+    .replaceAll("×", "*")
+    .replaceAll("·", "*")
+    .replaceAll("÷", "/")
+    .replaceAll("π", "pi")
+    .replaceAll("{", "(")
+    .replaceAll("}", ")");
   let pos = 0;
   const peek = (): string => s[pos] ?? "";
-  const skip = (): void => { while (peek() === " " || peek() === "\t") pos++; };
+  const skip = (): void => {
+    while (peek() === " " || peek() === "\t") pos++;
+  };
 
   function expr(depth: number): Ast {
     if (depth > MAX_DEPTH) throw new CasError("expression nested too deeply");
     let a = term(depth);
     for (;;) {
       skip();
-      if (peek() === "+") { pos++; a = { t: "add", a, b: term(depth) }; }
-      else if (peek() === "-") { pos++; a = { t: "sub", a, b: term(depth) }; }
-      else return a;
+      if (peek() === "+") {
+        pos++;
+        a = { t: "add", a, b: term(depth) };
+      } else if (peek() === "-") {
+        pos++;
+        a = { t: "sub", a, b: term(depth) };
+      } else return a;
     }
   }
   function term(depth: number): Ast {
@@ -28,24 +61,43 @@ export function parse(input: string): Ast {
     for (;;) {
       skip();
       const c = peek();
-      if (c === "*") { pos++; a = { t: "mul", a, b: factor(depth) }; }
-      else if (c === "/") { pos++; a = { t: "div", a, b: factor(depth) }; }
-      else if (c === "(" || /[0-9a-zA-Z]/.test(c)) a = { t: "mul", a, b: factor(depth) }; // implicit
+      if (c === "*") {
+        pos++;
+        a = { t: "mul", a, b: factor(depth) };
+      } else if (c === "/") {
+        pos++;
+        a = { t: "div", a, b: factor(depth) };
+      } else if (c === "(" || /[0-9a-zA-Z]/.test(c)) a = { t: "mul", a, b: factor(depth) }; // implicit
       else return a;
     }
   }
   function factor(depth: number): Ast {
     skip();
-    if (peek() === "-") { pos++; return { t: "neg", a: factor(depth + 1) }; }
-    if (peek() === "+") { pos++; return factor(depth + 1); }
+    if (peek() === "-") {
+      pos++;
+      return { t: "neg", a: factor(depth + 1) };
+    }
+    if (peek() === "+") {
+      pos++;
+      return factor(depth + 1);
+    }
     let a = postfix(depth);
     skip();
-    if (peek() === "^") { pos++; a = { t: "pow", a, b: factor(depth + 1) }; }
+    if (peek() === "^") {
+      pos++;
+      a = { t: "pow", a, b: factor(depth + 1) };
+    }
     return a;
   }
   function postfix(depth: number): Ast {
     let a = atom(depth);
-    for (;;) { skip(); if (peek() === "!") { pos++; a = { t: "fact", a }; } else return a; }
+    for (;;) {
+      skip();
+      if (peek() === "!") {
+        pos++;
+        a = { t: "fact", a };
+      } else return a;
+    }
   }
   function atom(depth: number): Ast {
     skip();
@@ -68,9 +120,13 @@ export function parse(input: string): Ast {
       const m = /^[a-zA-Z]+/.exec(s.slice(pos))!;
       const name = m[0];
       // multi-letter names only for known constants/functions; else split into single letters
-      if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name)
-          && s[pos + name.length] !== "(") {
-        throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
+      if (
+        ["factor", "expand", "differentiate", "integrate", "solve"].includes(name) &&
+        s[pos + name.length] !== "("
+      ) {
+        throw new CasError(
+          `${name} is a function of the formal language; write ${name}(...) with parentheses`,
+        );
       }
       if (name === "pi" || FUNCTIONS.has(name)) {
         pos += name.length;
@@ -80,7 +136,11 @@ export function parse(input: string): Ast {
             pos++;
             const args = [expr(depth + 1)];
             skip();
-            while (peek() === ",") { pos++; args.push(expr(depth + 1)); skip(); }
+            while (peek() === ",") {
+              pos++;
+              args.push(expr(depth + 1));
+              skip();
+            }
             if (peek() !== ")") throw new CasError(`missing ) after ${name}(`);
             pos++;
             return { t: "call", name, a: args[0]!, args };

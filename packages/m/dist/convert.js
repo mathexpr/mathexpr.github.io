@@ -8,12 +8,18 @@ import { factorialBig, intValue, isqrt } from "./values.js";
 export function toPoly(a) {
     tick();
     switch (a.t) {
-        case "num": return Poly.constant(a.v);
-        case "var": return Poly.variable(a.name);
-        case "neg": return toPoly(a.a).neg();
-        case "add": return toPoly(a.a).add(toPoly(a.b));
-        case "sub": return toPoly(a.a).sub(toPoly(a.b));
-        case "mul": return toPoly(a.a).mul(toPoly(a.b));
+        case "num":
+            return Poly.constant(a.v);
+        case "var":
+            return Poly.variable(a.name);
+        case "neg":
+            return toPoly(a.a).neg();
+        case "add":
+            return toPoly(a.a).add(toPoly(a.b));
+        case "sub":
+            return toPoly(a.a).sub(toPoly(a.b));
+        case "mul":
+            return toPoly(a.a).mul(toPoly(a.b));
         case "div": {
             const num = toPoly(a.a), den = toPoly(a.b);
             const dc = den.constantValue();
@@ -56,7 +62,11 @@ export function toPoly(a) {
             const bc = base.constantValue();
             if (bc !== null)
                 return Poly.constant(bc.pow(k));
-            return toPoly({ t: "div", a: { t: "num", v: R1 }, b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } } });
+            return toPoly({
+                t: "div",
+                a: { t: "num", v: R1 },
+                b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } },
+            });
         }
         case "fact": {
             const v = intValue(a.a);
@@ -101,7 +111,7 @@ export function toPoly(a) {
                     if (a.name === "gcd")
                         return Poly.constant(new Rat(vals.reduce((x, y) => bgcd(x, y), 0n)));
                     if (a.name === "lcm")
-                        return Poly.constant(new Rat(vals.reduce((x, y) => x === 0n || y === 0n ? 0n : x / bgcd(x, y) * (y < 0n ? -y : y), 1n)));
+                        return Poly.constant(new Rat(vals.reduce((x, y) => x === 0n || y === 0n ? 0n : (x / bgcd(x, y)) * (y < 0n ? -y : y), 1n)));
                     const [n, k] = vals;
                     if (k < 0n || k > n)
                         return Poly.zero();
@@ -111,7 +121,7 @@ export function toPoly(a) {
                     const kk = k > n - k ? n - k : k;
                     for (let i = 1n; i <= kk; i++) {
                         tick();
-                        r = r * (n - kk + i) / i;
+                        r = (r * (n - kk + i)) / i;
                     }
                     return Poly.constant(new Rat(r));
                 }
@@ -153,12 +163,19 @@ export function toPoly(a) {
 function atomName(a) {
     // stable printable name for non-polynomial atoms
     switch (a.t) {
-        case "var": return a.name;
-        case "num": return a.v.toString();
-        case "call": return `${a.name}(${atomName(a.a)})`;
-        case "fact": return `(${atomName(a.a)})!`;
-        case "pow": return `(${atomName(a.a)})^(${atomName(a.b)})`;
-        case "neg": return `-(${atomName(a.a)})`;
-        default: return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
+        case "var":
+            return a.name;
+        case "num":
+            return a.v.toString();
+        case "call":
+            return `${a.name}(${atomName(a.a)})`;
+        case "fact":
+            return `(${atomName(a.a)})!`;
+        case "pow":
+            return `(${atomName(a.a)})^(${atomName(a.b)})`;
+        case "neg":
+            return `-(${atomName(a.a)})`;
+        default:
+            return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
     }
 }

@@ -29,8 +29,10 @@ export function polyDivide(num, den) {
     if (rem.some((c) => !c.isZero()))
         return null;
     const p = new Poly();
-    quot.forEach((c, e) => { if (!c.isZero())
-        p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c); });
+    quot.forEach((c, e) => {
+        if (!c.isZero())
+            p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+    });
     return p;
 }
 // univariate polynomial GCD over the rationals (monic)
@@ -47,8 +49,10 @@ export function polyGcd(a, b) {
     };
     const fromCoeff = (arr) => {
         const p = new Poly();
-        arr.forEach((c, e) => { if (!c.isZero())
-            p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c); });
+        arr.forEach((c, e) => {
+            if (!c.isZero())
+                p.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
+        });
         return p;
     };
     const rem = (x, y) => {

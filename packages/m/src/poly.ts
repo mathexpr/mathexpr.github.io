@@ -6,8 +6,11 @@ import { texAtom } from "./tex.ts";
 // monomial key: "x^2*y" sorted by variable; "" is the constant term.
 export type Mono = Map<string, number>;
 export function monoKey(m: Mono): string {
-  return [...m.entries()].filter(([, e]) => e !== 0).sort(([a], [b]) => a < b ? -1 : 1)
-    .map(([v, e]) => `${v}\u0002${e}`).join("\u0001");
+  return [...m.entries()]
+    .filter(([, e]) => e !== 0)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([v, e]) => `${v}\u0002${e}`)
+    .join("\u0001");
 }
 export function parseKey(key: string): Mono {
   const m: Mono = new Map();
@@ -18,15 +21,35 @@ export function parseKey(key: string): Mono {
   }
   return m;
 }
-function monoDegree(m: Mono): number { let s = 0; for (const e of m.values()) s += e; return s; }
+function monoDegree(m: Mono): number {
+  let s = 0;
+  for (const e of m.values()) s += e;
+  return s;
+}
 
 export class Poly {
   terms = new Map<string, Rat>();
-  static zero(): Poly { return new Poly(); }
-  static constant(c: Rat): Poly { const p = new Poly(); if (!c.isZero()) p.terms.set("", c); return p; }
-  static variable(name: string): Poly { const p = new Poly(); p.terms.set(monoKey(new Map([[name, 1]])), R1); return p; }
-  clone(): Poly { const p = new Poly(); p.terms = new Map(this.terms); return p; }
-  isZero(): boolean { return this.terms.size === 0; }
+  static zero(): Poly {
+    return new Poly();
+  }
+  static constant(c: Rat): Poly {
+    const p = new Poly();
+    if (!c.isZero()) p.terms.set("", c);
+    return p;
+  }
+  static variable(name: string): Poly {
+    const p = new Poly();
+    p.terms.set(monoKey(new Map([[name, 1]])), R1);
+    return p;
+  }
+  clone(): Poly {
+    const p = new Poly();
+    p.terms = new Map(this.terms);
+    return p;
+  }
+  isZero(): boolean {
+    return this.terms.size === 0;
+  }
   constantValue(): Rat | null {
     if (this.terms.size === 0) return R0;
     if (this.terms.size === 1 && this.terms.has("")) return this.terms.get("")!;
@@ -46,15 +69,31 @@ export class Poly {
     if (c.isZero()) return;
     const old = this.terms.get(key);
     const v = old ? old.add(c) : c;
-    if (v.isZero()) this.terms.delete(key); else this.terms.set(key, v);
+    if (v.isZero()) this.terms.delete(key);
+    else this.terms.set(key, v);
     if (this.terms.size > MAX_TERMS) throw new CasError("too many terms");
   }
-  add(o: Poly): Poly { const p = this.clone(); for (const [k, c] of o.terms) { tick(); p.addTerm(k, c); } return p; }
-  neg(): Poly { const p = new Poly(); for (const [k, c] of this.terms) p.terms.set(k, c.neg()); return p; }
-  sub(o: Poly): Poly { return this.add(o.neg()); }
+  add(o: Poly): Poly {
+    const p = this.clone();
+    for (const [k, c] of o.terms) {
+      tick();
+      p.addTerm(k, c);
+    }
+    return p;
+  }
+  neg(): Poly {
+    const p = new Poly();
+    for (const [k, c] of this.terms) p.terms.set(k, c.neg());
+    return p;
+  }
+  sub(o: Poly): Poly {
+    return this.add(o.neg());
+  }
   scale(c: Rat): Poly {
     if (c.isZero()) return Poly.zero();
-    const p = new Poly(); for (const [k, v] of this.terms) p.terms.set(k, v.mul(c)); return p;
+    const p = new Poly();
+    for (const [k, v] of this.terms) p.terms.set(k, v.mul(c));
+    return p;
   }
   mul(o: Poly): Poly {
     const p = new Poly();
@@ -73,15 +112,21 @@ export class Poly {
   pow(k: number): Poly {
     if (k < 0) throw new CasError("negative exponent of polynomial");
     if (k > MAX_DEGREE) throw new CasError("exponent too large");
+    let result = Poly.constant(R1);
     // oxlint-disable-next-line typescript/no-this-alias -- exponentiation by squaring
-    let result = Poly.constant(R1), base: Poly = this;
-    while (k > 0) { if (k & 1) result = result.mul(base); k >>= 1; if (k) base = base.mul(base); }
+    let base: Poly = this;
+    while (k > 0) {
+      if (k & 1) result = result.mul(base);
+      k >>= 1;
+      if (k) base = base.mul(base);
+    }
     return result;
   }
   derivative(v: string): Poly {
     const p = new Poly();
     for (const [k, c] of this.terms) {
-      const m = parseKey(k); const e = m.get(v) ?? 0;
+      const m = parseKey(k);
+      const e = m.get(v) ?? 0;
       if (!e) continue;
       m.set(v, e - 1);
       p.addTerm(monoKey(m), c.mul(Rat.of(e)));
@@ -91,7 +136,8 @@ export class Poly {
   integral(v: string): Poly {
     const p = new Poly();
     for (const [k, c] of this.terms) {
-      const m = parseKey(k); const e = (m.get(v) ?? 0) + 1;
+      const m = parseKey(k);
+      const e = (m.get(v) ?? 0) + 1;
       m.set(v, e);
       p.addTerm(monoKey(m), c.div(Rat.of(e)));
     }
@@ -100,8 +146,10 @@ export class Poly {
   sortedTerms(): [string, Rat][] {
     const vars = this.variables();
     return [...this.terms.entries()].sort(([a], [b]) => {
-      const ma = parseKey(a), mb = parseKey(b);
-      const da = monoDegree(ma), db = monoDegree(mb);
+      const ma = parseKey(a),
+        mb = parseKey(b);
+      const da = monoDegree(ma),
+        db = monoDegree(mb);
       if (da !== db) return db - da;
       for (const v of vars) {
         const d = (mb.get(v) ?? 0) - (ma.get(v) ?? 0);
@@ -112,23 +160,33 @@ export class Poly {
   }
   toString(): string {
     if (this.isZero()) return "0";
-    return this.sortedTerms().map(([k, c], i) => {
-      const neg = c.sign() < 0;
-      const abs = neg ? c.neg() : c;
-      const vars = [...parseKey(k).entries()].map(([v, e]) => e === 1 ? v : `${v}^${e}`).join("");
-      const body = !k ? `${abs}` : abs.isOne() ? vars : `${abs}${vars}`;
-      return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
-    }).join("");
+    return this.sortedTerms()
+      .map(([k, c], i) => {
+        const neg = c.sign() < 0;
+        const abs = neg ? c.neg() : c;
+        const vars = [...parseKey(k).entries()]
+          .map(([v, e]) => (e === 1 ? v : `${v}^${e}`))
+          .join("");
+        const body = !k ? `${abs}` : abs.isOne() ? vars : `${abs}${vars}`;
+        return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
+      })
+      .join("");
   }
   tex(): string {
     if (this.isZero()) return "0";
-    return this.sortedTerms().map(([k, c], i) => {
-      const neg = c.sign() < 0;
-      const abs = neg ? c.neg() : c;
-      const vars = k ? [...parseKey(k).entries()].sort(([a], [b]) => a < b ? -1 : 1)
-        .map(([v, e]) => e === 1 ? texAtom(v) : `${texAtom(v)}^{${e}}`).join("") : "";
-      const body = !k ? abs.tex() : abs.isOne() ? vars : `${abs.tex()}${vars}`;
-      return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
-    }).join("");
+    return this.sortedTerms()
+      .map(([k, c], i) => {
+        const neg = c.sign() < 0;
+        const abs = neg ? c.neg() : c;
+        const vars = k
+          ? [...parseKey(k).entries()]
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([v, e]) => (e === 1 ? texAtom(v) : `${texAtom(v)}^{${e}}`))
+              .join("")
+          : "";
+        const body = !k ? abs.tex() : abs.isOne() ? vars : `${abs.tex()}${vars}`;
+        return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
+      })
+      .join("");
   }
 }

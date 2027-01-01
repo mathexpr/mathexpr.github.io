@@ -12,6 +12,6 @@ export { intValue, approxValue } from "./values.ts";
 export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
 export type { Ast } from "./ast.ts";
-export { casResultSchema, parseCasResult, plotPointSchema, podSchema, } from "./schema.ts";
+export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.ts";
 export type { CasResult, PlotPoint, Pod } from "./schema.ts";
 export type { FactorialInfo } from "./factorial.ts";

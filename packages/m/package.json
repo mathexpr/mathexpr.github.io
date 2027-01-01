@@ -1,8 +1,12 @@
 {
   "name": "m",
   "version": "0.1.0",
-  "description": "m: implementation of the M language, a formal language of mathematical expressions (computer algebra system). Private package, not published to npm.",
   "private": true,
+  "description": "m: implementation of the M language, a formal language of mathematical expressions (computer algebra system). Private package, not published to npm.",
+  "files": [
+    "dist",
+    "src"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,10 +16,6 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": [
-    "dist",
-    "src"
-  ],
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },

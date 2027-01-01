@@ -9,14 +9,21 @@ import { factorialBig, intValue, isqrt } from "./values.ts";
 export function toPoly(a: Ast): Poly {
   tick();
   switch (a.t) {
-    case "num": return Poly.constant(a.v);
-    case "var": return Poly.variable(a.name);
-    case "neg": return toPoly(a.a).neg();
-    case "add": return toPoly(a.a).add(toPoly(a.b));
-    case "sub": return toPoly(a.a).sub(toPoly(a.b));
-    case "mul": return toPoly(a.a).mul(toPoly(a.b));
+    case "num":
+      return Poly.constant(a.v);
+    case "var":
+      return Poly.variable(a.name);
+    case "neg":
+      return toPoly(a.a).neg();
+    case "add":
+      return toPoly(a.a).add(toPoly(a.b));
+    case "sub":
+      return toPoly(a.a).sub(toPoly(a.b));
+    case "mul":
+      return toPoly(a.a).mul(toPoly(a.b));
     case "div": {
-      const num = toPoly(a.a), den = toPoly(a.b);
+      const num = toPoly(a.a),
+        den = toPoly(a.b);
       const dc = den.constantValue();
       if (dc !== null) return num.scale(R1.div(dc));
       const q = polyDivide(num, den);
@@ -51,7 +58,11 @@ export function toPoly(a: Ast): Poly {
       const base = toPoly(a.a);
       const bc = base.constantValue();
       if (bc !== null) return Poly.constant(bc.pow(k));
-      return toPoly({ t: "div", a: { t: "num", v: R1 }, b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } } });
+      return toPoly({
+        t: "div",
+        a: { t: "num", v: R1 },
+        b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } },
+      });
     }
     case "fact": {
       const v = intValue(a.a);
@@ -66,7 +77,8 @@ export function toPoly(a: Ast): Poly {
       if ((a.name === "sum" || a.name === "product") && a.args?.length === 4) {
         const [body, varAst, loAst, hiAst] = a.args as [Ast, Ast, Ast, Ast];
         if (varAst.t !== "var") throw new CasError("sum variable must be a variable");
-        const lo = intValue(loAst), hi = intValue(hiAst);
+        const lo = intValue(loAst),
+          hi = intValue(hiAst);
         if (lo === null || hi === null) throw new CasError("sum bounds must be integers");
         if (hi - lo > 100000n || hi < lo - 1n) throw new CasError("sum range too large");
         let acc = a.name === "sum" ? Poly.zero() : Poly.constant(R1);
@@ -78,7 +90,8 @@ export function toPoly(a: Ast): Poly {
         return acc;
       }
       if (a.name === "gcd" && a.args?.length === 2) {
-        const pa = toPoly(a.args[0]!), pb = toPoly(a.args[1]!);
+        const pa = toPoly(a.args[0]!),
+          pb = toPoly(a.args[1]!);
         if (pa.variables().length || pb.variables().length) {
           const g = polyGcd(pa, pb);
           if (g) return g;
@@ -87,29 +100,49 @@ export function toPoly(a: Ast): Poly {
       if (["gcd", "lcm", "binom"].includes(a.name) && a.args) {
         const vals = a.args.map(intValue);
         if (vals.every((v) => v !== null)) {
-          if (a.name === "gcd") return Poly.constant(new Rat(vals.reduce((x, y) => bgcd(x!, y!), 0n)));
-          if (a.name === "lcm") return Poly.constant(new Rat(vals.reduce((x, y) => x === 0n || y === 0n ? 0n : x! / bgcd(x!, y!) * (y! < 0n ? -y! : y!), 1n)));
+          if (a.name === "gcd")
+            return Poly.constant(new Rat(vals.reduce((x, y) => bgcd(x!, y!), 0n)));
+          if (a.name === "lcm")
+            return Poly.constant(
+              new Rat(
+                vals.reduce(
+                  (x, y) =>
+                    x === 0n || y === 0n ? 0n : (x! / bgcd(x!, y!)) * (y! < 0n ? -y! : y!),
+                  1n,
+                ),
+              ),
+            );
           const [n, k] = vals as [bigint, bigint];
           if (k < 0n || k > n) return Poly.zero();
           if (n > 100000n) throw new CasError("binomial too large");
-          let r = 1n; const kk = k > n - k ? n - k : k;
-          for (let i = 1n; i <= kk; i++) { tick(); r = r * (n - kk + i) / i; }
+          let r = 1n;
+          const kk = k > n - k ? n - k : k;
+          for (let i = 1n; i <= kk; i++) {
+            tick();
+            r = (r * (n - kk + i)) / i;
+          }
           return Poly.constant(new Rat(r));
         }
       }
       if (a.name === "sqrt") {
         const v = toPoly(a.a).constantValue();
         if (v !== null) {
-          const rn = isqrt(v.n), rd = isqrt(v.d);
-          if (v.n >= 0n && rn * rn === v.n && rd * rd === v.d) return Poly.constant(new Rat(rn, rd));
+          const rn = isqrt(v.n),
+            rd = isqrt(v.d);
+          if (v.n >= 0n && rn * rn === v.n && rd * rd === v.d)
+            return Poly.constant(new Rat(rn, rd));
         }
         if (v !== null && v.n > 0n) {
           // extract square factors from numerator and denominator
           const extract = (n: bigint): [bigint, bigint] => {
-            let out = 1n, rest = n;
+            let out = 1n,
+              rest = n;
             for (let i = 2n; i * i <= rest && i < 100000n; i++) {
               tick();
-              while (rest % (i * i) === 0n) { rest /= i * i; out *= i; }
+              while (rest % (i * i) === 0n) {
+                rest /= i * i;
+                out *= i;
+              }
             }
             return [out, rest];
           };
@@ -129,12 +162,19 @@ export function toPoly(a: Ast): Poly {
 function atomName(a: Ast): string {
   // stable printable name for non-polynomial atoms
   switch (a.t) {
-    case "var": return a.name;
-    case "num": return a.v.toString();
-    case "call": return `${a.name}(${atomName(a.a)})`;
-    case "fact": return `(${atomName(a.a)})!`;
-    case "pow": return `(${atomName(a.a)})^(${atomName(a.b)})`;
-    case "neg": return `-(${atomName(a.a)})`;
-    default: return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
+    case "var":
+      return a.name;
+    case "num":
+      return a.v.toString();
+    case "call":
+      return `${a.name}(${atomName(a.a)})`;
+    case "fact":
+      return `(${atomName(a.a)})!`;
+    case "pow":
+      return `(${atomName(a.a)})^(${atomName(a.b)})`;
+    case "neg":
+      return `-(${atomName(a.a)})`;
+    default:
+      return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
   }
 }

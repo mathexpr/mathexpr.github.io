@@ -2,9 +2,11 @@ import type { CasResult } from "m";
 import { createActor } from "xstate";
 import { spaMachine } from "./state.ts";
 
-declare const MathJax: {
-  typesetPromise: (elements?: HTMLElement[]) => Promise<void>;
-} | undefined;
+declare const MathJax:
+  | {
+      typesetPromise: (elements?: HTMLElement[]) => Promise<void>;
+    }
+  | undefined;
 
 const form = document.querySelector<HTMLFormElement>("#form")!;
 const input = document.querySelector<HTMLInputElement>("#input")!;
@@ -32,8 +34,11 @@ function render(result: CasResult): void {
     section.append(h, body);
     if (pod.plot) {
       const ys = pod.plot.map((pt) => pt.y);
-      const ymin = Math.min(...ys, 0), ymax = Math.max(...ys, 0);
-      const W = 640, H = 320, pad = 24;
+      const ymin = Math.min(...ys, 0),
+        ymax = Math.max(...ys, 0);
+      const W = 640,
+        H = 320,
+        pad = 24;
       const sx = (x: number) => pad + ((x + 5) / 10) * (W - 2 * pad);
       const sy = (y: number) => H - pad - ((y - ymin) / (ymax - ymin || 1)) * (H - 2 * pad);
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -41,15 +46,22 @@ function render(result: CasResult): void {
       svg.setAttribute("style", "width:100%;height:auto");
       const line = (x1: number, y1: number, x2: number, y2: number, stroke: string) => {
         const el = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        el.setAttribute("x1", `${x1}`); el.setAttribute("y1", `${y1}`);
-        el.setAttribute("x2", `${x2}`); el.setAttribute("y2", `${y2}`);
+        el.setAttribute("x1", `${x1}`);
+        el.setAttribute("y1", `${y1}`);
+        el.setAttribute("x2", `${x2}`);
+        el.setAttribute("y2", `${y2}`);
         el.setAttribute("stroke", stroke);
         svg.append(el);
       };
       line(sx(-5), sy(0), sx(5), sy(0), "#999");
       line(sx(0), pad, sx(0), H - pad, "#999");
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", pod.plot.map((pt, i) => `${i ? "L" : "M"}${sx(pt.x).toFixed(1)},${sy(pt.y).toFixed(1)}`).join(" "));
+      path.setAttribute(
+        "d",
+        pod.plot
+          .map((pt, i) => `${i ? "L" : "M"}${sx(pt.x).toFixed(1)},${sy(pt.y).toFixed(1)}`)
+          .join(" "),
+      );
       path.setAttribute("fill", "none");
       path.setAttribute("stroke", "#36c");
       path.setAttribute("stroke-width", "2");

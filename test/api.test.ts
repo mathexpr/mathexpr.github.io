@@ -1,13 +1,24 @@
 import { describe, expect, test } from "vitest";
 import m, {
-  CasError, Poly, Rat, approxValue, astTex, evaluate, factorialDigits,
-  factorialInfo, intValue, lastNonZeroDigitOfFactorial,
-  lastNonZeroDigitsOfFactorial, parse, parseCasResult, polyDivide,
-  polyGcd, toPoly,
+  CasError,
+  Poly,
+  Rat,
+  approxValue,
+  astTex,
+  evaluate,
+  factorialDigits,
+  factorialInfo,
+  intValue,
+  lastNonZeroDigitOfFactorial,
+  lastNonZeroDigitsOfFactorial,
+  parse,
+  parseCasResult,
+  polyDivide,
+  polyGcd,
+  toPoly,
 } from "m";
 
-const pod = (input: string, title: string) =>
-  m.evaluate(input).pods.find((p) => p.title === title);
+const pod = (input: string, title: string) => m.evaluate(input).pods.find((p) => p.title === title);
 const titles = (input: string) => m.evaluate(input).pods.map((p) => p.title);
 
 describe("m.expand / m.factor / calculus API", () => {
@@ -50,7 +61,11 @@ describe("m.expand / m.factor / calculus API", () => {
 describe("evaluate pods: numbers", () => {
   test("integer pods are ordered, without Result/Decimal approximation", () => {
     expect(titles("12")).toEqual([
-      "Input", "Prime factorization", "Divisors", "Roman numerals", "Binary form",
+      "Input",
+      "Prime factorization",
+      "Divisors",
+      "Roman numerals",
+      "Binary form",
     ]);
     expect(pod("360", "Divisors")!.text.startsWith("1, 2, 3, 4, 5, 6")).toBe(true);
     expect(pod("2^10", "Prime factorization")!.text).toContain("2^{10}");
@@ -93,8 +108,9 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(titles("integrate(x^2)")).toEqual(["Indefinite integral (dx)", "Plots"]);
   });
   test("series expansions render correct TeX", () => {
-    expect(pod("sin(x)", "Taylor series")!.tex)
-      .toBe("\\sin\\left(x\\right) = x - \\frac{x^{3}}{6} + \\frac{x^{5}}{120} - \\cdots");
+    expect(pod("sin(x)", "Taylor series")!.tex).toBe(
+      "\\sin\\left(x\\right) = x - \\frac{x^{3}}{6} + \\frac{x^{5}}{120} - \\cdots",
+    );
     expect(pod("cos(x)", "Taylor series")!.tex).toContain("\\cos");
     expect(pod("exp(x)", "Taylor series")!.tex).toContain("\\exp");
     expect(pod("tan(x)", "Taylor series")!.tex).toContain("\\tan");
@@ -181,7 +197,8 @@ describe("lower-level building blocks", () => {
     expect(Poly.variable("y").toString()).toBe("y");
   });
   test("polyDivide and polyGcd", () => {
-    const a = toPoly(parse("x^2-1")), b = toPoly(parse("x-1"));
+    const a = toPoly(parse("x^2-1")),
+      b = toPoly(parse("x-1"));
     expect(polyDivide(a, b)!.toString()).toBe("x + 1");
     expect(polyDivide(a, toPoly(parse("x+2")))).toBeNull();
     expect(polyGcd(a, b)!.toString()).toBe("x - 1");

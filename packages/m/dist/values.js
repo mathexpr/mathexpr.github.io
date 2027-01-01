@@ -23,7 +23,8 @@ export function factorialBig(n) {
 export function intValue(a) {
     tick();
     switch (a.t) {
-        case "num": return a.v.d === 1n ? a.v.n : null;
+        case "num":
+            return a.v.d === 1n ? a.v.n : null;
         case "neg": {
             const v = intValue(a.a);
             return v === null ? null : -v;
@@ -66,15 +67,18 @@ export function intValue(a) {
                 throw new CasError("factorial too large for exact value");
             return factorialBig(v);
         }
-        default: return null;
+        default:
+            return null;
     }
 }
 // floating approximation; null when variables remain
 export function approxValue(a) {
     tick();
     switch (a.t) {
-        case "num": return a.v.toNumber();
-        case "var": return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : null;
+        case "num":
+            return a.v.toNumber();
+        case "var":
+            return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : null;
         case "neg": {
             const v = approxValue(a.a);
             return v === null ? null : -v;
@@ -92,7 +96,16 @@ export function approxValue(a) {
             const v = approxValue(a.a);
             if (v === null)
                 return null;
-            const f = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs }[a.name];
+            const f = {
+                sqrt: Math.sqrt,
+                sin: Math.sin,
+                cos: Math.cos,
+                tan: Math.tan,
+                exp: Math.exp,
+                log: Math.log10,
+                ln: Math.log,
+                abs: Math.abs,
+            }[a.name];
             const r = f ? f(v) : null;
             return r !== null && Number.isFinite(r) ? r : null;
         }
@@ -100,8 +113,15 @@ export function approxValue(a) {
             const x = approxValue(a.a), y = approxValue(a.b);
             if (x === null || y === null)
                 return null;
-            const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : a.t === "mul" ? x * y
-                : a.t === "div" ? x / y : x ** y;
+            const r = a.t === "add"
+                ? x + y
+                : a.t === "sub"
+                    ? x - y
+                    : a.t === "mul"
+                        ? x * y
+                        : a.t === "div"
+                            ? x / y
+                            : x ** y;
             return Number.isFinite(r) ? r : null;
         }
     }

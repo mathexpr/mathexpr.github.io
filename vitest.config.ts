@@ -6,7 +6,10 @@ export default defineConfig({
     alias: [
       // Tests exercise the m source directly (coverage); the built
       // dist is smoke-tested separately via Node (see README).
-      { find: /^m$/, replacement: fileURLToPath(new URL("./packages/m/src/index.ts", import.meta.url)) },
+      {
+        find: /^m$/,
+        replacement: fileURLToPath(new URL("./packages/m/src/index.ts", import.meta.url)),
+      },
     ],
   },
   test: {

@@ -5,7 +5,7 @@ import { isqrt } from "./values.js";
 // ---------- factorization ----------
 // returns TeX of the factored form, or null when no nontrivial factorization found
 export function factorTex(p) {
-    if (p.isZero() || p.terms.size < 2 && p.constantValue() !== null)
+    if (p.isZero() || (p.terms.size < 2 && p.constantValue() !== null))
         return null;
     const vars = p.variables();
     if (vars.length === 1)
@@ -13,7 +13,7 @@ export function factorTex(p) {
     // multivariate: extract common monomial + coefficient gcd, then difference of squares
     let g = R0;
     for (const c of p.terms.values())
-        g = new Rat(bgcd(g.n * c.d, c.n * g.d || c.d), g.d * c.d / (bgcd(g.d, c.d) || 1n));
+        g = new Rat(bgcd(g.n * c.d, c.n * g.d || c.d), (g.d * c.d) / (bgcd(g.d, c.d) || 1n));
     const common = new Map();
     let first = true;
     for (const k of p.terms.keys()) {
@@ -28,7 +28,7 @@ export function factorTex(p) {
                 common.set(v, Math.min(e, m.get(v) ?? 0));
     }
     const hasCommon = [...common.values()].some((e) => e > 0);
-    if (hasCommon || (g.n !== 1n || g.d !== 1n) && g.sign() > 0) {
+    if (hasCommon || ((g.n !== 1n || g.d !== 1n) && g.sign() > 0)) {
         const rest = new Poly();
         for (const [k, c] of p.terms) {
             const m = parseKey(k);
@@ -147,14 +147,22 @@ function factorUnivariate(p, v) {
     if (xk)
         parts.push(xk === 1 ? v : `${v}^{${xk}}`);
     for (const { root, mult } of factors) {
-        const inner = root.isZero() ? v : root.sign() > 0 ? `${v} - ${root.tex()}` : `${v} + ${root.neg().tex()}`;
+        const inner = root.isZero()
+            ? v
+            : root.sign() > 0
+                ? `${v} - ${root.tex()}`
+                : `${v} + ${root.neg().tex()}`;
         parts.push(mult === 1 ? `\\left(${inner}\\right)` : `\\left(${inner}\\right)^{${mult}}`);
     }
-    if (cur.length > 2 || (cur.length === 2 && !lead.isOne()) || cur.length > 1 && factors.length === 0) {
+    if (cur.length > 2 ||
+        (cur.length === 2 && !lead.isOne()) ||
+        (cur.length > 1 && factors.length === 0)) {
         // remaining factor of degree >= 1 (normalized by leading coefficient already shown)
         const rem = new Poly();
-        cur.forEach((c, e) => { if (!c.isZero())
-            rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c.div(lead)); });
+        cur.forEach((c, e) => {
+            if (!c.isZero())
+                rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c.div(lead));
+        });
         if (rem.degree() >= 1)
             parts.push(`\\left(${rem.tex()}\\right)`);
     }
@@ -180,7 +188,7 @@ export function findRationalRoot(coeffs) {
     // clear denominators
     let lcm = 1n;
     for (const c of coeffs)
-        lcm = lcm * c.d / (bgcd(lcm, c.d) || 1n);
+        lcm = (lcm * c.d) / (bgcd(lcm, c.d) || 1n);
     const ints = coeffs.map((c) => c.n * (lcm / c.d));
     const a0 = ints[0], an = ints[d];
     if (a0 === 0n)

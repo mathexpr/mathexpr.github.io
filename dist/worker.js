@@ -27,7 +27,11 @@ function substitute(a, v, value) {
     case "fact":
       return { t: a.t, a: substitute(a.a, v, value) };
     case "call":
-      return { ...a, a: substitute(a.a, v, value), args: a.args?.map((x) => substitute(x, v, value)) };
+      return {
+        ...a,
+        a: substitute(a.a, v, value),
+        args: a.args?.map((x) => substitute(x, v, value))
+      };
     default:
       return { t: a.t, a: substitute(a.a, v, value), b: substitute(a.b, v, value) };
   }
@@ -116,7 +120,28 @@ var R0 = Rat.of(0);
 var R1 = Rat.of(1);
 
 // packages/m/dist/parser.js
-var FUNCTIONS = new Set(["sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "gcd", "lcm", "min", "max", "binom", "sum", "product", "limit", "factor", "expand", "differentiate", "integrate"]);
+var FUNCTIONS = new Set([
+  "sqrt",
+  "sin",
+  "cos",
+  "tan",
+  "exp",
+  "log",
+  "ln",
+  "abs",
+  "gcd",
+  "lcm",
+  "min",
+  "max",
+  "binom",
+  "sum",
+  "product",
+  "limit",
+  "factor",
+  "expand",
+  "differentiate",
+  "integrate"
+]);
 function parse(input) {
   if (input.length > MAX_INPUT)
     throw new CasError("input too long");
@@ -426,7 +451,8 @@ class Poly {
       throw new CasError("negative exponent of polynomial");
     if (k > MAX_DEGREE)
       throw new CasError("exponent too large");
-    let result = Poly.constant(R1), base = this;
+    let result = Poly.constant(R1);
+    let base = this;
     while (k > 0) {
       if (k & 1)
         result = result.mul(base);
@@ -670,7 +696,16 @@ function approxValue(a) {
       const v = approxValue(a.a);
       if (v === null)
         return null;
-      const f = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log10, ln: Math.log, abs: Math.abs }[a.name];
+      const f = {
+        sqrt: Math.sqrt,
+        sin: Math.sin,
+        cos: Math.cos,
+        tan: Math.tan,
+        exp: Math.exp,
+        log: Math.log10,
+        ln: Math.log,
+        abs: Math.abs
+      }[a.name];
       const r = f ? f(v) : null;
       return r !== null && Number.isFinite(r) ? r : null;
     }
@@ -740,7 +775,11 @@ function toPoly(a) {
       const bc = base.constantValue();
       if (bc !== null)
         return Poly.constant(bc.pow(k));
-      return toPoly({ t: "div", a: { t: "num", v: R1 }, b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } } });
+      return toPoly({
+        t: "div",
+        a: { t: "num", v: R1 },
+        b: { t: "pow", a: a.a, b: { t: "num", v: Rat.of(-k) } }
+      });
     }
     case "fact": {
       const v = intValue(a.a);
@@ -1064,7 +1103,13 @@ function factorialInfo(n) {
   } else {
     approxDigits = `\\approx ${n} \\cdot \\log_{10}(${n}/e)`;
   }
-  return { n, lastDigit: n >= 5n ? 0 : Number(factorialBig(n) % 10n), trailingZeros: zeros, lastNonZeroDigit, approxDigits };
+  return {
+    n,
+    lastDigit: n >= 5n ? 0 : Number(factorialBig(n) % 10n),
+    trailingZeros: zeros,
+    lastNonZeroDigit,
+    approxDigits
+  };
 }
 function lastNonZeroDigitOfFactorial(n) {
   const inv = { 1: 1, 3: 7, 7: 3, 9: 9 };
@@ -1345,14 +1390,22 @@ function astDerivative(a, v) {
       if (e !== null)
         return {
           t: "mul",
-          a: { t: "mul", a: { t: "num", v: e }, b: { t: "pow", a: a.a, b: { t: "num", v: e.sub(R1) } } },
+          a: {
+            t: "mul",
+            a: { t: "num", v: e },
+            b: { t: "pow", a: a.a, b: { t: "num", v: e.sub(R1) } }
+          },
           b: astDerivative(a.a, v)
         };
-      return { t: "mul", a, b: {
-        t: "add",
-        a: { t: "mul", a: astDerivative(a.b, v), b: { t: "call", name: "ln", a: a.a } },
-        b: { t: "div", a: { t: "mul", a: a.b, b: astDerivative(a.a, v) }, b: a.a }
-      } };
+      return {
+        t: "mul",
+        a,
+        b: {
+          t: "add",
+          a: { t: "mul", a: astDerivative(a.b, v), b: { t: "call", name: "ln", a: a.a } },
+          b: { t: "div", a: { t: "mul", a: a.b, b: astDerivative(a.a, v) }, b: a.a }
+        }
+      };
     }
     case "call": {
       const d = astDerivative(a.a, v);
@@ -1366,11 +1419,19 @@ function astDerivative(a, v) {
           return chain(a);
         case "ln":
         case "log":
-          return { t: "div", a: d, b: a.name === "ln" ? a.a : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } } };
+          return {
+            t: "div",
+            a: d,
+            b: a.name === "ln" ? a.a : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } }
+          };
         case "sqrt":
           return { t: "div", a: d, b: { t: "mul", a: num(2), b: a } };
         case "tan":
-          return { t: "div", a: d, b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) } };
+          return {
+            t: "div",
+            a: d,
+            b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) }
+          };
         default:
           throw new CasError(`derivative of ${a.name} not implemented`);
       }
@@ -1619,7 +1680,10 @@ function symbolicSolve(diff) {
   if (unknown === null)
     return null;
   const deg = degreeIn(diff, unknown);
-  const assume = (a) => a.constantValue() !== null ? { tex: "", text: "" } : { tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`, text: ` (assuming ${a.toString()} != 0)` };
+  const assume = (a) => a.constantValue() !== null ? { tex: "", text: "" } : {
+    tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
+    text: ` (assuming ${a.toString()} != 0)`
+  };
   if (deg === 1) {
     const a = coeffIn(diff, unknown, 1), b = coeffIn(diff, unknown, 0);
     const negB = b.neg();
@@ -1628,7 +1692,10 @@ function symbolicSolve(diff) {
     const rhsTex = exact !== null ? exact.tex() : a.tex() === "1" ? negB.tex() : `\\frac{${negB.tex()}}{${a.tex()}}`;
     const rhsText = exact !== null ? exact.toString() : a.toString() === "1" ? negB.toString() : `(${negB.toString()})/(${a.toString()})`;
     const note = assume(a);
-    return { tex: `${unknown} = ${rhsTex}${note.tex}`, text: `${unknown} = ${rhsText}${note.text}` };
+    return {
+      tex: `${unknown} = ${rhsTex}${note.tex}`,
+      text: `${unknown} = ${rhsText}${note.text}`
+    };
   }
   if (deg === 2) {
     const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
@@ -7161,13 +7228,16 @@ function evaluateInner(input) {
       const rows = eqs.map((e) => {
         if (e.degree() > 1)
           throw new CasError("solve handles linear systems");
-        return [...vars.map((v) => {
-          let c = R0;
-          for (const [k, coeff] of e.terms)
-            if (parseKey(k).get(v) === 1)
-              c = coeff;
-          return c;
-        }), (e.terms.get("") ?? R0).neg()];
+        return [
+          ...vars.map((v) => {
+            let c = R0;
+            for (const [k, coeff] of e.terms)
+              if (parseKey(k).get(v) === 1)
+                c = coeff;
+            return c;
+          }),
+          (e.terms.get("") ?? R0).neg()
+        ];
       });
       const n = vars.length;
       for (let col = 0, row = 0;col < n && row < n; col++, row++) {
@@ -7187,10 +7257,17 @@ function evaluateInner(input) {
         }
       }
       const sol = vars.map((v, i) => `${v} = ${rows[i][n].tex()}`).join(",\\quad ");
-      return { ok: true, pods: [
-        { title: "Input interpretation", tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "), text: input.trim() },
-        { title: "Results", tex: sol, text: sol }
-      ] };
+      return {
+        ok: true,
+        pods: [
+          {
+            title: "Input interpretation",
+            tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "),
+            text: input.trim()
+          },
+          { title: "Results", tex: sol, text: sol }
+        ]
+      };
     }
     const mat = /^\[\[(.+)\]\]$/.exec(input.trim());
     if (mat) {
@@ -7199,7 +7276,9 @@ function evaluateInner(input) {
       if (rows.some((r) => r.length !== n) || n > 4)
         throw new CasError("matrix must be square, at most 4x4");
       const texMat = (m) => `\\begin{pmatrix}${m.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
-      const pods = [{ title: "Input interpretation", tex: texMat(rows), text: input.trim() }];
+      const pods = [
+        { title: "Input interpretation", tex: texMat(rows), text: input.trim() }
+      ];
       const det = (m) => {
         if (m.length === 1)
           return m[0][0];
@@ -7218,7 +7297,10 @@ function evaluateInner(input) {
         const [[a, b], [c, e]] = rows;
         const dc = d.constantValue();
         if (dc !== null && !dc.isZero()) {
-          const inv = [[e, b.neg()], [c.neg(), a]].map((r) => r.map((x) => x.scale(R1.div(dc))));
+          const inv = [
+            [e, b.neg()],
+            [c.neg(), a]
+          ].map((r) => r.map((x) => x.scale(R1.div(dc))));
           pods.push({ title: "Inverse", tex: texMat(inv), text: "inverse matrix" });
         }
         const trace = a.add(e);
@@ -7248,11 +7330,21 @@ function evaluateInner(input) {
       const poly = toPoly(ast.a);
       const calcVar = mainVariable(freeVariables(ast.a)) ?? "x";
       const resultTex = ast.name === "factor" ? factorTex(poly) ?? poly.tex() : ast.name === "differentiate" ? poly.variables().every((v) => /^[a-zA-Z]$/.test(v)) ? poly.derivative(calcVar).tex() : astTex(simplifyAst(astDerivative(ast.a, calcVar))) : ast.name === "integrate" ? poly.integral(calcVar).tex() : poly.tex();
-      const pods = ast.name === "integrate" ? [integralPod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.integral(calcVar).toString())] : ast.name === "differentiate" ? [
-        { title: "Input interpretation", tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`, text: input.trim() },
+      const pods = ast.name === "integrate" ? [
+        integralPod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.integral(calcVar).toString())
+      ] : ast.name === "differentiate" ? [
+        {
+          title: "Input interpretation",
+          tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`,
+          text: input.trim()
+        },
         derivativePod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.variables().every((v) => /^[a-zA-Z]$/.test(v)) ? poly.derivative(calcVar).toString() : resultTex)
       ] : [
-        { title: "Input interpretation", tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`, text: input.trim() },
+        {
+          title: "Input interpretation",
+          tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`,
+          text: input.trim()
+        },
         { title: "Result", tex: resultTex, text: resultTex }
       ];
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
@@ -7266,7 +7358,12 @@ function evaluateInner(input) {
           if (Number.isFinite(y) && Math.abs(y) < 1e6)
             points.push({ x, y });
         }
-        pods.push({ title: "Plots", tex: `y = ${poly.tex()}`, text: `plot of y = ${poly.toString()}`, plot: points });
+        pods.push({
+          title: "Plots",
+          tex: `y = ${poly.tex()}`,
+          text: `plot of y = ${poly.toString()}`,
+          plot: points
+        });
       }
       return { ok: true, pods };
     }
@@ -7277,24 +7374,37 @@ function evaluateInner(input) {
         const info = factorialInfo(n);
         const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
         const fd = factorialDigits(n);
-        const mantissa = `${fd.firstDigits[0]}.${fd.firstDigits.slice(1)}`;
-        const exponent = fd.numberLength - 1n;
-        return { ok: true, pods: [
-          { title: "Input", tex: astTex(ast), text: input.trim() },
-          {
-            title: "Power of 10 representation",
-            tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
-            text: `10^(10^${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)})`
-          },
-          { title: "First few digits", tex: `${fd.firstDigits}\\ldots`, text: `${fd.firstDigits}...` },
-          {
-            title: "Number length",
-            tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
-            text: `${fd.numberLength} digits`
-          },
-          { title: "Number of trailing zeroes", tex: `${info.trailingZeros}`, text: `${info.trailingZeros}` },
-          { title: "Last non-zero digits", tex: `\\ldots ${lastDigits}`, text: `...${lastDigits}` }
-        ] };
+        return {
+          ok: true,
+          pods: [
+            { title: "Input", tex: astTex(ast), text: input.trim() },
+            {
+              title: "Power of 10 representation",
+              tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
+              text: `10^(10^${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)})`
+            },
+            {
+              title: "First few digits",
+              tex: `${fd.firstDigits}\\ldots`,
+              text: `${fd.firstDigits}...`
+            },
+            {
+              title: "Number length",
+              tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
+              text: `${fd.numberLength} digits`
+            },
+            {
+              title: "Number of trailing zeroes",
+              tex: `${info.trailingZeros}`,
+              text: `${info.trailingZeros}`
+            },
+            {
+              title: "Last non-zero digits",
+              tex: `\\ldots ${lastDigits}`,
+              text: `...${lastDigits}`
+            }
+          ]
+        };
       }
     }
     if (ast.t === "call" && ast.name === "limit" && ast.args?.length === 3) {
@@ -7375,33 +7485,64 @@ function evaluateInner(input) {
         const x = i / 50;
         points.push({ x, y: x ** x });
       }
-      return { ok: true, pods: [
-        { title: "Input", tex: astTex(ast), text: input.trim() },
-        { title: "Plots", tex: `y = ${astTex(ast)}`, text: `plot of y = ${v}^${v}`, plot: points },
-        { title: "Roots", tex: `\\text{no real roots}`, text: "no real roots" },
-        {
-          title: "Properties as a real function",
-          tex: `\\text{Domain: } ${v} > 0,\\quad \\text{Range: } y \\ge e^{-1/e} \\approx 0.6922,\\quad \\text{minimum at } ${v} = 1/e`,
-          text: `Domain: ${v} > 0; Range: y >= e^(-1/e) approx 0.6922; minimum at ${v} = 1/e`
-        },
-        {
-          title: "Series expansion at x = 0",
-          tex: `1 + ${v}\\log(${v}) + \\frac{1}{2}${v}^{2}\\log^{2}(${v}) + \\cdots`,
-          text: `1 + ${v} log(${v}) + ...`
-        },
-        derivativePod(v, astTex(ast), `${v}^${v}`, `${astTex(ast)}\\left(\\log(${v}) + 1\\right)`, `${v}^${v}(log(${v})+1)`),
-        { title: "Global minimum", tex: `e^{-1/e} \\text{ at } ${v} = 1/e`, text: "e^(-1/e) at x = 1/e" },
-        { title: "Limit", tex: `\\lim_{${v} \\to 0^{+}} ${astTex(ast)} = 1`, text: "limit as x -> 0+ is 1" }
-      ] };
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: astTex(ast), text: input.trim() },
+          {
+            title: "Plots",
+            tex: `y = ${astTex(ast)}`,
+            text: `plot of y = ${v}^${v}`,
+            plot: points
+          },
+          { title: "Roots", tex: `\\text{no real roots}`, text: "no real roots" },
+          {
+            title: "Properties as a real function",
+            tex: `\\text{Domain: } ${v} > 0,\\quad \\text{Range: } y \\ge e^{-1/e} \\approx 0.6922,\\quad \\text{minimum at } ${v} = 1/e`,
+            text: `Domain: ${v} > 0; Range: y >= e^(-1/e) approx 0.6922; minimum at ${v} = 1/e`
+          },
+          {
+            title: "Series expansion at x = 0",
+            tex: `1 + ${v}\\log(${v}) + \\frac{1}{2}${v}^{2}\\log^{2}(${v}) + \\cdots`,
+            text: `1 + ${v} log(${v}) + ...`
+          },
+          derivativePod(v, astTex(ast), `${v}^${v}`, `${astTex(ast)}\\left(\\log(${v}) + 1\\right)`, `${v}^${v}(log(${v})+1)`),
+          {
+            title: "Global minimum",
+            tex: `e^{-1/e} \\text{ at } ${v} = 1/e`,
+            text: "e^(-1/e) at x = 1/e"
+          },
+          {
+            title: "Limit",
+            tex: `\\lim_{${v} \\to 0^{+}} ${astTex(ast)} = 1`,
+            text: "limit as x -> 0+ is 1"
+          }
+        ]
+      };
     }
     if (ast.t === "var" && ast.name === "pi") {
-      return { ok: true, pods: [
-        { title: "Input", tex: "\\pi", text: "pi" },
-        { title: "Decimal approximation", tex: "3.14159265358979323846\\ldots", text: "3.14159265358979323846..." },
-        { title: "Symbol", tex: "\\pi", text: "pi" },
-        { title: "Definition", tex: "\\text{ratio of a circle's circumference to its diameter}", text: "ratio of circumference to diameter" },
-        { title: "Continued fraction", tex: "[3; 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1, \\ldots]", text: "[3; 7, 15, 1, 292, ...]" }
-      ] };
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: "\\pi", text: "pi" },
+          {
+            title: "Decimal approximation",
+            tex: "3.14159265358979323846\\ldots",
+            text: "3.14159265358979323846..."
+          },
+          { title: "Symbol", tex: "\\pi", text: "pi" },
+          {
+            title: "Definition",
+            tex: "\\text{ratio of a circle's circumference to its diameter}",
+            text: "ratio of circumference to diameter"
+          },
+          {
+            title: "Continued fraction",
+            tex: "[3; 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1, \\ldots]",
+            text: "[3; 7, 15, 1, 292, ...]"
+          }
+        ]
+      };
     }
     const exactInt = (() => {
       try {
@@ -7558,7 +7699,12 @@ function evaluateInner(input) {
             points.push({ x, y });
         }
         if (points.length > 2)
-          pods.push({ title: "Plots", tex: `y = ${poly.tex()}`, text: `plot of y = ${poly.toString()}`, plot: points });
+          pods.push({
+            title: "Plots",
+            tex: `y = ${poly.tex()}`,
+            text: `plot of y = ${poly.toString()}`,
+            plot: points
+          });
       }
     }
     {
@@ -7584,7 +7730,21 @@ function evaluateInner(input) {
         }
         if (iv <= 1000000n) {
           const roman = (n) => {
-            const table = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+            const table = [
+              [1000, "M"],
+              [900, "CM"],
+              [500, "D"],
+              [400, "CD"],
+              [100, "C"],
+              [90, "XC"],
+              [50, "L"],
+              [40, "XL"],
+              [10, "X"],
+              [9, "IX"],
+              [5, "V"],
+              [4, "IV"],
+              [1, "I"]
+            ];
             let r = "", x = n;
             for (const [v, sym] of table)
               while (x >= v) {
@@ -7601,10 +7761,18 @@ function evaluateInner(input) {
                 divs.push(iv / d);
             }
           divs.sort((a, b) => a < b ? -1 : 1);
-          pods.push({ title: "Roman numerals", tex: `\\mathrm{${roman(Number(iv))}}`, text: roman(Number(iv)) }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
+          pods.push({
+            title: "Roman numerals",
+            tex: `\\mathrm{${roman(Number(iv))}}`,
+            text: roman(Number(iv))
+          }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
         }
         if (fac.length === 1 && fac[0][1] === 1 && iv <= 1000000000000n) {
-          pods.push({ title: "Prime factorization", tex: `${iv} \\text{ is prime}`, text: `${iv} is prime` });
+          pods.push({
+            title: "Prime factorization",
+            tex: `${iv} \\text{ is prime}`,
+            text: `${iv} is prime`
+          });
         }
       }
     }
@@ -7666,7 +7834,11 @@ function evaluateInner(input) {
     return { ok: true, pods };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    return { ok: false, pods: [{ title: "Error", tex: `\\text{${message.replaceAll("_", "\\_")}}`, text: message }], error: message };
+    return {
+      ok: false,
+      pods: [{ title: "Error", tex: `\\text{${message.replaceAll("_", "\\_")}}`, text: message }],
+      error: message
+    };
   }
 }
 

@@ -53,9 +53,19 @@ test("last non-zero digit matches brute force", () => {
 
 test("never freezes on hostile input", () => {
   const inputs = [
-    "(10^10^10)!", "9^9^9^9", "(".repeat(500) + "x" + ")".repeat(500),
-    "(x+1)^100000", "((((((((((x))))))))))^999", "1/0", "x^^2", "", "!!!",
-    "(10^100000)!", "999999999999999999999999999999^999999999", "sqrt(", "x+".repeat(400),
+    "(10^10^10)!",
+    "9^9^9^9",
+    "(".repeat(500) + "x" + ")".repeat(500),
+    "(x+1)^100000",
+    "((((((((((x))))))))))^999",
+    "1/0",
+    "x^^2",
+    "",
+    "!!!",
+    "(10^100000)!",
+    "999999999999999999999999999999^999999999",
+    "sqrt(",
+    "x+".repeat(400),
   ];
   for (const s of inputs) {
     const t0 = Date.now();
@@ -89,7 +99,9 @@ test("perfect square trinomial and equations", () => {
 test("sqrt simplification and trig identity", () => {
   assert.equal(expand("sqrt(8)"), "2sqrt(2)");
   assert.equal(expand("sqrt(1/2)"), "1/2sqrt(2)");
-  assert.ok(evaluate("sin(x)^2+cos(x)^2").pods.some((p) => p.title === "Simplified form" && p.text === "1"));
+  assert.ok(
+    evaluate("sin(x)^2+cos(x)^2").pods.some((p) => p.title === "Simplified form" && p.text === "1"),
+  );
   assert.ok(evaluate("sin(x)").pods.some((p) => p.title === "Taylor series"));
 });
 
@@ -106,12 +118,16 @@ test("plot pod", () => {
 });
 
 test("prime factorization pod", () => {
-  assert.ok(evaluate("360").pods.some((p) => p.title === "Prime factorization" && p.text.includes("2^{3}")));
+  assert.ok(
+    evaluate("360").pods.some((p) => p.title === "Prime factorization" && p.text.includes("2^{3}")),
+  );
   assert.ok(evaluate("97").pods.some((p) => p.text.includes("is prime")));
 });
 
 test("symbolic derivative of functions", () => {
-  assert.ok(evaluate("sin(x)").pods.some((p) => p.title.startsWith("Derivative") && p.text.includes("cos")));
+  assert.ok(
+    evaluate("sin(x)").pods.some((p) => p.title.startsWith("Derivative") && p.text.includes("cos")),
+  );
   assert.ok(evaluate("exp(x^2)").pods.some((p) => p.title.startsWith("Derivative")));
 });
 
@@ -124,7 +140,9 @@ test("matrices", () => {
   const r = evaluate("[[1,2],[3,4]]");
   assert.ok(r.ok && r.pods.some((p) => p.title === "Determinant" && p.text === "-2"));
   assert.ok(r.pods.some((p) => p.title === "Inverse"));
-  assert.ok(evaluate("[[x,1],[0,x]]").pods.some((p) => p.title === "Determinant" && p.text === "x^2"));
+  assert.ok(
+    evaluate("[[x,1],[0,x]]").pods.some((p) => p.title === "Determinant" && p.text === "x^2"),
+  );
 });
 
 test("finite sum and product", () => {
@@ -134,7 +152,9 @@ test("finite sum and product", () => {
 
 test("numeric limit", () => {
   const r = evaluate("limit(sin(x)/x,x,0)");
-  assert.ok(r.ok && r.pods.some((p) => p.title.startsWith("Limit") && Math.abs(Number(p.text) - 1) < 1e-6));
+  assert.ok(
+    r.ok && r.pods.some((p) => p.title.startsWith("Limit") && Math.abs(Number(p.text) - 1) < 1e-6),
+  );
 });
 
 test("polynomial gcd", () => {
@@ -152,11 +172,24 @@ test("linear systems", () => {
 });
 
 test("LaTeX generation does not break", () => {
-  for (const s of ["x^x", "x^(x^x)", "(x^x)^x", "sin(x)^2", "e^x", "2^x", "x!", "(x+1)!", "sqrt(x+1)"]) {
+  for (const s of [
+    "x^x",
+    "x^(x^x)",
+    "(x^x)^x",
+    "sin(x)^2",
+    "e^x",
+    "2^x",
+    "x!",
+    "(x+1)!",
+    "sqrt(x+1)",
+  ]) {
     const r = evaluate(s);
     for (const p of r.pods) {
       assert.ok(!p.tex.includes("\\mathrm{("), `${s}: ${p.tex}`);
-      assert.ok(!/\}\^\{[^}]*\}\^\{/.test(p.tex.replaceAll(" ", "")), `${s}: double superscript ${p.tex}`);
+      assert.ok(
+        !/\}\^\{[^}]*\}\^\{/.test(p.tex.replaceAll(" ", "")),
+        `${s}: double superscript ${p.tex}`,
+      );
     }
   }
   assert.equal(evaluate("x^x").pods[0]!.tex, "x^{x}");
@@ -178,19 +211,34 @@ test("last non-zero digits (plural) match brute force", async () => {
 
 test("Wolfram Alpha pod structure for (10^100)! and x^x", () => {
   const r = evaluate("(10^100)!");
-  assert.deepEqual(r.pods.map((p) => p.title),
-    ["Input", "Power of 10 representation", "First few digits", "Number length",
-     "Number of trailing zeroes", "Last non-zero digits"]);
+  assert.deepEqual(
+    r.pods.map((p) => p.title),
+    [
+      "Input",
+      "Power of 10 representation",
+      "First few digits",
+      "Number length",
+      "Number of trailing zeroes",
+      "Last non-zero digits",
+    ],
+  );
   assert.ok(r.pods[2]!.text.startsWith("162940433245"));
   assert.ok(r.pods[3]!.text.startsWith("995657055180967481723"));
   const x = evaluate("x^x");
-  assert.deepEqual(x.pods.map((p) => p.title).slice(0,4),
-    ["Input", "Plots", "Roots", "Properties as a real function"]);
+  assert.deepEqual(x.pods.map((p) => p.title).slice(0, 4), [
+    "Input",
+    "Plots",
+    "Roots",
+    "Properties as a real function",
+  ]);
 });
 
 test("factor command pods match Wolfram Alpha", () => {
   const r = evaluate("factor(x^2-1)");
-  assert.deepEqual(r.pods.map((p) => p.title), ["Input interpretation", "Result", "Plots"]);
+  assert.deepEqual(
+    r.pods.map((p) => p.title),
+    ["Input interpretation", "Result", "Plots"],
+  );
   assert.ok(r.pods[1]!.tex.includes("x - 1"));
 });
 
@@ -203,6 +251,11 @@ test("formal language only: parentheses are required", () => {
 
 test("bare expression pods match Wolfram Alpha", () => {
   const r = evaluate("x^2-1");
-  assert.deepEqual(r.pods.map((p) => p.title).slice(0, 5),
-    ["Input", "Plots", "Geometric figure", "Alternate form", "Roots"]);
+  assert.deepEqual(r.pods.map((p) => p.title).slice(0, 5), [
+    "Input",
+    "Plots",
+    "Geometric figure",
+    "Alternate form",
+    "Roots",
+  ]);
 });

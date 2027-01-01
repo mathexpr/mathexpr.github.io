@@ -1,26 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": [
-    "nx",
-    "pnpm"
-  ],
+  "ignoreDependencies": ["nx", "pnpm"],
   "workspaces": {
     ".": {
-      "entry": [
-        "test/**/*.test.ts",
-        "e2e/**/*.spec.ts"
-      ],
-      "project": [
-        "src/**/*.ts",
-        "test/**/*.ts",
-        "e2e/**/*.ts",
-        "scripts/**/*.mjs"
-      ]
+      "entry": ["test/**/*.test.ts", "e2e/**/*.spec.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "e2e/**/*.ts", "scripts/**/*.mjs"]
     },
     "packages/m": {
-      "project": [
-        "src/**/*.ts"
-      ]
+      "project": ["src/**/*.ts"]
     }
   }
 }

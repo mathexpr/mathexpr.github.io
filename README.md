@@ -13,11 +13,11 @@ Philosophically, the input is the **M language**: a formal language definition o
 ```js
 import m from "m";
 
-m.expand("(a+b)^2");      // "a^2 + 2ab + b^2"
-m.factor("x^2-1");        // "\\left(x - 1\\right)\\left(x + 1\\right)" (TeX, or null)
-m.differentiate("x^3");   // "3x^2"
-m.integrate("x^2");       // "1/3x^3 + C"
-m.evaluate("(10^100)!");  // JSON result pods, exactly what the SPA displays
+m.expand("(a+b)^2"); // "a^2 + 2ab + b^2"
+m.factor("x^2-1"); // "\\left(x - 1\\right)\\left(x + 1\\right)" (TeX, or null)
+m.differentiate("x^3"); // "3x^2"
+m.integrate("x^2"); // "1/3x^3 + C"
+m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 ```
 
 `m.evaluate(input)` returns plain JSON:

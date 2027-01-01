@@ -5,16 +5,8 @@
     "moduleResolution": "NodeNext",
     "strict": true,
     "allowImportingTsExtensions": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "noEmit": true
   },
-  "include": [
-    "src",
-    "test",
-    "e2e",
-    "vitest.config.ts",
-    "playwright.config.ts"
-  ]
+  "include": ["src", "test", "e2e", "vitest.config.ts", "playwright.config.ts"]
 }
