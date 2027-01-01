@@ -1,10 +1,12 @@
 // Solving algebraic equations diff = 0 for one unknown, with
 // symbolic coefficients: linear and quadratic by formula, cubic by
-// Cardano's formula with auxiliary quantities defined first (a single
-// nested-radical expression would be unreadable). Numeric
+// Cardano's formula written out in full. No auxiliary variables are
+// introduced: each root is written as unknown = expression using
+// only the coefficients present in the input (and numbers, arithmetic
+// and radicals), however long that expression becomes. Numeric
 // coefficients get exact rational roots factored out first; a numeric
-// cubic with no rational root falls back to Cardano with exact
-// rational p, q, Delta. The quartic formula (Ferrari) is not
+// cubic with no rational root falls back to the same written-out
+// Cardano form. The quartic formula (Ferrari) is not
 // implemented; degree >= 5 has no general solution by radicals
 // (Abel-Ruffini). Both facts are stated in the result instead of
 // silently omitting it.
@@ -32,12 +34,14 @@ function degreeIn(p, v) {
 }
 const factorTex = (p) => (p.terms.size > 1 ? `\\left(${p.tex()}\\right)` : p.tex());
 const factorText = (p) => (p.terms.size > 1 ? `(${p.toString()})` : p.toString());
-// num/den for coefficient polynomials, simplified when den is a
-// constant (1, -1, or a sign-normalized fraction).
+// num/den for coefficient polynomials, simplified when both are
+// constant (exact rational) or the denominator is constant.
 function ratioTex(num, den) {
     if (num.isZero())
         return "0";
-    const dc = den.constantValue();
+    const nc = num.constantValue(), dc = den.constantValue();
+    if (nc !== null && dc !== null)
+        return nc.div(dc).tex();
     if (dc !== null) {
         if (dc.isOne())
             return num.tex();
@@ -47,108 +51,108 @@ function ratioTex(num, den) {
             ? `\\frac{${num.neg().tex()}}{${dc.neg().tex()}}`
             : `\\frac{${num.tex()}}{${dc.tex()}}`;
     }
+    if (den.tex() === "1")
+        return num.tex();
     return `\\frac{${num.tex()}}{${den.tex()}}`;
 }
 function ratioText(num, den) {
     if (num.isZero())
         return "0";
-    const dc = den.constantValue();
+    const nc = num.constantValue(), dc = den.constantValue();
+    if (nc !== null && dc !== null)
+        return nc.div(dc).toString();
     if (dc !== null) {
         if (dc.isOne())
             return num.toString();
         if (dc.n === -1n && dc.d === 1n)
             return num.neg().toString();
         return dc.sign() < 0
-            ? `${factorText(num.neg())}/${dc.neg().toString()}`
-            : `${factorText(num)}/${dc.toString()}`;
+            ? `(${num.neg().toString()})/(${dc.neg().toString()})`
+            : `(${num.toString()})/(${dc.toString()})`;
     }
-    return `${factorText(num)}/${factorText(den)}`;
+    if (den.toString() === "1")
+        return num.toString();
+    return `(${num.toString()})/(${den.toString()})`;
 }
-// Cardano's formula for a monic cubic x^3 + A x^2 + B x + C with
-// symbolic A, B, C given as TeX/text definitions of alpha, beta,
-// gamma. Greek letters cannot collide with input variables (single
-// Latin letters); p, q, u, v get a subscript if the input uses them.
-function cardanoSymbolic(v, a, b, c, d, vars) {
-    const name = (base) => vars.includes(base) ? { tex: `${base}_{1}`, text: `${base}_1` } : { tex: base, text: base };
-    const p = name("p"), q = name("q"), u = name("u"), w = name("v");
+export function cubicRootExpressions(a, b, c, d) {
+    const P = a.mul(c).scale(Rat.of(3)).sub(b.mul(b));
+    const Q = b
+        .pow(3)
+        .scale(Rat.of(2))
+        .sub(a.mul(b).mul(c).scale(Rat.of(9)))
+        .add(a.pow(2).mul(d).scale(Rat.of(27)));
+    const shiftTex = b.isZero() ? "" : `${ratioTex(b.neg(), a.scale(Rat.of(3)))} + `;
+    const shiftText = b.isZero() ? "" : `${ratioText(b.neg(), a.scale(Rat.of(3)))} + `;
+    const omegaTex = `\\frac{-1 + \\sqrt{-3}}{2}`;
+    const omega2Tex = `\\frac{-1 - \\sqrt{-3}}{2}`;
+    const omegaText = `((-1 + sqrt(-3))/2)`;
+    const omega2Text = `((-1 - sqrt(-3))/2)`;
+    const finish = (rootsTex, rootsText) => rootsTex.map((tex, i) => ({ tex, text: rootsText[i], multiplicity: 1 }));
+    if (P.isZero() && Q.isZero()) {
+        // Triple root at -b/(3a).
+        const rootTex = b.isZero() ? "0" : ratioTex(b.neg(), a.scale(Rat.of(3)));
+        const rootText = b.isZero() ? "0" : ratioText(b.neg(), a.scale(Rat.of(3)));
+        return [{ tex: rootTex, text: rootText, multiplicity: 3 }];
+    }
+    if (P.isZero()) {
+        // Depressed cubic y^3 + Q/(27a^3) = 0: cube roots of -Q/(27a^3).
+        const baseTex = `\\sqrt[3]{${ratioTex(Q.neg(), a.pow(3).scale(Rat.of(27)))}}`;
+        const baseText = `cubert(${ratioText(Q.neg(), a.pow(3).scale(Rat.of(27)))})`;
+        return finish([
+            `${shiftTex}${baseTex}`,
+            `${shiftTex}${omegaTex}\\left(${baseTex}\\right)`,
+            `${shiftTex}${omega2Tex}\\left(${baseTex}\\right)`,
+        ], [
+            `${shiftText}${baseText}`,
+            `${shiftText}${omegaText}*(${baseText})`,
+            `${shiftText}${omega2Text}*(${baseText})`,
+        ]);
+    }
+    const halfTex = ratioTex(Q.neg(), a.pow(3).scale(Rat.of(54)));
+    const halfText = ratioText(Q.neg(), a.pow(3).scale(Rat.of(54)));
+    // (Q^2 + 4P^3) / (2916 a^6) is the Cardano discriminant; when it
+    // vanishes identically there is a double root.
+    const discNum = Q.mul(Q).add(P.pow(3).scale(Rat.of(4)));
+    if (discNum.isZero()) {
+        const uTex = `\\sqrt[3]{${halfTex}}`;
+        const uText = `cubert(${halfText})`;
+        return [
+            { tex: `${shiftTex}2${uTex}`, text: `${shiftText}2*(${uText})`, multiplicity: 1 },
+            { tex: `${shiftTex}-${uTex}`, text: `${shiftText}-(${uText})`, multiplicity: 2 },
+        ];
+    }
+    const pTex = ratioTex(P, a.pow(2).scale(Rat.of(9)));
+    const pText = ratioText(P, a.pow(2).scale(Rat.of(9)));
+    const discTex = `\\left(${halfTex}\\right)^{2} + \\left(${pTex}\\right)^{3}`;
+    const discText = `(${halfText})^2 + (${pText})^3`;
+    const uTex = `\\sqrt[3]{${halfTex} + \\sqrt{${discTex}}}`;
+    const wTex = `\\sqrt[3]{${halfTex} - \\sqrt{${discTex}}}`;
+    const uText = `cubert(${halfText} + sqrt(${discText}))`;
+    const wText = `cubert(${halfText} - sqrt(${discText}))`;
+    return finish([
+        `${shiftTex}${uTex} + ${wTex}`,
+        `${shiftTex}${omegaTex}\\left(${uTex}\\right) + ${omega2Tex}\\left(${wTex}\\right)`,
+        `${shiftTex}${omega2Tex}\\left(${uTex}\\right) + ${omegaTex}\\left(${wTex}\\right)`,
+    ], [
+        `${shiftText}${uText} + ${wText}`,
+        `${shiftText}${omegaText}*(${uText}) + ${omega2Text}*(${wText})`,
+        `${shiftText}${omega2Text}*(${uText}) + ${omegaText}*(${wText})`,
+    ]);
+}
+function cardanoExpanded(v, a, b, c, d) {
     const note = a.constantValue() !== null
         ? { tex: "", text: "" }
         : {
             tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
             text: ` (assuming ${a.toString()} != 0)`,
         };
-    const tex = [
-        `\\alpha = ${ratioTex(b, a)},\\quad \\beta = ${ratioTex(c, a)},\\quad \\gamma = ${ratioTex(d, a)}${note.tex}`,
-        `${p.tex} = \\beta - \\frac{\\alpha^{2}}{3},\\quad ${q.tex} = \\frac{2\\alpha^{3}}{27} - \\frac{\\alpha\\beta}{3} + \\gamma,\\quad \\Delta = \\left(\\frac{${q.tex}}{2}\\right)^{2} + \\left(\\frac{${p.tex}}{3}\\right)^{3}`,
-        `${u.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} + \\sqrt{\\Delta}},\\quad ${w.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} - \\sqrt{\\Delta}} \\quad \\left(${u.tex}${w.tex} = -\\frac{${p.tex}}{3}\\right)`,
-        `${v} = ${u.tex} + ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega ${u.tex} + \\omega^{2} ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega^{2} ${u.tex} + \\omega ${w.tex} - \\frac{\\alpha}{3}`,
-        `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`,
-    ].join(" \\\\ ");
-    const text = [
-        `alpha = ${ratioText(b, a)}, beta = ${ratioText(c, a)}, gamma = ${ratioText(d, a)}${note.text}`,
-        `${p.text} = beta - alpha^2/3, ${q.text} = 2alpha^3/27 - alpha*beta/3 + gamma, Delta = (${q.text}/2)^2 + (${p.text}/3)^3`,
-        `${u.text} = cubert(-${q.text}/2 + sqrt(Delta)), ${w.text} = cubert(-${q.text}/2 - sqrt(Delta)) (${u.text}*${w.text} = -${p.text}/3)`,
-        `${v} = ${u.text} + ${w.text} - alpha/3, ${v} = omega*${u.text} + omega^2*${w.text} - alpha/3, ${v} = omega^2*${u.text} + omega*${w.text} - alpha/3`,
-        `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`,
-    ].join("; ");
-    return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
-}
-// Cardano with exact rational p, q, Delta for a numeric cubic with
-// no rational root. coeffs are ascending: d + c x + b x^2 + a x^3.
-function cardanoNumeric(v, coeffs) {
-    const [d, c, b, a] = coeffs;
-    const A = b.div(a), B = c.div(a), C = d.div(a);
-    const p = B.sub(A.mul(A).div(Rat.of(3)));
-    const q = A.pow(3)
-        .mul(Rat.of(2))
-        .div(Rat.of(27))
-        .sub(A.mul(B).div(Rat.of(3)))
-        .add(C);
-    const delta = q
-        .div(Rat.of(2))
-        .pow(2)
-        .add(p.div(Rat.of(3)).pow(3));
-    const shift = A.div(Rat.of(3)).neg();
-    const shiftTex = shift.isZero()
-        ? ""
-        : shift.sign() > 0
-            ? ` + ${shift.tex()}`
-            : ` - ${shift.neg().tex()}`;
-    const shiftText = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift}` : ` - ${shift.neg()}`;
-    const omegaTex = `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`;
-    const omegaText = `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`;
-    if (p.isZero()) {
-        // Depressed cubic y^3 + q = 0: roots are cube roots of -q.
-        const rootTex = `\\sqrt[3]{${q.neg().tex()}}`;
-        const rootText = `cubert(${q.neg()})`;
-        return {
-            tex: `\\begin{aligned}${v} = ${rootTex}${shiftTex},\\quad ${v} = \\omega ${rootTex}${shiftTex},\\quad ${v} = \\omega^{2} ${rootTex}${shiftTex} \\\\ ${omegaTex}\\end{aligned}`,
-            text: `${v} = ${rootText}${shiftText}, ${v} = omega*${rootText}${shiftText}, ${v} = omega^2*${rootText}${shiftText}; ${omegaText}`,
-        };
-    }
-    const halfQ = q.div(Rat.of(2));
-    if (delta.isZero()) {
-        // Multiple root: u = v = cubert(-q/2).
-        const uTex = `\\sqrt[3]{${halfQ.neg().tex()}}`;
-        const uText = `cubert(${halfQ.neg()})`;
-        return {
-            tex: `\\begin{aligned}u = ${uTex} \\\\ ${v} = 2u${shiftTex},\\quad ${v} = -u${shiftTex} \\text{ (double root)}\\end{aligned}`,
-            text: `u = ${uText}; ${v} = 2u${shiftText}, ${v} = -u${shiftText} (double root)`,
-        };
-    }
-    const tex = [
-        `p = ${p.tex()},\\quad q = ${q.tex()},\\quad \\Delta = ${delta.tex()}`,
-        `u = \\sqrt[3]{${halfQ.neg().tex()} + \\sqrt{${delta.tex()}}},\\quad v = \\sqrt[3]{${halfQ.neg().tex()} - \\sqrt{${delta.tex()}}} \\quad \\left(uv = -\\frac{p}{3}\\right)`,
-        `${v} = u + v${shiftTex},\\quad ${v} = \\omega u + \\omega^{2} v${shiftTex},\\quad ${v} = \\omega^{2} u + \\omega v${shiftTex}`,
-        omegaTex,
-    ].join(" \\\\ ");
-    const text = [
-        `p = ${p}, q = ${q}, Delta = ${delta}`,
-        `u = cubert(${halfQ.neg()} + sqrt(${delta})), v = cubert(${halfQ.neg()} - sqrt(${delta})) (u*v = -p/3)`,
-        `${v} = u + v${shiftText}, ${v} = omega*u + omega^2*v${shiftText}, ${v} = omega^2*u + omega*v${shiftText}`,
-        omegaText,
-    ].join("; ");
-    return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
+    const roots = cubicRootExpressions(a, b, c, d);
+    const multTex = (m) => m === 2 ? " \\text{ (double root)}" : m === 3 ? " \\text{ (triple root)}" : "";
+    const multText = (m) => m === 2 ? " (double root)" : m === 3 ? " (triple root)" : "";
+    return {
+        tex: roots.map((r) => `${v} = ${r.tex}${multTex(r.multiplicity)}`).join(",\\quad ") + note.tex,
+        text: roots.map((r) => `${v} = ${r.text}${multText(r.multiplicity)}`).join(", ") + note.text,
+    };
 }
 // Exact roots of a numeric-coefficient polynomial in v (ascending
 // coefficients): rational roots factored out, a remaining quadratic
@@ -198,7 +202,8 @@ export function numericRoots(coeffsIn, v) {
             parts.push({ tex: roots, text: roots });
     }
     else if (remDeg === 3) {
-        const cardano = cardanoNumeric(v, coeffs);
+        const [nd, nc, nb, na] = coeffs;
+        const cardano = cardanoExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd));
         if (!parts.length)
             return { ...cardano, complete: true };
         return {
@@ -313,7 +318,7 @@ export function symbolicSolve(diff) {
             const [na, nb, nc, nd] = numeric;
             return numericRoots([nd, nc, nb, na], unknown);
         }
-        return cardanoSymbolic(unknown, a, b, c, d, vars);
+        return cardanoExpanded(unknown, a, b, c, d);
     }
     if (deg >= 4) {
         // Numeric coefficients: rational roots and a remaining quadratic
