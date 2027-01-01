@@ -8,7 +8,7 @@ A computer algebra system in TypeScript: natural mathematical notation, polynomi
 
 Philosophically, the input is the **M language**: a formal language definition of mathematical expressions (grammar below). Its implementation is the private npm module **`m`** in `packages/m/` (not published to npm; `private: true`). The static SPA is only a wrapper around it: the input box sends its text to a Web Worker that calls `m.evaluate(...)` and renders the returned JSON pods.
 
-`m` also works directly on local Node.js, from anywhere in this repository after `bun install`:
+`m` also works directly on local Node.js, from anywhere in this repository after `pnpm install`:
 
 ```js
 import m from "m";
@@ -44,11 +44,30 @@ Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optional
   - `src/evaluate.ts`, `src/pods.ts` — result pods (the `m.evaluate` JSON)
   - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic, symbolic coefficients)
   - `src/symbolic.ts`, `src/values.ts`, `src/tex.ts`, `src/budget.ts` — calculus/simplification, exact/approximate values, TeX generation, computation budgets
-  - `dist/` — built JS + type declarations (`bun run build:m`)
-- `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`)
-- `test/` — `npm test` (builds `m`, then runs Node's test runner against it)
+  - `src/schema.ts` — zod schema for the `m.evaluate` JSON (`casResultSchema`); `evaluate` validates its own output
+  - `dist/` — built JS + type declarations (`pnpm run build:m`)
+- `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`); `src/state.ts` is its xstate state machine (idle/computing/done/error), `src/styles.css` its tailwind stylesheet
+- `test/` — vitest unit/property tests; `e2e/` — playwright E2E tests
 
-Build: `bun install`, then `bun run build`, and serve the repository root.
+## Development
+
+The workspace is managed by pnpm (`pnpm-workspace.yaml`, versions pinned in `package.json`); nx runs the workspace tasks. Bun is still used only to bundle the SPA. Tests run locally only: there is no test CI on GitHub (the Pages workflow only deploys).
+
+```sh
+pnpm install
+pnpm run build        # m (tsc) + SPA bundle (bun) + tailwind CSS
+pnpm run serve        # serve the repository root on http://localhost:4173
+pnpm test             # vitest: unit + fast-check property tests
+pnpm run test:coverage
+pnpm run test:e2e     # playwright (needs: pnpm exec playwright install chromium)
+pnpm run lint         # oxlint
+pnpm run format       # oxfmt (format:check to verify)
+pnpm run knip         # unused files/exports/dependencies
+pnpm run typecheck    # TypeScript 7
+pnpm exec nx run-many -t build   # same tasks through nx (math, m projects)
+```
+
+Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but not run: it is heavy, so it stays opt-in and local.
 
 ## Input language (formal language only)
 

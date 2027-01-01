@@ -36,7 +36,9 @@ module **`m`** (`packages/m/`, `private: true`, never published).
    - Every operation is budgeted (`budget.ts`); no input can freeze
      the caller. Public entry points reset the budget per call.
    - `m.evaluate(input)` returns Wolfram Alpha-style pods as plain
-     JSON (`{ ok, pods: [{ title, tex, text, plot? }], error? }`).
+     JSON (`{ ok, pods: [{ title, tex, text, plot? }], error? }`),
+     validated against the zod schema in `src/schema.ts`
+     (`casResultSchema`, also exported for consumers).
      TeX generation (`tex.ts`) lives in the core because it is a
      property of the expression, not of the renderer; rendering
      (MathJax, Neo Euler font) lives in the SPA.
@@ -45,7 +47,10 @@ module **`m`** (`packages/m/`, `private: true`, never published).
      Web Worker, the worker calls `m.evaluate(...)`, and the SPA
      renders the returned JSON pods. It adds no computation of its own.
    - Computation runs in a Web Worker with a hard timeout; the worker
-     is terminated and respawned on timeout.
+     is terminated and respawned on timeout. UI state
+     (idle/computing/done/error) is an xstate machine
+     (`src/state.ts`); styling is tailwind (`src/styles.css`,
+     built to `dist/styles.css`).
    - The page title shows the input, e.g. `(10^100)! - Math`.
 
 The two layers are loosely coupled through the workspace dependency
@@ -74,7 +79,17 @@ rewriting the algebra:
 
 ## Tests
 
-`npm test` builds `m` and runs the module tests (`test/cas.test.ts`,
-`test/m.test.ts`) against the public `m` API on Node.js, with no
-browser involved. `bun run typecheck` type-checks the SPA and tests;
-the `m` build (`bun run build:m`) type-checks the module.
+Tests run locally only; there is no test CI on GitHub (the Pages
+workflow only deploys). `pnpm test` runs vitest over `test/`: the
+module tests against the public `m` API, comprehensive API/pod
+tests, zod schema tests, SPA state-machine tests, and fast-check
+property tests (expansion idempotence/commutativity, derivative of
+integral, exact factorial digits, schema-valid evaluate JSON).
+`pnpm run test:coverage` reports v8 coverage. `pnpm run test:e2e`
+runs the playwright E2E tests in `e2e/` against a locally served
+build. Stryker mutation testing is configured
+(`stryker.config.json`) but deliberately not run. `pnpm run lint`
+(oxlint), `pnpm run format:check` (oxfmt), `pnpm run knip`, and
+`pnpm run typecheck` (TypeScript 7) cover static checks; nx runs
+the same tasks per project (`math`, `m`). The workspace is managed
+by pnpm; bun remains only as the SPA bundler.
