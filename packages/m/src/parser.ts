@@ -13,6 +13,7 @@ const FUNCTIONS = new Set([
   "ln",
   "abs",
   "gamma",
+  "zeta",
   "gcd",
   "lcm",
   "min",
@@ -35,6 +36,7 @@ export function parse(input: string): Ast {
     .replaceAll("·", "*")
     .replaceAll("÷", "/")
     .replaceAll("π", "pi")
+    .replaceAll("ζ", "zeta")
     .replaceAll("{", "(")
     .replaceAll("}", ")");
   let pos = 0;

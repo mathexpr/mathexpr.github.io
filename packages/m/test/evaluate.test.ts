@@ -127,7 +127,10 @@ describe("evaluate pods: algebra and calculus", () => {
       const calculus = evaluate(input).pods.filter(
         (p) => p.title === "Derivative" || p.title === "Indefinite integral",
       );
-      expect(calculus.map((p) => p.title), input).toContain("Derivative");
+      expect(
+        calculus.map((p) => p.title),
+        input,
+      ).toContain("Derivative");
       // Titles carry no (d/dx) parenthetical; the variable is on the
       // left-hand side of the displayed equation instead.
       expect(

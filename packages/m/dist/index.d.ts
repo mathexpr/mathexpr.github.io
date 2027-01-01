@@ -14,6 +14,8 @@ export { evaluate } from "./evaluate.ts";
 export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./complex.ts";
 export type { Complex, Gaussian } from "./complex.ts";
 export { containsTrigFunction, samplePlot } from "./plot.ts";
+export { bernoulli, zetaComplex, zetaExact } from "./zeta.ts";
+export type { ZetaExact } from "./zeta.ts";
 export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.ts";
 export { SMALL_PRIME_LIMIT, factorInteger, isPrime, nextPrime, previousPrime, primePi, primality, smallPrimesUpTo, } from "./prime.ts";
 export type { AdjacentPrime, Factorization, Primality } from "./prime.ts";

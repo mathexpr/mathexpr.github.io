@@ -117,6 +117,18 @@ describe("m.gamma, m.factorial", () => {
   });
 });
 
+describe("m.zeta", () => {
+  test("exact and numeric Riemann zeta values", () => {
+    expect(m.zeta("2").text).toBe("pi^2/6");
+    expect(m.zeta("2").approx!.re).toBeCloseTo(Math.PI ** 2 / 6, 12);
+    expect(m.zeta("0").text).toBe("-1/2");
+    expect(m.zeta("-1").text).toBe("-1/12");
+    expect(m.zeta("1/2").approx!.re).toBeCloseTo(-1.4603545088095868, 11);
+    expect(() => m.zeta("1")).toThrow(CasError);
+    expect(new m().zeta("4").text).toBe("pi^4/90");
+  });
+});
+
 describe("m.primality, m.isPrime, m.factorInteger", () => {
   test("repunit examples and structured factorization", () => {
     expect(m.primality("1111111111111111111")).toBe("prime");

@@ -2,6 +2,7 @@ import { tick } from "./budget.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { R0, Rat } from "./rat.js";
 import { isqrt } from "./values.js";
+import { zetaComplex } from "./zeta.js";
 // Normalize -0 to 0: atan2(-0, -1) = -pi would put ln(-1) on the
 // wrong side of the branch cut.
 const cx = (re, im = 0) => ({
@@ -105,6 +106,8 @@ export function complexValue(a, env) {
                     return cx(Math.hypot(v.re, v.im));
                 case "gamma":
                     return done(gammaComplex(v));
+                case "zeta":
+                    return done(zetaComplex(v));
                 default:
                     return null;
             }

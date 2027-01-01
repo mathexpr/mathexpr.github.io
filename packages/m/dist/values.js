@@ -1,4 +1,5 @@
 import { CasError, tick } from "./budget.js";
+import { zetaComplex } from "./zeta.js";
 export function isqrt(n) {
     if (n < 0n)
         return -1n;
@@ -97,6 +98,10 @@ export function approxValue(a, env) {
             const v = approxValue(a.a, env);
             if (v === null)
                 return null;
+            if (a.name === "zeta") {
+                const z = zetaComplex({ re: v, im: 0 });
+                return z !== null && z.im === 0 && Number.isFinite(z.re) ? z.re : null;
+            }
             const f = {
                 sqrt: Math.sqrt,
                 sin: Math.sin,

@@ -12,6 +12,7 @@ import { tick } from "./budget.ts";
 import { monoKey, parseKey, Poly } from "./poly.ts";
 import { R0, Rat } from "./rat.ts";
 import { isqrt } from "./values.ts";
+import { zetaComplex } from "./zeta.ts";
 
 export interface Complex {
   re: number;
@@ -131,6 +132,8 @@ export function complexValue(a: Ast, env?: ReadonlyMap<string, number>): Complex
           return cx(Math.hypot(v.re, v.im));
         case "gamma":
           return done(gammaComplex(v));
+        case "zeta":
+          return done(zetaComplex(v));
         default:
           return null;
       }

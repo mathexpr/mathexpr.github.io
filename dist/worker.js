@@ -109,6 +109,7 @@ var FUNCTIONS = new Set([
   "ln",
   "abs",
   "gamma",
+  "zeta",
   "gcd",
   "lcm",
   "min",
@@ -125,7 +126,7 @@ var FUNCTIONS = new Set([
 function parse(input) {
   if (input.length > MAX_INPUT)
     throw new CasError("input too long");
-  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*").replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("{", "(").replaceAll("}", ")");
+  const s = input.replaceAll("−", "-").replaceAll("×", "*").replaceAll("·", "*").replaceAll("÷", "/").replaceAll("π", "pi").replaceAll("ζ", "zeta").replaceAll("{", "(").replaceAll("}", ")");
   let pos = 0;
   const peek = () => s[pos] ?? "";
   const skip = () => {
@@ -521,6 +522,135 @@ class Poly {
   }
 }
 
+// packages/m/dist/zeta.js
+var BERNOULLI = (() => {
+  const max = 40;
+  const a = Array.from({ length: max + 1 }, () => R0);
+  const out = [];
+  for (let m = 0;m <= max; m++) {
+    a[m] = new Rat(1n, BigInt(m + 1));
+    for (let j = m;j >= 1; j--)
+      a[j - 1] = a[j - 1].sub(a[j]).mul(Rat.of(j));
+    out.push(m === 1 ? new Rat(-1n, 2n) : a[0]);
+  }
+  return out;
+})();
+function bernoulli(n) {
+  if (!Number.isInteger(n) || n < 0 || n >= BERNOULLI.length)
+    throw new RangeError(`Bernoulli number B_${n} not tabulated`);
+  return BERNOULLI[n];
+}
+function zetaExact(arg) {
+  if (arg.d !== 1n)
+    return null;
+  const n = arg.n;
+  if (n === 1n)
+    return "pole";
+  if (n === 0n) {
+    const coeff = new Rat(-1n, 2n);
+    return { tex: coeff.tex(), text: coeff.toString(), coeff, power: 0 };
+  }
+  if (n < 0n) {
+    const m = Number(-n);
+    if (m + 1 >= BERNOULLI.length)
+      return null;
+    const coeff = bernoulli(m + 1).neg().div(Rat.of(m + 1));
+    return { tex: coeff.tex(), text: coeff.toString(), coeff, power: 0 };
+  }
+  if (n % 2n !== 0n || n > 40n)
+    return null;
+  const k = Number(n) / 2;
+  let factorial = 1n;
+  for (let i = 2n;i <= n; i++)
+    factorial *= i;
+  let coeff = bernoulli(2 * k).mul(new Rat(2n ** BigInt(2 * k - 1), factorial)).mul(Rat.of(k % 2 === 1 ? 1 : -1));
+  if (coeff.sign() < 0)
+    coeff = coeff.neg();
+  const power = 2 * k;
+  const piTex = power === 2 ? "\\pi^{2}" : `\\pi^{${power}}`;
+  const piText = `pi^${power}`;
+  if (coeff.isOne())
+    return { tex: piTex, text: piText, coeff, power };
+  if (coeff.d === 1n)
+    return { tex: `${coeff.n}${piTex}`, text: `${coeff.n}*${piText}`, coeff, power };
+  return {
+    tex: `\\frac{${coeff.n === 1n ? "" : coeff.n}${piTex}}{${coeff.d}}`,
+    text: `${coeff.n === 1n ? "" : `${coeff.n}*`}${piText}/${coeff.d}`,
+    coeff,
+    power
+  };
+}
+var cx = (re, im = 0) => ({ re: re === 0 ? 0 : re, im: im === 0 ? 0 : im });
+var cxAdd = (x, y) => cx(x.re + y.re, x.im + y.im);
+var cxMul = (x, y) => cx(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
+var cxDiv = (x, y) => {
+  const d = y.re * y.re + y.im * y.im;
+  return cx((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
+};
+var powNeg = (base, s) => {
+  const log = Math.log(base);
+  const r = Math.exp(-s.re * log);
+  return cx(r * Math.cos(-s.im * log), r * Math.sin(-s.im * log));
+};
+function zetaEulerMaclaurin(s) {
+  const N = Math.min(1e5, Math.max(50, Math.ceil(Math.abs(s.im) * 1.2) + 50));
+  let total = cx(0);
+  for (let n = 1;n < N; n++) {
+    tick();
+    total = cxAdd(total, powNeg(n, s));
+  }
+  const nPow = powNeg(N, s);
+  total = cxAdd(total, cxAdd(cxDiv(cxMul(nPow, cx(N)), cx(s.re - 1, s.im)), cxMul(cx(0.5), nPow)));
+  let rising = cx(1);
+  let factorial = 1;
+  for (let k = 1;k <= 15; k++) {
+    tick();
+    if (k === 1) {
+      rising = cx(s.re, s.im);
+    } else {
+      rising = cxMul(rising, cx(s.re + 2 * k - 3, s.im));
+      rising = cxMul(rising, cx(s.re + 2 * k - 2, s.im));
+    }
+    factorial *= (2 * k - 1) * (2 * k);
+    const coeff = bernoulli(2 * k).toNumber() / factorial;
+    const term = cxMul(cx(coeff), cxMul(rising, powNeg(N, cx(s.re + 2 * k - 1, s.im))));
+    total = cxAdd(total, term);
+    if (Math.hypot(term.re, term.im) < 0.00000000000000001 * Math.max(1, Math.hypot(total.re, total.im)))
+      break;
+  }
+  return total;
+}
+function zetaComplex(s) {
+  tick();
+  if (!Number.isFinite(s.re) || !Number.isFinite(s.im))
+    return null;
+  if (s.im === 0 && s.re === 1)
+    return null;
+  if (s.im === 0 && Number.isInteger(s.re) && s.re <= 0) {
+    if (s.re === 0)
+      return cx(-0.5);
+    if (s.re % 2 === 0)
+      return cx(0);
+    const exact = zetaExact(Rat.of(s.re));
+    if (exact !== null && exact !== "pole")
+      return cx(exact.coeff.toNumber());
+  }
+  let result;
+  if (s.re < 0) {
+    const reflected = zetaEulerMaclaurin(cx(1 - s.re, -s.im));
+    const gamma = gammaComplex(cx(1 - s.re, -s.im));
+    if (gamma === null)
+      return null;
+    const logFactor = cx(s.re * Math.LN2 + (s.re - 1) * Math.log(Math.PI), s.im * (Math.LN2 + Math.log(Math.PI)));
+    const factor = cx(Math.exp(logFactor.re) * Math.cos(logFactor.im), Math.exp(logFactor.re) * Math.sin(logFactor.im));
+    const sinHalf = cx(Math.sin(Math.PI * s.re / 2) * Math.cosh(Math.PI * s.im / 2), Math.cos(Math.PI * s.re / 2) * Math.sinh(Math.PI * s.im / 2));
+    result = cxMul(factor, cxMul(sinHalf, cxMul(gamma, reflected)));
+  } else {
+    result = zetaEulerMaclaurin(s);
+  }
+  return Number.isFinite(result.re) && Number.isFinite(result.im) ? result : null;
+}
+
 // packages/m/dist/values.js
 function isqrt(n) {
   if (n < 0n)
@@ -617,6 +747,10 @@ function approxValue(a, env) {
       const v = approxValue(a.a, env);
       if (v === null)
         return null;
+      if (a.name === "zeta") {
+        const z = zetaComplex({ re: v, im: 0 });
+        return z !== null && z.im === 0 && Number.isFinite(z.re) ? z.re : null;
+      }
       const f = {
         sqrt: Math.sqrt,
         sin: Math.sin,
@@ -641,27 +775,27 @@ function approxValue(a, env) {
 }
 
 // packages/m/dist/complex.js
-var cx = (re, im = 0) => ({
+var cx2 = (re, im = 0) => ({
   re: re === 0 ? 0 : re,
   im: im === 0 ? 0 : im
 });
-var cxAdd = (x, y) => cx(x.re + y.re, x.im + y.im);
-var cxSub = (x, y) => cx(x.re - y.re, x.im - y.im);
-var cxMul = (x, y) => cx(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
-var cxDiv = (x, y) => {
+var cxAdd2 = (x, y) => cx2(x.re + y.re, x.im + y.im);
+var cxSub = (x, y) => cx2(x.re - y.re, x.im - y.im);
+var cxMul2 = (x, y) => cx2(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
+var cxDiv2 = (x, y) => {
   const d = y.re * y.re + y.im * y.im;
-  return cx((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
+  return cx2((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
 };
-var cxExp = (z) => cx(Math.exp(z.re) * Math.cos(z.im), Math.exp(z.re) * Math.sin(z.im));
-var cxLog = (z) => cx(Math.log(Math.hypot(z.re, z.im)), Math.atan2(z.im, z.re));
+var cxExp = (z) => cx2(Math.exp(z.re) * Math.cos(z.im), Math.exp(z.re) * Math.sin(z.im));
+var cxLog = (z) => cx2(Math.log(Math.hypot(z.re, z.im)), Math.atan2(z.im, z.re));
 function cxSqrt(z) {
   const r = Math.hypot(z.re, z.im);
   const u = Math.sqrt((r + z.re) / 2);
   const v = Math.sqrt(Math.max(0, (r - z.re) / 2));
-  return cx(u, z.im < 0 ? -v : v);
+  return cx2(u, z.im < 0 ? -v : v);
 }
-var cxSin = (z) => cx(Math.sin(z.re) * Math.cosh(z.im), Math.cos(z.re) * Math.sinh(z.im));
-var cxCos = (z) => cx(Math.cos(z.re) * Math.cosh(z.im), -Math.sin(z.re) * Math.sinh(z.im));
+var cxSin = (z) => cx2(Math.sin(z.re) * Math.cosh(z.im), Math.cos(z.re) * Math.sinh(z.im));
+var cxCos = (z) => cx2(Math.cos(z.re) * Math.cosh(z.im), -Math.sin(z.re) * Math.sinh(z.im));
 var LANCZOS = [
   0.9999999999998099,
   676.5203681218851,
@@ -678,35 +812,35 @@ function gammaComplex(z) {
   if (z.im === 0 && Number.isInteger(z.re) && z.re <= 0)
     return null;
   if (z.re < 0.5) {
-    const reflected = gammaComplex(cx(1 - z.re, -z.im));
+    const reflected = gammaComplex(cx2(1 - z.re, -z.im));
     if (reflected === null)
       return null;
-    const s = cxSin(cx(Math.PI * z.re, Math.PI * z.im));
-    const r = cxDiv(cx(Math.PI), cxMul(s, reflected));
+    const s = cxSin(cx2(Math.PI * z.re, Math.PI * z.im));
+    const r = cxDiv2(cx2(Math.PI), cxMul2(s, reflected));
     return Number.isFinite(r.re) && Number.isFinite(r.im) ? r : null;
   }
-  const w = cx(z.re - 1, z.im);
-  let x = cx(LANCZOS[0]);
+  const w = cx2(z.re - 1, z.im);
+  let x = cx2(LANCZOS[0]);
   for (let i = 1;i < LANCZOS.length; i++)
-    x = cxAdd(x, cxDiv(cx(LANCZOS[i]), cx(w.re + i, w.im)));
-  const t = cx(w.re + 7.5, w.im);
-  const r = cxMul(cx(Math.sqrt(2 * Math.PI)), cxMul(cxExp(cxMul(cx(w.re + 0.5, w.im), cxLog(t))), cxMul(cxExp(cx(-t.re, -t.im)), x)));
+    x = cxAdd2(x, cxDiv2(cx2(LANCZOS[i]), cx2(w.re + i, w.im)));
+  const t = cx2(w.re + 7.5, w.im);
+  const r = cxMul2(cx2(Math.sqrt(2 * Math.PI)), cxMul2(cxExp(cxMul2(cx2(w.re + 0.5, w.im), cxLog(t))), cxMul2(cxExp(cx2(-t.re, -t.im)), x)));
   return Number.isFinite(r.re) && Number.isFinite(r.im) ? r : null;
 }
 function factorialComplex(z) {
-  return gammaComplex(cx(z.re + 1, z.im));
+  return gammaComplex(cx2(z.re + 1, z.im));
 }
 function complexValue(a, env) {
   tick();
   const done = (z) => z !== null && Number.isFinite(z.re) && Number.isFinite(z.im) ? z : null;
   switch (a.t) {
     case "num":
-      return cx(a.v.toNumber());
+      return cx2(a.v.toNumber());
     case "var":
-      return a.name === "pi" ? cx(Math.PI) : a.name === "e" ? cx(Math.E) : a.name === "i" ? cx(0, 1) : env?.has(a.name) ? cx(env.get(a.name)) : null;
+      return a.name === "pi" ? cx2(Math.PI) : a.name === "e" ? cx2(Math.E) : a.name === "i" ? cx2(0, 1) : env?.has(a.name) ? cx2(env.get(a.name)) : null;
     case "neg": {
       const v = complexValue(a.a, env);
-      return v === null ? null : cx(-v.re, -v.im);
+      return v === null ? null : cx2(-v.re, -v.im);
     }
     case "fact": {
       const v = complexValue(a.a, env);
@@ -724,17 +858,19 @@ function complexValue(a, env) {
         case "cos":
           return done(cxCos(v));
         case "tan":
-          return done(cxDiv(cxSin(v), cxCos(v)));
+          return done(cxDiv2(cxSin(v), cxCos(v)));
         case "exp":
           return done(cxExp(v));
         case "ln":
           return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "log":
-          return v.re === 0 && v.im === 0 ? null : done(cxDiv(cxLog(v), cx(Math.LN10)));
+          return v.re === 0 && v.im === 0 ? null : done(cxDiv2(cxLog(v), cx2(Math.LN10)));
         case "abs":
-          return cx(Math.hypot(v.re, v.im));
+          return cx2(Math.hypot(v.re, v.im));
         case "gamma":
           return done(gammaComplex(v));
+        case "zeta":
+          return done(zetaComplex(v));
         default:
           return null;
       }
@@ -745,24 +881,24 @@ function complexValue(a, env) {
         return null;
       switch (a.t) {
         case "add":
-          return done(cxAdd(x, y));
+          return done(cxAdd2(x, y));
         case "sub":
           return done(cxSub(x, y));
         case "mul":
-          return done(cxMul(x, y));
+          return done(cxMul2(x, y));
         case "div":
-          return y.re === 0 && y.im === 0 ? null : done(cxDiv(x, y));
+          return y.re === 0 && y.im === 0 ? null : done(cxDiv2(x, y));
         case "pow": {
           if (x.re === 0 && x.im === 0)
-            return y.re === 0 && y.im === 0 ? cx(1) : null;
+            return y.re === 0 && y.im === 0 ? cx2(1) : null;
           if (y.im === 0 && Number.isInteger(y.re) && Math.abs(y.re) <= 1000) {
-            let r = cx(1);
-            const base = y.re < 0 ? cxDiv(cx(1), x) : x;
+            let r = cx2(1);
+            const base = y.re < 0 ? cxDiv2(cx2(1), x) : x;
             for (let i = 0;i < Math.abs(y.re); i++)
-              r = cxMul(r, base);
+              r = cxMul2(r, base);
             return done(r);
           }
-          return done(cxExp(cxMul(y, cxLog(x))));
+          return done(cxExp(cxMul2(y, cxLog(x))));
         }
       }
     }
@@ -1161,6 +1297,16 @@ function toPoly(a) {
         const exact = exactGammaPoly(toPoly(a.a));
         if (exact !== null)
           return exact;
+      }
+      if (a.name === "zeta") {
+        const arg = toPoly(a.a).constantValue();
+        if (arg !== null) {
+          const exact = zetaExact(arg);
+          if (exact === "pole")
+            throw new CasError("zeta(1) is undefined: the Riemann zeta function has a pole at s = 1");
+          if (exact !== null)
+            return exact.power === 0 ? Poly.constant(exact.coeff) : Poly.variable("pi").pow(exact.power).scale(exact.coeff);
+        }
       }
       return Poly.variable(atomName(a));
     }
@@ -2106,27 +2252,27 @@ function symbolicSolve(diff) {
 }
 
 // packages/m/dist/matrix.js
-var cx2 = (re, im = 0) => ({ re, im });
-var cxAdd2 = (x, y) => cx2(x.re + y.re, x.im + y.im);
-var cxMul2 = (x, y) => cx2(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
-var cxScale = (x, k) => cx2(x.re * k, x.im * k);
-var cxSub2 = (x, y) => cx2(x.re - y.re, x.im - y.im);
-var cxDiv2 = (x, y) => {
+var cx3 = (re, im = 0) => ({ re, im });
+var cxAdd3 = (x, y) => cx3(x.re + y.re, x.im + y.im);
+var cxMul3 = (x, y) => cx3(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
+var cxScale = (x, k) => cx3(x.re * k, x.im * k);
+var cxSub2 = (x, y) => cx3(x.re - y.re, x.im - y.im);
+var cxDiv3 = (x, y) => {
   const d = y.re * y.re + y.im * y.im;
-  return cx2((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
+  return cx3((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
 };
 function cxSqrt2(x) {
   const r = Math.hypot(x.re, x.im);
   const u = Math.sqrt((r + x.re) / 2);
   const v = Math.sqrt(Math.max(0, (r - x.re) / 2));
-  return cx2(u, x.im < 0 ? -v : v);
+  return cx3(u, x.im < 0 ? -v : v);
 }
 function cxCubert(x) {
   if (x.im === 0)
-    return cx2(Math.cbrt(x.re));
+    return cx3(Math.cbrt(x.re));
   const r = Math.hypot(x.re, x.im) ** (1 / 3);
   const t = Math.atan2(x.im, x.re) / 3;
-  return cx2(r * Math.cos(t), r * Math.sin(t));
+  return cx3(r * Math.cos(t), r * Math.sin(t));
 }
 function splitTop(s) {
   const parts = [];
@@ -2249,7 +2395,7 @@ function numericEigenvalues(coeffsIn) {
         tex: root.tex(),
         text: root.toString(),
         multiplicity: 1,
-        value: cx2(root.toNumber()),
+        value: cx3(root.toNumber()),
         rational: root
       });
   }
@@ -2260,7 +2406,7 @@ function numericEigenvalues(coeffsIn) {
       tex: root.tex(),
       text: root.toString(),
       multiplicity: 1,
-      value: cx2(root.toNumber()),
+      value: cx3(root.toNumber()),
       rational: root
     });
   } else if (remDeg === 2) {
@@ -2274,7 +2420,7 @@ function numericEigenvalues(coeffsIn) {
         tex: root.tex(),
         text: root.toString(),
         multiplicity: 2,
-        value: cx2(root.toNumber()),
+        value: cx3(root.toNumber()),
         rational: root
       });
     } else {
@@ -2283,7 +2429,7 @@ function numericEigenvalues(coeffsIn) {
       const sqrtTex = radicand === 1n ? "" : `\\sqrt{${radicand}}`;
       const termTex = `${k.isOne() && (sqrtTex || imag) ? "" : k.tex()}${imag ? "i" : ""}${sqrtTex}`;
       const termText = `${k.isOne() && (radicand !== 1n || imag) ? "" : k.toString()}${imag ? "i" : ""}${radicand === 1n ? "" : `${k.isOne() && !imag ? "" : "*"}sqrt(${radicand})`}`;
-      const s = cxSqrt2(cx2(disc.toNumber()));
+      const s = cxSqrt2(cx3(disc.toNumber()));
       for (const sign of [1, -1]) {
         if (negB.isZero()) {
           const coeff = k.div(twoA);
@@ -2295,7 +2441,7 @@ function numericEigenvalues(coeffsIn) {
             tex: signed ? `-${bodyTex}` : bodyTex,
             text: signed ? `-${bodyText}` : bodyText,
             multiplicity: 1,
-            value: cxScale(cxAdd2(cx2(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
+            value: cxScale(cxAdd3(cx3(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
             rational: null
           });
           continue;
@@ -2306,7 +2452,7 @@ function numericEigenvalues(coeffsIn) {
           tex: twoA.isOne() ? numTex : `\\frac{${numTex}}{${twoA.tex()}}`,
           text: twoA.isOne() ? numText : `(${numText})/(${twoA})`,
           multiplicity: 1,
-          value: cxScale(cxAdd2(cx2(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
+          value: cxScale(cxAdd3(cx3(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
           rational: null
         });
       }
@@ -2321,23 +2467,23 @@ function numericEigenvalues(coeffsIn) {
     const shift = -A / 3;
     let values;
     if (p === 0) {
-      const base = cxCubert(cx2(-q));
-      const omega = cx2(-1 / 2, Math.sqrt(3) / 2);
-      values = [base, cxMul2(omega, base), cxMul2(cxMul2(omega, omega), base)].map((y) => cxAdd2(cx2(shift), y));
+      const base = cxCubert(cx3(-q));
+      const omega = cx3(-1 / 2, Math.sqrt(3) / 2);
+      values = [base, cxMul3(omega, base), cxMul3(cxMul3(omega, omega), base)].map((y) => cxAdd3(cx3(shift), y));
     } else if (delta === 0) {
       const u = Math.cbrt(-q / 2);
-      values = [cx2(shift + 2 * u), cx2(shift - u)];
+      values = [cx3(shift + 2 * u), cx3(shift - u)];
     } else {
-      const sq = cxSqrt2(cx2(delta));
-      const u = cxCubert(cxAdd2(cx2(-q / 2), sq));
-      const w = cxCubert(cxAdd2(cx2(-q / 2), cxScale(sq, -1)));
-      const omega = cx2(-1 / 2, Math.sqrt(3) / 2);
-      const omega2 = cxMul2(omega, omega);
+      const sq = cxSqrt2(cx3(delta));
+      const u = cxCubert(cxAdd3(cx3(-q / 2), sq));
+      const w = cxCubert(cxAdd3(cx3(-q / 2), cxScale(sq, -1)));
+      const omega = cx3(-1 / 2, Math.sqrt(3) / 2);
+      const omega2 = cxMul3(omega, omega);
       values = [
-        cxAdd2(u, w),
-        cxAdd2(cxMul2(omega, u), cxMul2(omega2, w)),
-        cxAdd2(cxMul2(omega2, u), cxMul2(omega, w))
-      ].map((y) => cxAdd2(cx2(shift), y));
+        cxAdd3(u, w),
+        cxAdd3(cxMul3(omega, u), cxMul3(omega2, w)),
+        cxAdd3(cxMul3(omega2, u), cxMul3(omega, w))
+      ].map((y) => cxAdd3(cx3(shift), y));
     }
     exprs.forEach((e, i) => {
       out.push({ ...e, value: values[i], rational: null });
@@ -2377,16 +2523,16 @@ function substituteLambda(p, ev) {
   return { tex: partsTex.join(" "), text: partsText.join(" ") };
 }
 function evalLambdaPoly(p, value) {
-  let acc = cx2(0);
+  let acc = cx3(0);
   for (const [k, coeff] of p.terms) {
     const m = parseKey(k);
     const e = m.get("lambda") ?? 0;
-    let term = cx2(coeff.toNumber());
+    let term = cx3(coeff.toNumber());
     if (m.get("i") === 1)
-      term = cxMul2(term, cx2(0, 1));
+      term = cxMul3(term, cx3(0, 1));
     for (let i = 0;i < e; i++)
-      term = cxMul2(term, value);
-    acc = cxAdd2(acc, term);
+      term = cxMul3(term, value);
+    acc = cxAdd3(acc, term);
   }
   return acc;
 }
@@ -2484,7 +2630,7 @@ function complexEigen(rows) {
     re: x.re.mul(y.re).sub(x.im.mul(y.im)),
     im: x.re.mul(y.im).add(x.im.mul(y.re))
   });
-  const gNum = (x) => cx2(x.re.toNumber(), x.im.toNumber());
+  const gNum = (x) => cx3(x.re.toNumber(), x.im.toNumber());
   const eigenvalues = [];
   if (n === 1) {
     const e = entries[0][0];
@@ -2504,7 +2650,7 @@ function complexEigen(rows) {
       const discNum = gNum(disc);
       const sqrtNum = cxSqrt2(discNum);
       for (const sign of [1, -1]) {
-        const value = cxScale(cxAdd2(gNum(trace), cxScale(sqrtNum, sign)), 0.5);
+        const value = cxScale(cxAdd3(gNum(trace), cxScale(sqrtNum, sign)), 0.5);
         if (root !== null) {
           const ev = gaussianDiv(sign > 0 ? gAdd(trace, root) : gSub(trace, root), two);
           const f = formatGaussian(ev);
@@ -2537,29 +2683,29 @@ function complexEigen(rows) {
     };
     const [c0, c1, c2, c3] = [coeff(0), coeff(1), coeff(2), coeff(3)];
     const exprs = cubicRootExpressions(gaussianPoly(c3), gaussianPoly(c2), gaussianPoly(c1), gaussianPoly(c0));
-    const A = cxDiv2(gNum(c2), gNum(c3)), B = cxDiv2(gNum(c1), gNum(c3)), C = cxDiv2(gNum(c0), gNum(c3));
-    const p = cxSub2(B, cxScale(cxMul2(A, A), 1 / 3));
-    const q = cxAdd2(cxSub2(cxScale(cxMul2(cxMul2(A, A), A), 2 / 27), cxScale(cxMul2(A, B), 1 / 3)), C);
+    const A = cxDiv3(gNum(c2), gNum(c3)), B = cxDiv3(gNum(c1), gNum(c3)), C = cxDiv3(gNum(c0), gNum(c3));
+    const p = cxSub2(B, cxScale(cxMul3(A, A), 1 / 3));
+    const q = cxAdd3(cxSub2(cxScale(cxMul3(cxMul3(A, A), A), 2 / 27), cxScale(cxMul3(A, B), 1 / 3)), C);
     const shift = cxScale(A, -1 / 3);
-    const omega = cx2(-0.5, Math.sqrt(3) / 2);
-    const omega2 = cxMul2(omega, omega);
+    const omega = cx3(-0.5, Math.sqrt(3) / 2);
+    const omega2 = cxMul3(omega, omega);
     let values;
     if (p.re === 0 && p.im === 0) {
       const base = cxCubert(cxScale(q, -1));
-      values = [base, cxMul2(omega, base), cxMul2(omega2, base)].map((y) => cxAdd2(shift, y));
+      values = [base, cxMul3(omega, base), cxMul3(omega2, base)].map((y) => cxAdd3(shift, y));
     } else {
-      const delta = cxAdd2(cxMul2(cxScale(q, 0.5), cxScale(q, 0.5)), cxMul2(cxMul2(cxScale(p, 1 / 3), cxScale(p, 1 / 3)), cxScale(p, 1 / 3)));
+      const delta = cxAdd3(cxMul3(cxScale(q, 0.5), cxScale(q, 0.5)), cxMul3(cxMul3(cxScale(p, 1 / 3), cxScale(p, 1 / 3)), cxScale(p, 1 / 3)));
       if (delta.re === 0 && delta.im === 0) {
         const u = cxCubert(cxScale(q, -0.5));
-        values = [cxAdd2(shift, cxScale(u, 2)), cxSub2(shift, u)];
+        values = [cxAdd3(shift, cxScale(u, 2)), cxSub2(shift, u)];
       } else {
-        const u = cxCubert(cxAdd2(cxScale(q, -0.5), cxSqrt2(delta)));
-        const v = cxDiv2(cxScale(p, -1 / 3), u);
+        const u = cxCubert(cxAdd3(cxScale(q, -0.5), cxSqrt2(delta)));
+        const v = cxDiv3(cxScale(p, -1 / 3), u);
         values = [
-          cxAdd2(u, v),
-          cxAdd2(cxMul2(omega, u), cxMul2(omega2, v)),
-          cxAdd2(cxMul2(omega2, u), cxMul2(omega, v))
-        ].map((y) => cxAdd2(shift, y));
+          cxAdd3(u, v),
+          cxAdd3(cxMul3(omega, u), cxMul3(omega2, v)),
+          cxAdd3(cxMul3(omega2, u), cxMul3(omega, v))
+        ].map((y) => cxAdd3(shift, y));
       }
     }
     exprs.forEach((e, i) => {
@@ -8675,6 +8821,20 @@ function containsImaginaryUnit(a) {
       return containsImaginaryUnit(a.a) || containsImaginaryUnit(a.b);
   }
 }
+function containsZeta(a) {
+  switch (a.t) {
+    case "var":
+    case "num":
+      return false;
+    case "neg":
+    case "fact":
+      return containsZeta(a.a);
+    case "call":
+      return a.name === "zeta" || containsZeta(a.a) || (a.args?.some(containsZeta) ?? false);
+    default:
+      return containsZeta(a.a) || containsZeta(a.b);
+  }
+}
 function exactComplexForm(ast) {
   if (ast.t === "fact" || ast.t === "call" && ast.name === "gamma") {
     try {
@@ -8696,6 +8856,17 @@ function exactComplexForm(ast) {
           return { tex: c.tex(), text: c.toString() };
       } catch {}
     }
+    return null;
+  }
+  if (ast.t === "call" && ast.name === "zeta") {
+    try {
+      const c = toPoly(ast.a).constantValue();
+      if (c !== null) {
+        const exact = zetaExact(c);
+        if (exact !== null && exact !== "pole")
+          return { tex: exact.tex, text: exact.text };
+      }
+    } catch {}
     return null;
   }
   if (ast.t !== "call")
@@ -9145,6 +9316,18 @@ function evaluateInner(input) {
         return null;
       }
     })();
+    const zetaPole = ast.t === "call" && ast.name === "zeta" && intValue(ast.a) === 1n;
+    if (zetaPole) {
+      const message = "zeta(1) is undefined: the Riemann zeta function has a pole at s = 1";
+      return {
+        ok: false,
+        pods: [
+          { title: "Input", tex: astTex(ast), text: input.trim() },
+          { title: "Error", tex: `\\text{${message}}`, text: message }
+        ],
+        error: message
+      };
+    }
     const poleArg = ast.t === "fact" ? (() => {
       const v = intValue(ast.a);
       return v !== null && v < 0n ? `(${v})!` : null;
@@ -9175,10 +9358,20 @@ function evaluateInner(input) {
       const expanded = poly.tex();
       const singleAtom = poly.terms.size === 1 && [...poly.terms.values()][0].isOne();
       const gaussian = gaussianValue(poly);
+      const exactZeta = ast.t === "call" && ast.name === "zeta" && (() => {
+        const c = (() => {
+          try {
+            return toPoly(ast.a).constantValue();
+          } catch {
+            return null;
+          }
+        })();
+        return c !== null && zetaExact(c) !== null && zetaExact(c) !== "pole";
+      })();
       const exactGamma = (ast.t === "fact" || ast.t === "call" && ast.name === "gamma") && (poly.variables().length === 1 && poly.variables()[0] === "sqrt(pi)" || ast.t === "call" && poly.constantValue() !== null);
-      if (expanded !== astTex(ast) && !singleAtom && (gaussian === null || gaussian.im.isZero() && !containsImaginaryUnit(ast)) && !exactGamma)
+      if (expanded !== astTex(ast) && !singleAtom && (gaussian === null || gaussian.im.isZero() && !containsImaginaryUnit(ast)) && !exactGamma && !exactZeta)
         pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
-      const factored = gaussian === null || gaussian.im.isZero() ? factorTex(poly) : null;
+      const factored = !exactZeta && (gaussian === null || gaussian.im.isZero()) ? factorTex(poly) : null;
       if (factored !== null && factored !== expanded && !singleAtom)
         pods.push({ title: "Alternate form", tex: factored, text: factored });
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
@@ -9282,6 +9475,17 @@ function evaluateInner(input) {
       const exact = exactComplexForm(ast);
       if (exact !== null) {
         pods.push({ title: "Result", tex: exact.tex, text: exact.text });
+      } else if (ast.t === "call" && ast.name === "zeta") {
+        const value = complexValue(ast);
+        if (value !== null) {
+          const approx = formatComplex(value);
+          pods.push({
+            title: "Result",
+            tex: `${astTex(ast)} \\approx ${approx}`,
+            text: `${input.trim()} approx ${approx}`
+          });
+          approxInResult = true;
+        }
       } else if ((ast.t === "fact" || ast.t === "call" && ast.name === "gamma") && exactInt === null && (poly === null || gaussianValue(poly) === null)) {
         const value = complexValue(ast);
         if (value !== null) {
@@ -9359,10 +9563,32 @@ function evaluateInner(input) {
           });
       }
     }
+    if (ast.t === "call" && ast.name === "zeta" && freeVariables(ast.a).size >= 1) {
+      const t = astTex(ast.a);
+      const plain = ast.a.t === "var" ? ast.a.name : t;
+      pods.push({
+        title: "Series expansion",
+        tex: `\\zeta\\left(${t}\\right) = 1 + \\frac{1}{2^{${t}}} + \\frac{1}{3^{${t}}} + \\cdots \\quad \\left(\\operatorname{Re} ${t} > 1\\right)`,
+        text: `zeta(${plain}) = 1 + 1/2^${plain} + 1/3^${plain} + ... (for Re(${plain}) > 1; analytic continuation elsewhere)`
+      });
+    }
     if (!pods.some((p) => p.title === "Plots")) {
       const plot = trigPlotPod(ast, astTex(ast), input.trim());
       if (plot)
         pods.push(plot);
+      else if (containsZeta(ast)) {
+        const vars = [...freeVariables(ast)];
+        if (vars.length === 1) {
+          const points = samplePlot(ast, vars[0]);
+          if (points.filter((pt) => pt !== null).length > 2)
+            pods.push({
+              title: "Plots",
+              tex: `y = ${astTex(ast)}`,
+              text: `plot of y = ${input.trim()}`,
+              plot: points
+            });
+        }
+      }
     }
     {
       const iv = exactInt;
@@ -9448,7 +9674,7 @@ function evaluateInner(input) {
       }
     }
     const approx = exactInt === null ? approxValue(ast) : null;
-    if (approx !== null)
+    if (approx !== null && !approxInResult)
       pods.push({ title: "Decimal approximation", tex: `${approx}`, text: `${approx}` });
     else if (exactInt === null && !approxInResult && freeVariables(ast).size === 0) {
       const value = complexValue(ast);
@@ -9565,6 +9791,9 @@ class m {
   static gamma(input) {
     return m.gammaLike(`gamma(${input})`);
   }
+  static zeta(input) {
+    return m.gammaLike(`zeta(${input})`);
+  }
   static factorial(input) {
     return m.gammaLike(`(${input})!`);
   }
@@ -9610,6 +9839,7 @@ class m {
   eigenvalues = m.eigenvalues;
   eigenvectors = m.eigenvectors;
   gamma = m.gamma;
+  zeta = m.zeta;
   factorial = m.factorial;
   primality = m.primality;
   isPrime = m.isPrime;

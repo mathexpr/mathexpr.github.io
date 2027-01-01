@@ -27,6 +27,8 @@ import mDefault, {
   Rat,
   simplifyAst,
   toPoly,
+  zetaComplex,
+  zetaExact,
 } from "../src/index.ts";
 
 describe("public API surface (src/index.ts)", () => {
@@ -57,6 +59,8 @@ describe("public API surface (src/index.ts)", () => {
       polyGcd,
       simplifyAst,
       toPoly,
+      zetaComplex,
+      zetaExact,
     ]) {
       expect(typeof fn).toBe("function");
     }

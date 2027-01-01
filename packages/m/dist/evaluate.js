@@ -18,6 +18,7 @@ import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
 import { astTex } from "./tex.js";
 import { casResultSchema } from "./schema.js";
 import { approxValue, intValue } from "./values.js";
+import { zetaExact } from "./zeta.js";
 // Plot pod for an expression containing a trigonometric function,
 // sampled numerically in its sole free variable: sin(x), cos(x),
 // sin(x) + cos(2x), tan(x), x*sin(x). With another free variable
@@ -47,6 +48,20 @@ function containsImaginaryUnit(a) {
             return containsImaginaryUnit(a.a) || (a.args?.some(containsImaginaryUnit) ?? false);
         default:
             return containsImaginaryUnit(a.a) || containsImaginaryUnit(a.b);
+    }
+}
+function containsZeta(a) {
+    switch (a.t) {
+        case "var":
+        case "num":
+            return false;
+        case "neg":
+        case "fact":
+            return containsZeta(a.a);
+        case "call":
+            return a.name === "zeta" || containsZeta(a.a) || (a.args?.some(containsZeta) ?? false);
+        default:
+            return containsZeta(a.a) || containsZeta(a.b);
     }
 }
 // Exact forms for constant complex expressions that are not
@@ -80,6 +95,20 @@ function exactComplexForm(ast) {
             catch {
                 /* pole: handled elsewhere */
             }
+        }
+        return null;
+    }
+    if (ast.t === "call" && ast.name === "zeta") {
+        try {
+            const c = toPoly(ast.a).constantValue();
+            if (c !== null) {
+                const exact = zetaExact(c);
+                if (exact !== null && exact !== "pole")
+                    return { tex: exact.tex, text: exact.text };
+            }
+        }
+        catch {
+            /* pole: handled elsewhere */
         }
         return null;
     }
@@ -577,6 +606,18 @@ function evaluateInner(input) {
         })();
         // Factorial/gamma poles are undefined, stated explicitly:
         // (-1)! and gamma(0) have no value, finite or otherwise.
+        const zetaPole = ast.t === "call" && ast.name === "zeta" && intValue(ast.a) === 1n;
+        if (zetaPole) {
+            const message = "zeta(1) is undefined: the Riemann zeta function has a pole at s = 1";
+            return {
+                ok: false,
+                pods: [
+                    { title: "Input", tex: astTex(ast), text: input.trim() },
+                    { title: "Error", tex: `\\text{${message}}`, text: message },
+                ],
+                error: message,
+            };
+        }
         const poleArg = ast.t === "fact"
             ? (() => {
                 const v = intValue(ast.a);
@@ -612,15 +653,29 @@ function evaluateInner(input) {
             const expanded = poly.tex();
             const singleAtom = poly.terms.size === 1 && [...poly.terms.values()][0].isOne();
             const gaussian = gaussianValue(poly);
+            const exactZeta = ast.t === "call" &&
+                ast.name === "zeta" &&
+                (() => {
+                    const c = (() => {
+                        try {
+                            return toPoly(ast.a).constantValue();
+                        }
+                        catch {
+                            return null;
+                        }
+                    })();
+                    return c !== null && zetaExact(c) !== null && zetaExact(c) !== "pole";
+                })();
             const exactGamma = (ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) &&
                 ((poly.variables().length === 1 && poly.variables()[0] === "sqrt(pi)") ||
                     (ast.t === "call" && poly.constantValue() !== null));
             if (expanded !== astTex(ast) &&
                 !singleAtom &&
                 (gaussian === null || (gaussian.im.isZero() && !containsImaginaryUnit(ast))) &&
-                !exactGamma)
+                !exactGamma &&
+                !exactZeta)
                 pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
-            const factored = gaussian === null || gaussian.im.isZero() ? factorTex(poly) : null;
+            const factored = !exactZeta && (gaussian === null || gaussian.im.isZero()) ? factorTex(poly) : null;
             if (factored !== null && factored !== expanded && !singleAtom)
                 pods.push({ title: "Alternate form", tex: factored, text: factored });
             // i is the imaginary unit, a constant coefficient, not a variable.
@@ -741,6 +796,18 @@ function evaluateInner(input) {
             if (exact !== null) {
                 pods.push({ title: "Result", tex: exact.tex, text: exact.text });
             }
+            else if (ast.t === "call" && ast.name === "zeta") {
+                const value = complexValue(ast);
+                if (value !== null) {
+                    const approx = formatComplex(value);
+                    pods.push({
+                        title: "Result",
+                        tex: `${astTex(ast)} \\approx ${approx}`,
+                        text: `${input.trim()} approx ${approx}`,
+                    });
+                    approxInResult = true;
+                }
+            }
             else if ((ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) &&
                 exactInt === null &&
                 (poly === null || gaussianValue(poly) === null)) {
@@ -843,10 +910,32 @@ function evaluateInner(input) {
                     });
             }
         }
+        if (ast.t === "call" && ast.name === "zeta" && freeVariables(ast.a).size >= 1) {
+            const t = astTex(ast.a);
+            const plain = ast.a.t === "var" ? ast.a.name : t;
+            pods.push({
+                title: "Series expansion",
+                tex: `\\zeta\\left(${t}\\right) = 1 + \\frac{1}{2^{${t}}} + \\frac{1}{3^{${t}}} + \\cdots \\quad \\left(\\operatorname{Re} ${t} > 1\\right)`,
+                text: `zeta(${plain}) = 1 + 1/2^${plain} + 1/3^${plain} + ... (for Re(${plain}) > 1; analytic continuation elsewhere)`,
+            });
+        }
         if (!pods.some((p) => p.title === "Plots")) {
             const plot = trigPlotPod(ast, astTex(ast), input.trim());
             if (plot)
                 pods.push(plot);
+            else if (containsZeta(ast)) {
+                const vars = [...freeVariables(ast)];
+                if (vars.length === 1) {
+                    const points = samplePlot(ast, vars[0]);
+                    if (points.filter((pt) => pt !== null).length > 2)
+                        pods.push({
+                            title: "Plots",
+                            tex: `y = ${astTex(ast)}`,
+                            text: `plot of y = ${input.trim()}`,
+                            plot: points,
+                        });
+                }
+            }
         }
         {
             const iv = exactInt;
@@ -958,7 +1047,7 @@ function evaluateInner(input) {
         // An exact integer needs neither a decimal approximation nor a
         // Result pod restating itself.
         const approx = exactInt === null ? approxValue(ast) : null;
-        if (approx !== null)
+        if (approx !== null && !approxInResult)
             pods.push({ title: "Decimal approximation", tex: `${approx}`, text: `${approx}` });
         else if (exactInt === null && !approxInResult && freeVariables(ast).size === 0) {
             // Complex numeric value: sin(i), sqrt(i), gamma(1/2), ...

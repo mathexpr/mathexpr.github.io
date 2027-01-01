@@ -142,6 +142,18 @@ export class m {
   }
 
   /**
+   * Riemann zeta function of an expression, e.g. m.zeta("2") is
+   * pi^2/6 exactly, m.zeta("0") is -1/2, m.zeta("-1") is -1/12,
+   * and m.zeta("1/2") approx -1.4603545088. Numeric values use
+   * Euler-Maclaurin summation with analytic continuation (the
+   * functional equation for Re(s) < 0), about 12 significant
+   * digits for moderate |s|. Throws CasError at the pole s = 1.
+   */
+  static zeta(input: string): { tex: string; text: string; approx: Complex | null } {
+    return m.gammaLike(`zeta(${input})`);
+  }
+
+  /**
    * Factorial extended to the complex plane, z! = Gamma(z + 1):
    * m.factorial("i") approx 0.4980 - 0.1549i, m.factorial("1/2")
    * is sqrt(pi)/2 exactly. Throws CasError at z = -1, -2, ....
@@ -230,6 +242,7 @@ export class m {
   eigenvalues = m.eigenvalues;
   eigenvectors = m.eigenvectors;
   gamma = m.gamma;
+  zeta = m.zeta;
   factorial = m.factorial;
   primality = m.primality;
   isPrime = m.isPrime;

@@ -5,6 +5,7 @@ import { monoKey, parseKey, Poly } from "./poly.js";
 import { polyDivide, polyGcd } from "./polyops.js";
 import { bgcd, R1, Rat } from "./rat.js";
 import { factorialBig, intValue, isqrt } from "./values.js";
+import { zetaExact } from "./zeta.js";
 // ---------- AST -> polynomial (when possible) ----------
 export function toPoly(a) {
     tick();
@@ -183,6 +184,18 @@ export function toPoly(a) {
                 const exact = exactGammaPoly(toPoly(a.a));
                 if (exact !== null)
                     return exact;
+            }
+            if (a.name === "zeta") {
+                const arg = toPoly(a.a).constantValue();
+                if (arg !== null) {
+                    const exact = zetaExact(arg);
+                    if (exact === "pole")
+                        throw new CasError("zeta(1) is undefined: the Riemann zeta function has a pole at s = 1");
+                    if (exact !== null)
+                        return exact.power === 0
+                            ? Poly.constant(exact.coeff)
+                            : Poly.variable("pi").pow(exact.power).scale(exact.coeff);
+                }
             }
             return Poly.variable(atomName(a));
         }
