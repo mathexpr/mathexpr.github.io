@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  // MathJax comes from a CDN; E2E asserts the pod DOM/text, not typesetting.
+  await page.route("**cdn.jsdelivr.net**", (route) => route.abort());
+});
+
+test("loads with Math title and centered h1", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle("Math");
+  const h1 = page.locator("h1");
+  await expect(h1).toHaveText("Math");
+  await expect(h1).toHaveCSS("text-align", "center");
+});
+
+test("input updates the title and renders pods", async ({ page }) => {
+  await page.goto("/");
+  await page.fill("#input", "(x+y)^3");
+  await expect(page).toHaveTitle("(x+y)^3 - Math");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".pod h2", { hasText: "Derivative (d/dx)" })).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
+  await expect(page).toHaveURL(/\?i=%28x%2By%29%5E3/);
+});
+
+test("equation solving pod shows the assumption", async ({ page }) => {
+  await page.goto("/?i=ax%5E2%2Bbx%2Bc%3D0");
+  await expect(page.locator(".pod h2", { hasText: "Results" })).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("\\sqrt{b^{2} - 4ac}");
+  await expect(page).toHaveTitle("ax^2+bx+c=0 - Math");
+});
+
+test("integer pods are ordered with Divisors under Prime factorization", async ({ page }) => {
+  await page.goto("/?i=12");
+  const titles = page.locator(".pod h2");
+  await expect(titles.first()).toHaveText("Input");
+  await expect(titles.nth(1)).toHaveText("Prime factorization");
+  await expect(titles.nth(2)).toHaveText("Divisors");
+  await expect(page.locator("#pods")).not.toContainText("Decimal approximation");
+});
+
+test("huge factorial and sqrt(-1)", async ({ page }) => {
+  await page.goto("/?i=%2810%5E100%29!");
+  await expect(page.locator(".pod h2", { hasText: "Last non-zero digits" })).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("735616");
+  await page.goto("/?i=sqrt%28-1%29");
+  await expect(page.locator("#pods")).toContainText("i");
+});
+
+test("invalid input shows an Error pod, page stays usable", async ({ page }) => {
+  await page.goto("/");
+  await page.fill("#input", ")(");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".pod h2", { hasText: "Error" })).toBeVisible();
+  await page.fill("#input", "x^2-1");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".pod h2", { hasText: "Roots" })).toBeVisible();
+});
