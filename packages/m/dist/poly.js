@@ -19,9 +19,12 @@ export function parseKey(key) {
     return m;
 }
 function monoDegree(m) {
+    // i is the imaginary unit, a constant: it contributes no degree,
+    // so (x + i)^2 is quadratic in x and 1 + i is a constant.
     let s = 0;
-    for (const e of m.values())
-        s += e;
+    for (const [v, e] of m)
+        if (v !== "i")
+            s += e;
     return s;
 }
 export class Poly {
@@ -71,6 +74,19 @@ export class Poly {
     addTerm(key, c) {
         if (c.isZero())
             return;
+        // Reduce powers of the imaginary unit: i^2 = -1, so every
+        // monomial carries i at most to the first power.
+        const mono = parseKey(key);
+        const ie = mono.get("i") ?? 0;
+        if (ie >= 2) {
+            if (Math.floor(ie / 2) % 2 === 1)
+                c = c.neg();
+            if (ie % 2 === 0)
+                mono.delete("i");
+            else
+                mono.set("i", 1);
+            key = monoKey(mono);
+        }
         const old = this.terms.get(key);
         const v = old ? old.add(c) : c;
         if (v.isZero())
@@ -167,6 +183,10 @@ export class Poly {
             const da = monoDegree(ma), db = monoDegree(mb);
             if (da !== db)
                 return db - da;
+            // Real part before imaginary part at equal degree: 1 + i, x + ix.
+            const ia = ma.get("i") ?? 0, ib = mb.get("i") ?? 0;
+            if (ia !== ib)
+                return ia - ib;
             for (const v of vars) {
                 const d = (mb.get(v) ?? 0) - (ma.get(v) ?? 0);
                 if (d)
@@ -184,7 +204,8 @@ export class Poly {
             const abs = neg ? c.neg() : c;
             const vars = [...parseKey(k).entries()]
                 .map(([v, e]) => (e === 1 ? v : `${v}^${e}`))
-                .join("");
+                // i*sqrt(2), not isqrt(2) (which would re-parse wrongly).
+                .reduce((acc, f) => (acc && f.includes("(") && !acc.endsWith(")") ? `${acc}*${f}` : acc + f), "");
             const body = !k ? `${abs}` : abs.isOne() ? vars : `${abs}${vars}`;
             return i === 0 ? (neg ? `-${body}` : body) : neg ? ` - ${body}` : ` + ${body}`;
         })

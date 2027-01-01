@@ -56,3 +56,23 @@ test("invalid input shows an Error pod, page stays usable", async ({ page }) => 
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Roots" })).toBeVisible();
 });
+
+test("examples include the cubic equation, solutions one per line", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".examples")).toContainText("ax^3+bx^2+cx+d=0");
+  await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
+  await page.click(".examples a[href*='ax%5E3']");
+  await expect(page.locator(".pod h2", { hasText: "Results" })).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("aligned");
+});
+
+test("trig plot and complex factorial", async ({ page }) => {
+  await page.goto("/?i=sin%28x%29");
+  await expect(page.locator(".pod h2", { hasText: "Plots" })).toBeVisible();
+  await expect(page.locator("#pods svg path")).toHaveCount(1);
+  await page.goto("/?i=tan%28x%29");
+  await expect(page.locator("#pods svg path")).toHaveCount(5);
+  await page.goto("/?i=i!");
+  await expect(page.locator("#pods")).toContainText("Gamma");
+  await expect(page.locator("#pods")).toContainText("0.498015668118");
+});

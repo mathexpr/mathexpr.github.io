@@ -33,7 +33,9 @@ function render(result: CasResult): void {
     body.textContent = `\\[${pod.tex}\\]`;
     section.append(h, body);
     if (pod.plot) {
-      const ys = pod.plot.map((pt) => pt.y);
+      // Null entries break the curve (tan(x) asymptotes): draw one
+      // path per segment between breaks.
+      const ys = pod.plot.flatMap((pt) => (pt ? [pt.y] : []));
       const ymin = Math.min(...ys, 0),
         ymax = Math.max(...ys, 0);
       const W = 640,
@@ -55,17 +57,30 @@ function render(result: CasResult): void {
       };
       line(sx(-5), sy(0), sx(5), sy(0), "#999");
       line(sx(0), pad, sx(0), H - pad, "#999");
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute(
-        "d",
-        pod.plot
-          .map((pt, i) => `${i ? "L" : "M"}${sx(pt.x).toFixed(1)},${sy(pt.y).toFixed(1)}`)
-          .join(" "),
-      );
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "#36c");
-      path.setAttribute("stroke-width", "2");
-      svg.append(path);
+      let segment: { x: number; y: number }[] = [];
+      const flush = () => {
+        if (segment.length < 2) {
+          segment = [];
+          return;
+        }
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute(
+          "d",
+          segment
+            .map((pt, i) => `${i ? "L" : "M"}${sx(pt.x).toFixed(1)},${sy(pt.y).toFixed(1)}`)
+            .join(" "),
+        );
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#36c");
+        path.setAttribute("stroke-width", "2");
+        svg.append(path);
+        segment = [];
+      };
+      for (const pt of pod.plot) {
+        if (pt === null) flush();
+        else segment.push(pt);
+      }
+      flush();
       section.append(svg);
     }
     podsEl.append(section);

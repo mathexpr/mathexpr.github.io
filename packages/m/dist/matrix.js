@@ -12,6 +12,7 @@
 // normalized). When the geometric multiplicity is smaller than the
 // algebraic multiplicity, that is stated (defective eigenvalue).
 import { CasError, tick } from "./budget.js";
+import { formatGaussian, gaussianDiv, gaussianPoly, gaussianValue, sqrtGaussianExact, sqrtGaussianValue, } from "./complex.js";
 import { toPoly } from "./convert.js";
 import { findRationalRoot } from "./factor.js";
 import { parse } from "./parser.js";
@@ -22,6 +23,11 @@ const cx = (re, im = 0) => ({ re, im });
 const cxAdd = (x, y) => cx(x.re + y.re, x.im + y.im);
 const cxMul = (x, y) => cx(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
 const cxScale = (x, k) => cx(x.re * k, x.im * k);
+const cxSub = (x, y) => cx(x.re - y.re, x.im - y.im);
+const cxDiv = (x, y) => {
+    const d = y.re * y.re + y.im * y.im;
+    return cx((x.re * y.re + x.im * y.im) / d, (x.im * y.re - x.re * y.im) / d);
+};
 function cxSqrt(x) {
     const r = Math.hypot(x.re, x.im);
     const u = Math.sqrt((r + x.re) / 2);
@@ -320,8 +326,11 @@ function substituteLambda(p, ev) {
 function evalLambdaPoly(p, value) {
     let acc = cx(0);
     for (const [k, coeff] of p.terms) {
-        const e = parseKey(k).get("lambda") ?? 0;
+        const m = parseKey(k);
+        const e = m.get("lambda") ?? 0;
         let term = cx(coeff.toNumber());
+        if (m.get("i") === 1)
+            term = cxMul(term, cx(0, 1));
         for (let i = 0; i < e; i++)
             term = cxMul(term, value);
         acc = cxAdd(acc, term);
@@ -404,6 +413,160 @@ function numericEigen(rows) {
     return {
         characteristicPolynomial: { tex: polyTex(charPoly), text: charPoly.toString() },
         eigenvalues: values.map(({ tex, text, multiplicity, value }) => ({
+            tex,
+            text,
+            multiplicity,
+            approx: value,
+        })),
+        pairs,
+    };
+}
+// Matrices with Gaussian-rational entries ([[i,0],[0,1]]): exact
+// eigenvalues (quadratic formula / Cardano written out in the
+// entries, sqrt of a Gaussian rational simplified when possible)
+// with numeric approximations, eigenvectors as adjugate columns.
+function complexEigen(rows) {
+    const n = rows.length;
+    const charPoly = characteristicPolynomial(rows);
+    const entries = rows.map((row) => row.map((e) => gaussianValue(e)));
+    const gAdd = (x, y) => ({
+        re: x.re.add(y.re),
+        im: x.im.add(y.im),
+    });
+    const gSub = (x, y) => ({
+        re: x.re.sub(y.re),
+        im: x.im.sub(y.im),
+    });
+    const gMul = (x, y) => ({
+        re: x.re.mul(y.re).sub(x.im.mul(y.im)),
+        im: x.re.mul(y.im).add(x.im.mul(y.re)),
+    });
+    const gNum = (x) => cx(x.re.toNumber(), x.im.toNumber());
+    const eigenvalues = [];
+    if (n === 1) {
+        const e = entries[0][0];
+        const f = formatGaussian(e);
+        eigenvalues.push({ tex: f.tex, text: f.text, multiplicity: 1, value: gNum(e) });
+    }
+    else if (n === 2) {
+        const [[a, b], [c, d]] = entries;
+        const trace = gAdd(a, d);
+        const disc = gAdd(gMul(gSub(a, d), gSub(a, d)), gMul(gMul(b, c), { re: Rat.of(4), im: R0 }));
+        const two = { re: Rat.of(2), im: R0 };
+        if (disc.re.isZero() && disc.im.isZero()) {
+            const root = gaussianDiv(trace, two);
+            const f = formatGaussian(root);
+            eigenvalues.push({ tex: f.tex, text: f.text, multiplicity: 2, value: gNum(root) });
+        }
+        else {
+            const root = sqrtGaussianValue(disc);
+            const discNum = gNum(disc);
+            const sqrtNum = cxSqrt(discNum);
+            for (const sign of [1, -1]) {
+                const value = cxScale(cxAdd(gNum(trace), cxScale(sqrtNum, sign)), 0.5);
+                if (root !== null) {
+                    const ev = gaussianDiv(sign > 0 ? gAdd(trace, root) : gSub(trace, root), two);
+                    const f = formatGaussian(ev);
+                    eigenvalues.push({ tex: f.tex, text: f.text, multiplicity: 1, value });
+                }
+                else {
+                    const sqrtDisc = sqrtGaussianExact(disc);
+                    const traceF = formatGaussian(trace);
+                    eigenvalues.push({
+                        tex: `\\frac{${traceF.tex} ${sign > 0 ? "+" : "-"} \\left(${sqrtDisc.tex}\\right)}{2}`,
+                        text: `((${traceF.text}) ${sign > 0 ? "+" : "-"} (${sqrtDisc.text}))/2`,
+                        multiplicity: 1,
+                        value,
+                    });
+                }
+            }
+        }
+    }
+    else {
+        // n === 3: Cardano written out in the characteristic
+        // coefficients (Gaussian rationals), approximations by the same
+        // formula over the complex numbers (cube roots chosen with
+        // uv = -p/3, as the written form requires).
+        const coeff = (e) => {
+            const out = { re: R0, im: R0 };
+            for (const [k, coeff] of charPoly.terms) {
+                const m = parseKey(k);
+                if ((m.get("lambda") ?? 0) !== e)
+                    continue;
+                if (m.get("i") === 1)
+                    out.im = coeff;
+                else
+                    out.re = coeff;
+            }
+            return out;
+        };
+        const [c0, c1, c2, c3] = [coeff(0), coeff(1), coeff(2), coeff(3)];
+        const exprs = cubicRootExpressions(gaussianPoly(c3), gaussianPoly(c2), gaussianPoly(c1), gaussianPoly(c0));
+        const A = cxDiv(gNum(c2), gNum(c3)), B = cxDiv(gNum(c1), gNum(c3)), C = cxDiv(gNum(c0), gNum(c3));
+        const p = cxSub(B, cxScale(cxMul(A, A), 1 / 3));
+        const q = cxAdd(cxSub(cxScale(cxMul(cxMul(A, A), A), 2 / 27), cxScale(cxMul(A, B), 1 / 3)), C);
+        const shift = cxScale(A, -1 / 3);
+        const omega = cx(-0.5, Math.sqrt(3) / 2);
+        const omega2 = cxMul(omega, omega);
+        let values;
+        if (p.re === 0 && p.im === 0) {
+            const base = cxCubert(cxScale(q, -1));
+            values = [base, cxMul(omega, base), cxMul(omega2, base)].map((y) => cxAdd(shift, y));
+        }
+        else {
+            const delta = cxAdd(cxMul(cxScale(q, 0.5), cxScale(q, 0.5)), cxMul(cxMul(cxScale(p, 1 / 3), cxScale(p, 1 / 3)), cxScale(p, 1 / 3)));
+            if (delta.re === 0 && delta.im === 0) {
+                const u = cxCubert(cxScale(q, -0.5));
+                values = [cxAdd(shift, cxScale(u, 2)), cxSub(shift, u)];
+            }
+            else {
+                const u = cxCubert(cxAdd(cxScale(q, -0.5), cxSqrt(delta)));
+                const v = cxDiv(cxScale(p, -1 / 3), u);
+                values = [
+                    cxAdd(u, v),
+                    cxAdd(cxMul(omega, u), cxMul(omega2, v)),
+                    cxAdd(cxMul(omega2, u), cxMul(omega, v)),
+                ].map((y) => cxAdd(shift, y));
+            }
+        }
+        exprs.forEach((e, i) => {
+            eigenvalues.push({ ...e, value: values[i] });
+        });
+    }
+    const adj = adjugate(rows);
+    const pairs = eigenvalues.map((ev) => {
+        const eigenvalue = {
+            tex: ev.tex,
+            text: ev.text,
+            multiplicity: ev.multiplicity,
+            approx: ev.value,
+        };
+        let best = 0, bestNorm = -1;
+        for (let col = 0; col < n; col++) {
+            let norm = 0;
+            for (let i = 0; i < n; i++) {
+                const z = evalLambdaPoly(adj[i][col], ev.value);
+                norm += z.re * z.re + z.im * z.im;
+            }
+            if (norm > bestNorm) {
+                bestNorm = norm;
+                best = col;
+            }
+        }
+        const vector = adj.map((row) => substituteLambda(row[best], eigenvalue));
+        return {
+            eigenvalue,
+            eigenvector: {
+                tex: texMatrix(vector.map((x) => [{ tex: x.tex }])),
+                text: `[${vector.map((x) => x.text).join(", ")}]`,
+                approx: adj.map((row) => evalLambdaPoly(row[best], ev.value)),
+            },
+            note: "adjugate column, not normalized",
+        };
+    });
+    return {
+        characteristicPolynomial: { tex: polyTex(charPoly), text: charPoly.toString() },
+        eigenvalues: eigenvalues.map(({ tex, text, multiplicity, value }) => ({
             tex,
             text,
             multiplicity,
@@ -515,6 +678,9 @@ export function eigen(rows) {
     const numeric = rows.every((row) => row.every((e) => e.constantValue() !== null));
     if (numeric && n <= 3)
         return numericEigen(rows);
+    const gaussian = rows.every((row) => row.every((e) => gaussianValue(e) !== null));
+    if (gaussian && n <= 3)
+        return complexEigen(rows);
     if (numeric) {
         const charPoly = characteristicPolynomial(rows);
         return {

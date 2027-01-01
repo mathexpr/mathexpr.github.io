@@ -19,6 +19,8 @@ m.differentiate("x^3"); // "3x^2"
 m.integrate("x^2"); // "1/3x^3 + C"
 m.eigenvalues("[[2,1],[1,2]]"); // [{ text: "1", ... }, { text: "3", ... }]
 m.eigenvectors("[[2,1],[1,2]]"); // eigenvalue/eigenvector pairs
+m.gamma("1/2"); // { text: "sqrt(pi)", approx: { re: 1.7724..., im: 0 } }
+m.factorial("i"); // z! = Gamma(z + 1): approx { re: 0.4980..., im: -0.1549... }
 m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 ```
 
@@ -34,15 +36,17 @@ m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 }
 ```
 
-Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points). Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), only for the main variable: the alphabetically first of `t, u, v, w, x, y, z` that occurs in the expression (so `(x+y)^3` differentiates with respect to `x` alone), falling back to the alphabetically first variable present when none of those occurs. Equations with symbolic coefficients are solved assuming the leading coefficient is nonzero and stating that assumption in the result: linear and quadratic by formula (e.g. `ax^2+bx+c=0` gives `x = (-b ± sqrt(b^2 - 4ac))/(2a)` assuming `a != 0`), cubic by Cardano's formula written out in full. No auxiliary variables are introduced: each of the at most three roots is written as `x = ...` using only the coefficients present in the input (for `ax^3+bx^2+cx+d=0`, only `a`, `b`, `c`, `d`, numbers, arithmetic and radicals; the primitive cube roots of unity appear as `(-1 ± sqrt(-3))/2`), however long the expression becomes. Numeric coefficients get exact rational roots first, and a numeric cubic with no rational root uses the same written-out Cardano form. The quartic formula (Ferrari) is not implemented, and degree 5 or higher has no general solution by radicals (Abel–Ruffini); both are stated in the result. Matrices are written `[[1,2],[3,4]]` (square, at most 4x4) and get determinant, trace, characteristic polynomial, eigenvalues and eigenvectors pods: numeric 2x2 and 3x3 matrices exactly (rational roots first, then the quadratic formula or written-out Cardano), symbolic 2x2 matrices by the trace/determinant formula in the entries themselves, symbolic 3x3 eigenvalues written out from the characteristic coefficients. Eigenvectors for rational eigenvalues are an exact rational nullspace basis (free variable set to 1, geometric multiplicity stated when it is smaller than the algebraic multiplicity); for irrational or complex eigenvalues, an adjugate column of `A - lambda I` with the eigenvalue expression substituted, not normalized. `m.eigen(input)` returns the same data structured, with numeric approximations for numeric matrices; `m.eigenvalues` and `m.eigenvectors` return the respective parts. Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
+Each pod has `title`, `tex` (TeX source), `text` (plain-text form), and optionally `plot` (`{x, y}` points; a `null` entry breaks the curve, e.g. `tan(x)` at its asymptotes). Expressions containing a trigonometric function get a Plots pod sampled numerically over `[-5, 5]` in their sole free variable (`sin(x)`, `sin(x)+cos(2x)`, `tan(x)`; no graph when another free variable remains, as in `sin(x)+y`), as do single-variable polynomials. Complex numbers are recognized everywhere: `i` is the imaginary unit (`i^2 = -1`), a constant and never a variable, so it cannot be an unknown or a calculus variable. Exact Gaussian-rational arithmetic is used where possible (`(1+i)^2 = 2i`, `1/(1+i) = 1/2 - (1/2)i`, `sqrt(3+4i) = 2 + i`, `sqrt(i) = (1+i)/sqrt(2)`, `exp(i*pi) = -1`, `sin(i) = i*sinh(1)`), with a decimal approximation alongside; coefficients and matrix entries may involve `i` (`ix+1=0` gives `x = i`, `[[i,0],[0,1]]` has eigenvalues `1` and `i`). The factorial extends to the complex plane as `z! = Gamma(z + 1)` and `gamma(z)` (also `Gamma(z)`) is recognized: `i! = Gamma(1+i) approx 0.498015668118 - 0.154949828302i`, `(1/2)! = sqrt(pi)/2`, `gamma(1/2) = sqrt(pi)`; `(-1)!`, `gamma(0)` and the other poles are explicitly undefined. Calculus pods show the operation itself on the left-hand side (e.g. `d/dx (x^3) = 3x^2`, `\int (x^2) dx = 1/3 x^3 + C`), only for the main variable: the alphabetically first of `t, u, v, w, x, y, z` that occurs in the expression (so `(x+y)^3` differentiates with respect to `x` alone), falling back to the alphabetically first variable present when none of those occurs. Equations with symbolic coefficients are solved assuming the leading coefficient is nonzero and stating that assumption in the result: linear and quadratic by formula (e.g. `ax^2+bx+c=0` gives the two roots `x = (-b + sqrt(b^2 - 4ac))/(2a)` and `x = (-b - sqrt(b^2 - 4ac))/(2a)`, one per line, assuming `a != 0`), cubic by Cardano's formula written out in full. Multiple solutions are always listed one per line (TeX `aligned`, newline-separated text; a `±` pair is two lines). No auxiliary variables are introduced: each of the at most three roots is written as `x = ...` using only the coefficients present in the input (for `ax^3+bx^2+cx+d=0`, only `a`, `b`, `c`, `d`, numbers, arithmetic and radicals; the primitive cube roots of unity appear as `(-1 ± sqrt(-3))/2`), however long the expression becomes. Numeric coefficients get exact rational roots first, and a numeric cubic with no rational root uses the same written-out Cardano form. The quartic formula (Ferrari) is not implemented, and degree 5 or higher has no general solution by radicals (Abel–Ruffini); both are stated in the result. Matrices are written `[[1,2],[3,4]]` (square, at most 4x4) and get determinant, trace, characteristic polynomial, eigenvalues and eigenvectors pods: numeric 2x2 and 3x3 matrices exactly (rational roots first, then the quadratic formula or written-out Cardano), symbolic 2x2 matrices by the trace/determinant formula in the entries themselves, symbolic 3x3 eigenvalues written out from the characteristic coefficients. Eigenvectors for rational eigenvalues are an exact rational nullspace basis (free variable set to 1, geometric multiplicity stated when it is smaller than the algebraic multiplicity); for irrational or complex eigenvalues, an adjugate column of `A - lambda I` with the eigenvalue expression substituted, not normalized. `m.eigen(input)` returns the same data structured, with numeric approximations for numeric matrices; `m.eigenvalues` and `m.eigenvectors` return the respective parts. Errors come back as `{ "ok": false, "pods": [...], "error": "..." }`, never thrown. Lower-level building blocks (`parse`, `Rat`, `Poly`, `factorTex`, factorial analysis, ...) are also exported as named exports from `m`.
 
 ## Layout
 
 - `packages/m/` — the `m` module (private npm package, workspace member)
-  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `eigen`, `eigenvalues`, `eigenvectors`, `parse`)
+  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `eigen`, `eigenvalues`, `eigenvectors`, `gamma`, `factorial`, `parse`)
   - `src/parser.ts`, `src/ast.ts` — M language parser and AST
   - `src/rat.ts`, `src/poly.ts`, `src/polyops.ts`, `src/convert.ts`, `src/factor.ts` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization
   - `src/factorial.ts` — huge-factorial digit algorithms
+  - `src/complex.ts` — complex numbers: Gaussian rationals, numeric complex evaluation, gamma/factorial on the complex plane
+  - `src/plot.ts` — numeric plot sampling (trigonometric expressions, asymptote breaks)
   - `src/evaluate.ts`, `src/pods.ts` — result pods (the `m.evaluate` JSON)
   - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic written out in full, symbolic coefficients)
   - `src/matrix.ts` — matrices `[[1,2],[3,4]]`: determinant, characteristic polynomial, eigenvalues/eigenvectors
@@ -108,12 +112,14 @@ expression := term (("+" | "-") term)*
 term     := factor (("*" | "/" | juxtaposition) factor)*
 factor   := ("-" | "+") factor | postfix ("^" factor)?
 postfix  := atom "!"*
-atom     := number | variable | "pi" | "(" expression ")"
+atom     := number | variable | "pi" | "i" | "(" expression ")"
+                                       (i is the imaginary unit, a
+                                       constant, never a variable)
           | function "(" arguments ")"
           | "[[" rows "]]"            (matrix: rows of comma-separated
                                        entries, square, at most 4x4,
                                        e.g. [[1,2],[3,4]])
-function := sqrt | sin | cos | tan | exp | log | ln | abs
+function := sqrt | sin | cos | tan | exp | log | ln | abs | gamma
           | gcd | lcm | binom | sum | product | limit
           | factor | expand | differentiate | integrate | solve
 ```

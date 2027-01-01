@@ -34,7 +34,7 @@ describe("evaluate pods: numbers", () => {
     expect(pod("sqrt(-1)", "Result")!.text).toBe("i");
     expect(pod("sqrt(-1)", "Result")!.tex).toBe("i");
     expect(pod("sqrt(-4)", "Result")!.text).toBe("2i");
-    expect(pod("sqrt(-2)", "Result")!.tex).toContain("\\sqrt{2}i");
+    expect(pod("sqrt(-2)", "Result")!.text).toBe("i*sqrt(2)");
   });
   test("constants and elementary functions", () => {
     expect(titles("pi")).toContain("Continued fraction");
@@ -57,7 +57,7 @@ describe("evaluate pods: algebra and calculus", () => {
   test("polynomial pods: plot, roots, derivative, integral", () => {
     const r = evaluate("x^2-1");
     expect(r.pods.find((p) => p.title === "Plots")!.plot!.length).toBeGreaterThan(50);
-    expect(pod("x^2-1", "Roots")!.text).toBe("x = 1, x = -1");
+    expect(pod("x^2-1", "Roots")!.text).toBe("x = 1\nx = -1");
     expect(pod("x^2-1", "Derivative (d/dx)")!.text).toBe("d/dx (x^2-1) = 2x");
     expect(titles("x^2-1").slice(0, 5)).toEqual([
       "Input",
@@ -142,7 +142,7 @@ describe("evaluate pods: algebra and calculus", () => {
     );
     expect(
       evaluate("x^3-6x^2+11x-6").pods.some(
-        (p) => p.title === "Roots" && p.text === "x = 1, x = 2, x = 3",
+        (p) => p.title === "Roots" && p.text === "x = 1\nx = 2\nx = 3",
       ),
     ).toBe(true);
   });
@@ -187,7 +187,7 @@ describe("evaluate pods: equations", () => {
     expect(pod("x^2-1=0", "Results")).toBeDefined();
   });
   test("cubic, quartic, quintic", () => {
-    expect(pod("x^3-6x^2+11x-6=0", "Results")!.text).toBe("x = 1, x = 2, x = 3");
+    expect(pod("x^3-6x^2+11x-6=0", "Results")!.text).toBe("x = 1\nx = 2\nx = 3");
     expect(pod("ax^3+bx^2+cx+d=0", "Results")!.text).toContain("assuming a != 0");
     expect(pod("ax^4+bx^3+cx^2+dx+e=0", "Results")!.text).toContain("Ferrari");
     expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Results")!.text).toContain("Abel-Ruffini");
@@ -267,6 +267,74 @@ describe("evaluate pods: factorial and errors", () => {
       const r = evaluate(s);
       expect(Date.now() - t0, `too slow: ${s.slice(0, 40)}`).toBeLessThan(5000);
       expect(r.pods.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe("evaluate pods: complex numbers, gamma, trig plots", () => {
+  test("i is the imaginary unit, never a variable", () => {
+    expect(pod("i", "Result")!.text).toBe("i");
+    expect(pod("i", "Definition")!.text).toContain("imaginary unit");
+    expect(titles("i")).not.toContain("Plots");
+    expect(pod("1+i", "Result")!.text).toBe("1 + i");
+    expect(pod("(1+i)^2", "Result")!.text).toBe("2i");
+    expect(pod("i^2", "Result")!.text).toBe("-1");
+    expect(pod("1/i", "Result")!.text).toBe("-i");
+    expect(pod("1/(1+i)", "Result")!.text).toBe("1/2 - (1/2)i");
+    expect(pod("(x+i)^2", "Expanded form")!.text).toBe("x^2 + 2ix - 1");
+    expect(pod("(x+i)^2", "Derivative (d/dx)")!.text).toBe("d/dx ((x+i)^2) = 2x + 2i");
+  });
+  test("complex functions: exact form plus approximation", () => {
+    expect(pod("sin(i)", "Result")!.text).toBe("i*sinh(1)");
+    expect(pod("sin(i)", "Decimal approximation")!.text).toContain("1.17520119364i");
+    expect(pod("cos(i)", "Result")!.text).toBe("cosh(1)");
+    expect(pod("exp(i*pi)", "Result")!.text).toBe("-1");
+    expect(pod("exp(i*pi/2)", "Result")!.text).toBe("i");
+    expect(pod("sqrt(i)", "Result")!.text).toBe("(1 + i)/sqrt(2)");
+    expect(pod("sqrt(3+4i)", "Result")!.text).toBe("2 + i");
+    expect(pod("ln(-1)", "Result")!.text).toBe("i*pi");
+    expect(pod("abs(1+i)", "Result")!.text).toBe("sqrt(2)");
+  });
+  test("equations with i in the coefficients", () => {
+    expect(pod("x+i=0", "Results")!.text).toBe("x = -i");
+    expect(pod("ix+1=0", "Results")!.text).toBe("x = i");
+    expect(pod("x^2+i=0", "Results")!.text.split("\n")).toHaveLength(2);
+    expect(pod("solve(x+y=i, x-y=1)", "Results")!.text).toBe(
+      "x = 1/2 + (1/2)i\ny = -1/2 + (1/2)i",
+    );
+  });
+  test("cubic solutions are one per line", () => {
+    const r = pod("ax^3+bx^2+cx+d=0", "Results")!;
+    expect(r.text.split("\n")).toHaveLength(3);
+    expect(r.tex).toContain("\\begin{aligned}");
+    expect(r.tex.split("\\\\")).toHaveLength(3);
+  });
+  test("trig expressions get a Plots pod", () => {
+    for (const s of ["sin(x)", "cos(x)", "sin(x)+cos(2x)", "tan(x)", "x*sin(x)"]) {
+      const plot = pod(s, "Plots")!;
+      expect(plot, s).toBeDefined();
+      expect(plot.plot!.filter((p) => p !== null).length, s).toBeGreaterThan(100);
+    }
+    // tan(x) breaks at its asymptotes.
+    expect(pod("tan(x)", "Plots")!.plot).toContain(null);
+    // Another free variable besides the plot variable: no graph.
+    expect(pod("sin(x)+y", "Plots")).toBeUndefined();
+    expect(pod("sin(a*x)", "Plots")).toBeUndefined();
+  });
+  test("complex factorial and gamma", () => {
+    expect(pod("i!", "Result")!.text).toBe(
+      "Gamma(1 + i) approx 0.498015668118 - 0.154949828302i",
+    );
+    expect(pod("(1/2)!", "Result")!.text).toBe("(1/2)*sqrt(pi)");
+    expect(pod("gamma(1/2)", "Result")!.text).toBe("sqrt(pi)");
+    expect(pod("gamma(-1/2)", "Result")!.text).toBe("(-2)*sqrt(pi)");
+    expect(pod("gamma(i)", "Result")!.text).toContain("Gamma(i) approx");
+    expect(pod("Gamma(5)", "Result")!.text).toBe("24");
+    for (const s of ["(-1)!", "(-2)!", "gamma(0)", "gamma(-1)"]) {
+      const r = evaluate(s);
+      expect(r.ok, s).toBe(false);
+      expect(r.error, s).toContain("undefined");
+      expect(r.error, s).toContain("pole");
     }
   });
 });

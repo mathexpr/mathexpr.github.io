@@ -10,6 +10,7 @@
 // implemented; degree >= 5 has no general solution by radicals
 // (Abel-Ruffini). Both facts are stated in the result instead of
 // silently omitting it.
+import { formatGaussian, gaussianDiv, gaussianValue } from "./complex.ts";
 import { findRationalRoot } from "./factor.ts";
 import { monoKey, parseKey, Poly } from "./poly.ts";
 import { R0, Rat } from "./rat.ts";
@@ -18,6 +19,20 @@ import { quadraticRoots } from "./symbolic.ts";
 export interface Solution {
   tex: string;
   text: string;
+}
+
+// One solution per line: TeX as an aligned block (a single line
+// stays bare), text as newline-separated lines. A \pm pair counts
+// as two solutions and is always written out as two lines.
+export function solutionFromLines(texLines: string[], textLines: string[]): Solution {
+  if (texLines.length === 1) return { tex: texLines[0]!, text: textLines.join("\n") };
+  const rows = texLines.map((line) =>
+    line.includes(" = ") ? line.replace(" = ", " &= ") : `&${line}`,
+  );
+  return {
+    tex: `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
+    text: textLines.join("\n"),
+  };
 }
 
 // Coefficient of v^e in p, as a polynomial in the remaining variables.
@@ -43,6 +58,10 @@ const factorText = (p: Poly): string => (p.terms.size > 1 ? `(${p.toString()})` 
 // constant (exact rational) or the denominator is constant.
 function ratioTex(num: Poly, den: Poly): string {
   if (num.isZero()) return "0";
+  const ng = gaussianValue(num),
+    dg = gaussianValue(den);
+  if (ng !== null && dg !== null && (!dg.re.isZero() || !dg.im.isZero()))
+    return formatGaussian(gaussianDiv(ng, dg)).tex;
   const nc = num.constantValue(),
     dc = den.constantValue();
   if (nc !== null && dc !== null) return nc.div(dc).tex();
@@ -58,6 +77,10 @@ function ratioTex(num: Poly, den: Poly): string {
 }
 function ratioText(num: Poly, den: Poly): string {
   if (num.isZero()) return "0";
+  const ng = gaussianValue(num),
+    dg = gaussianValue(den);
+  if (ng !== null && dg !== null && (!dg.re.isZero() || !dg.im.isZero()))
+    return formatGaussian(gaussianDiv(ng, dg)).text;
   const nc = num.constantValue(),
     dc = den.constantValue();
   if (nc !== null && dc !== null) return nc.div(dc).toString();
@@ -162,8 +185,9 @@ export function cubicRootExpressions(a: Poly, b: Poly, c: Poly, d: Poly): RootEx
 }
 
 function cardanoExpanded(v: string, a: Poly, b: Poly, c: Poly, d: Poly): Solution {
+  const ag = gaussianValue(a);
   const note =
-    a.constantValue() !== null
+    ag !== null && (!ag.re.isZero() || !ag.im.isZero())
       ? { tex: "", text: "" }
       : {
           tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
@@ -174,10 +198,11 @@ function cardanoExpanded(v: string, a: Poly, b: Poly, c: Poly, d: Poly): Solutio
     m === 2 ? " \\text{ (double root)}" : m === 3 ? " \\text{ (triple root)}" : "";
   const multText = (m: number): string =>
     m === 2 ? " (double root)" : m === 3 ? " (triple root)" : "";
-  return {
-    tex: roots.map((r) => `${v} = ${r.tex}${multTex(r.multiplicity)}`).join(",\\quad ") + note.tex,
-    text: roots.map((r) => `${v} = ${r.text}${multText(r.multiplicity)}`).join(", ") + note.text,
-  };
+  const texLines = roots.map((r) => `${v} = ${r.tex}${multTex(r.multiplicity)}`);
+  const textLines = roots.map((r) => `${v} = ${r.text}${multText(r.multiplicity)}`);
+  texLines[texLines.length - 1] += note.tex;
+  textLines[textLines.length - 1] += note.text;
+  return solutionFromLines(texLines, textLines);
 }
 
 // Exact roots of a numeric-coefficient polynomial in v (ascending
@@ -204,21 +229,28 @@ export function numericRoots(coeffsIn: Rat[], v: string): Solution & { complete:
     if (ex) ex.mult++;
     else rational.push({ root, mult: 1 });
   }
-  const parts: Solution[] = rational.map(({ root, mult }) => ({
-    tex: `${v} = ${root.tex()}${mult > 1 ? ` \\text{ (${mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`} root)}` : ""}`,
-    text: `${v} = ${root}${mult > 1 ? ` (${mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`} root)` : ""}`,
-  }));
+  const texLines: string[] = [];
+  const textLines: string[] = [];
+  for (const { root, mult } of rational) {
+    const label = mult === 2 ? "double" : mult === 3 ? "triple" : `${mult}-fold`;
+    texLines.push(`${v} = ${root.tex()}${mult > 1 ? ` \\text{ (${label} root)}` : ""}`);
+    textLines.push(`${v} = ${root}${mult > 1 ? ` (${label} root)` : ""}`);
+  }
   const remDeg = coeffs.length - 1;
   if (remDeg === 1) {
     const root = coeffs[0]!.neg().div(coeffs[1]!);
-    parts.push({ tex: `${v} = ${root.tex()}`, text: `${v} = ${root}` });
+    texLines.push(`${v} = ${root.tex()}`);
+    textLines.push(`${v} = ${root}`);
   } else if (remDeg === 2) {
     const rem = new Poly();
     coeffs.forEach((c, e) => {
       if (!c.isZero()) rem.terms.set(monoKey(new Map(e ? [[v, e]] : [])), c);
     });
     const roots = quadraticRoots(rem, v);
-    if (roots) parts.push({ tex: roots, text: roots });
+    if (roots) {
+      texLines.push(...roots.texLines);
+      textLines.push(...roots.textLines);
+    }
   } else if (remDeg === 3) {
     const [nd, nc, nb, na] = coeffs as [Rat, Rat, Rat, Rat];
     const cardano = cardanoExpanded(
@@ -228,29 +260,27 @@ export function numericRoots(coeffsIn: Rat[], v: string): Solution & { complete:
       Poly.constant(nc),
       Poly.constant(nd),
     );
-    if (!parts.length) return { ...cardano, complete: true };
-    return {
-      tex: `${parts.map((s) => s.tex).join(",\\quad ")},\\quad ${cardano.tex}`,
-      text: `${parts.map((s) => s.text).join(", ")}; ${cardano.text}`,
-      complete: true,
-    };
+    if (!texLines.length) return { ...cardano, complete: true };
+    // Cardano text is already one root per line; its TeX is an
+    // aligned block, so strip the wrapper and re-join all lines.
+    const cardanoTexLines = cardano.tex
+      .replace(/^\\begin\{aligned\}/, "")
+      .replace(/\\end\{aligned\}$/, "")
+      .split(" \\\\ ")
+      .map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+    texLines.push(...cardanoTexLines);
+    textLines.push(...cardano.text.split("\n"));
+    return { ...solutionFromLines(texLines, textLines), complete: true };
   } else if (remDeg >= 4) {
     const note =
       remDeg === 4
         ? "remaining quartic factor: solvable by radicals (Ferrari's method), formula not implemented"
         : `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
-    parts.push({ tex: `\\text{${note}}`, text: note });
-    return {
-      tex: parts.map((s) => s.tex).join(",\\quad "),
-      text: parts.map((s) => s.text).join("; "),
-      complete: false,
-    };
+    texLines.push(`\\text{${note}}`);
+    textLines.push(note);
+    return { ...solutionFromLines(texLines, textLines), complete: false };
   }
-  return {
-    tex: parts.map((s) => s.tex).join(",\\quad "),
-    text: parts.map((s) => s.text).join(", "),
-    complete: true,
-  };
+  return { ...solutionFromLines(texLines, textLines), complete: true };
 }
 
 // Solve diff = 0 for one unknown, with symbolic coefficients. The
@@ -258,8 +288,11 @@ export function numericRoots(coeffsIn: Rat[], v: string): Solution & { complete:
 // A non-constant leading coefficient is assumed nonzero, and the
 // assumption is stated in the result.
 export function symbolicSolve(diff: Poly): Solution | null {
-  const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v));
-  if (!vars.length || diff.variables().length !== vars.length) return null;
+  // i is the imaginary unit: it may occur in coefficients, but it is
+  // never the unknown or another variable.
+  const vars = diff.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
+  if (!vars.length || diff.variables().some((v) => v !== "i" && !vars.includes(v)))
+    return null;
   let unknown: string | null = vars.includes("x") ? "x" : null;
   if (unknown === null) {
     const degrees = vars.map((v) => degreeIn(diff, v));
@@ -269,45 +302,31 @@ export function symbolicSolve(diff: Poly): Solution | null {
   }
   if (unknown === null) return null;
   const deg = degreeIn(diff, unknown);
-  const assume = (a: Poly): Solution =>
-    a.constantValue() !== null
+  const assume = (a: Poly): Solution => {
+    const ag = gaussianValue(a);
+    return ag !== null && (!ag.re.isZero() || !ag.im.isZero())
       ? { tex: "", text: "" }
       : {
           tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
           text: ` (assuming ${a.toString()} != 0)`,
         };
+  };
   if (deg === 1) {
     const a = coeffIn(diff, unknown, 1),
       b = coeffIn(diff, unknown, 0);
-    const negB = b.neg();
-    const ac = a.constantValue(),
-      bc = negB.constantValue();
-    const exact = ac !== null && bc !== null && !ac.isZero() ? bc.div(ac) : null;
-    const rhsTex =
-      exact !== null
-        ? exact.tex()
-        : a.tex() === "1"
-          ? negB.tex()
-          : `\\frac{${negB.tex()}}{${a.tex()}}`;
-    const rhsText =
-      exact !== null
-        ? exact.toString()
-        : a.toString() === "1"
-          ? negB.toString()
-          : `(${negB.toString()})/(${a.toString()})`;
     const note = assume(a);
     return {
-      tex: `${unknown} = ${rhsTex}${note.tex}`,
-      text: `${unknown} = ${rhsText}${note.text}`,
+      tex: `${unknown} = ${ratioTex(b.neg(), a)}${note.tex}`,
+      text: `${unknown} = ${ratioText(b.neg(), a)}${note.text}`,
     };
   }
   if (deg === 2) {
     const a = coeffIn(diff, unknown, 2),
       b = coeffIn(diff, unknown, 1),
       c = coeffIn(diff, unknown, 0);
-    if (vars.length === 1) {
+    if (vars.length === 1 && !diff.variables().includes("i")) {
       const roots = quadraticRoots(diff, unknown);
-      return roots ? { tex: roots, text: roots } : null;
+      return roots ? solutionFromLines(roots.texLines, roots.textLines) : null;
     }
     const disc = b.mul(b).sub(a.mul(c).scale(Rat.of(4)));
     const negB = b.neg();
@@ -316,8 +335,8 @@ export function symbolicSolve(diff: Poly): Solution | null {
     const note = assume(a);
     if (disc.isZero()) {
       return {
-        tex: `${unknown} = \\frac{${negBTex}}{${denom}}${note.tex}`,
-        text: `${unknown} = (${negB.toString()})/(${a.scale(Rat.of(2)).toString()})${note.text}`,
+        tex: `${unknown} = ${ratioTex(negB, a.scale(Rat.of(2)))}${note.tex}`,
+        text: `${unknown} = ${ratioText(negB, a.scale(Rat.of(2)))}${note.text}`,
       };
     }
     // Discriminant in the conventional order b^2 - 4ac, not the
@@ -333,12 +352,29 @@ export function symbolicSolve(diff: Poly): Solution | null {
             : `4${factorTex(a)}${factorTex(c)}`;
     const discTex = bSqTex ? `${bSqTex} - ${acTex}` : `-${acTex}`;
     const discText = b.isZero()
-      ? `-4${factorText(a)}${factorText(c)}`
+      ? `-4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`
       : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
-    return {
-      tex: `${unknown} = \\frac{${negBTex} \\pm \\sqrt{${discTex}}}{${denom}}${note.tex}`,
-      text: `${unknown} = (${negB.toString()} +/- sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`,
-    };
+    if (b.isZero())
+      return solutionFromLines(
+        [
+          `${unknown} = \\frac{\\sqrt{${discTex}}}{${denom}}`,
+          `${unknown} = -\\frac{\\sqrt{${discTex}}}{${denom}}${note.tex}`,
+        ],
+        [
+          `${unknown} = sqrt(${discText})/(${a.scale(Rat.of(2)).toString()})`,
+          `${unknown} = -sqrt(${discText})/(${a.scale(Rat.of(2)).toString()})${note.text}`,
+        ],
+      );
+    return solutionFromLines(
+      [
+        `${unknown} = \\frac{${negBTex} + \\sqrt{${discTex}}}{${denom}}`,
+        `${unknown} = \\frac{${negBTex} - \\sqrt{${discTex}}}{${denom}}${note.tex}`,
+      ],
+      [
+        `${unknown} = (${negB.toString()} + sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})`,
+        `${unknown} = (${negB.toString()} - sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`,
+      ],
+    );
   }
   if (deg === 3) {
     const a = coeffIn(diff, unknown, 3),

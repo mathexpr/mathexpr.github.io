@@ -9,6 +9,7 @@ const FUNCTIONS = new Set([
     "log",
     "ln",
     "abs",
+    "gamma",
     "gcd",
     "lcm",
     "min",
@@ -133,9 +134,10 @@ export function parse(input) {
                 s[pos + name.length] !== "(") {
                 throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
             }
-            if (name === "pi" || FUNCTIONS.has(name)) {
+            const fname = name === "Gamma" ? "gamma" : name;
+            if (name === "pi" || FUNCTIONS.has(fname)) {
                 pos += name.length;
-                if (FUNCTIONS.has(name)) {
+                if (FUNCTIONS.has(fname)) {
                     skip();
                     if (peek() === "(") {
                         pos++;
@@ -149,9 +151,9 @@ export function parse(input) {
                         if (peek() !== ")")
                             throw new CasError(`missing ) after ${name}(`);
                         pos++;
-                        return { t: "call", name, a: args[0], args };
+                        return { t: "call", name: fname, a: args[0], args };
                     }
-                    return { t: "call", name, a: postfix(depth + 1) };
+                    return { t: "call", name: fname, a: postfix(depth + 1) };
                 }
                 return { t: "var", name };
             }

@@ -1,4 +1,5 @@
 import type { Ast } from "./ast.ts";
+import { type Complex } from "./complex.ts";
 import { type CasResult } from "./evaluate.ts";
 import { type EigenPair, type EigenResult, type EigenValue } from "./matrix.ts";
 export declare class m {
@@ -7,7 +8,8 @@ export declare class m {
      * `{ ok, pods: [{ title, tex, text, plot? }], error? }`.
      * This is exactly what the SPA displays: each pod is one titled
      * section, `tex` its TeX source, `text` a plain-text form, and
-     * `plot` optional `{ x, y }` points. Errors are reported in the
+     * `plot` optional `{ x, y }` points (a null entry is a break in
+     * the curve, e.g. tan(x) at an asymptote). Errors are reported in the
      * JSON (`ok: false` with an Error pod), never thrown.
      */
     static evaluate(input: string): CasResult;
@@ -51,6 +53,29 @@ export declare class m {
     static eigenvalues(input: string): EigenValue[];
     /** Eigenvalue/eigenvector pairs only. */
     static eigenvectors(input: string): EigenPair[];
+    /**
+     * Gamma function of an expression, e.g. m.gamma("1/2") is
+     * sqrt(pi) exactly and m.gamma("i") approx -0.1549 - 0.4980i.
+     * Returns the exact form (TeX and text) when there is one, plus
+     * the numeric approximation. Throws CasError at the poles
+     * gamma(0), gamma(-1), ....
+     */
+    static gamma(input: string): {
+        tex: string;
+        text: string;
+        approx: Complex | null;
+    };
+    /**
+     * Factorial extended to the complex plane, z! = Gamma(z + 1):
+     * m.factorial("i") approx 0.4980 - 0.1549i, m.factorial("1/2")
+     * is sqrt(pi)/2 exactly. Throws CasError at z = -1, -2, ....
+     */
+    static factorial(input: string): {
+        tex: string;
+        text: string;
+        approx: Complex | null;
+    };
+    private static gammaLike;
     /** Parse M language input text into its AST. Throws CasError on bad input. */
     static parse(input: string): Ast;
     evaluate: typeof m.evaluate;
@@ -61,5 +86,7 @@ export declare class m {
     eigen: typeof m.eigen;
     eigenvalues: typeof m.eigenvalues;
     eigenvectors: typeof m.eigenvectors;
+    gamma: typeof m.gamma;
+    factorial: typeof m.factorial;
     parse: typeof m.parse;
 }

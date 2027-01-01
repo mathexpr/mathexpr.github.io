@@ -1,4 +1,5 @@
 import { tick } from "./budget.ts";
+import { gaussianValue } from "./complex.ts";
 import { monoKey, parseKey, Poly, type Mono } from "./poly.ts";
 import { bgcd, R0, R1, Rat } from "./rat.ts";
 import { isqrt } from "./values.ts";
@@ -6,7 +7,8 @@ import { isqrt } from "./values.ts";
 // ---------- factorization ----------
 // returns TeX of the factored form, or null when no nontrivial factorization found
 export function factorTex(p: Poly): string | null {
-  if (p.isZero() || (p.terms.size < 2 && p.constantValue() !== null)) return null;
+  // A Gaussian-rational constant (1 + i, 2i) has no factorization.
+  if (p.isZero() || gaussianValue(p) !== null) return null;
   const vars = p.variables();
   if (vars.length === 1) return factorUnivariate(p, vars[0]!);
   // multivariate: extract common monomial + coefficient gcd, then difference of squares

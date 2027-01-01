@@ -5,8 +5,15 @@ import { parseKey, type Poly } from "./poly.ts";
 import { R0, R1, Rat } from "./rat.ts";
 import { isqrt } from "./values.ts";
 
-export function quadraticRoots(p: Poly, v: string): string | null {
-  if (p.degree() !== 2) return null;
+export interface RootLines {
+  texLines: string[];
+  textLines: string[];
+}
+
+// Roots of a numeric-coefficient quadratic, one root per line: a
+// \pm pair is written out as two lines, never compressed into one.
+export function quadraticRoots(p: Poly, v: string): RootLines | null {
+  if (p.degree() !== 2 || p.variables().some((x) => x !== v)) return null;
   const coeff = (e: number): Rat => {
     for (const [k, c] of p.terms) if ((parseKey(k).get(v) ?? 0) === e) return c;
     return R0;
@@ -30,24 +37,43 @@ export function quadraticRoots(p: Poly, v: string): string | null {
     }
     return { coeff: new Rat(extracted, r.d), radicand: rest };
   };
+  const pair = (plusTex: string, minusTex: string, plusText: string, minusText: string) => ({
+    texLines: [`${v} = ${plusTex}`, `${v} = ${minusTex}`],
+    textLines: [`${v} = ${plusText}`, `${v} = ${minusText}`],
+  });
   if (disc.sign() < 0) {
     const { coeff: k0, radicand } = sqrtRat(disc.neg());
     if (radicand === 1n) {
-      // x^2 + 4 = 0 -> x = \pm 2i; x^2 + 2x + 5 = 0 -> x = -1 \pm 2i.
+      // x^2 + 4 = 0 -> x = 2i and x = -2i, one per line;
+      // x^2 + 2x + 5 = 0 -> x = -1 + 2i and x = -1 - 2i.
       const imag = k0.div(two);
       const imagAbs = imag.sign() < 0 ? imag.neg() : imag;
       const imagTex = imagAbs.isOne() ? "i" : `${imagAbs.tex()}i`;
-      if (b.isZero()) return `${v} = \\pm ${imagTex}`;
+      const imagText = imagAbs.isOne() ? "i" : `${imagAbs}i`;
+      if (b.isZero()) return pair(imagTex, `-${imagTex}`, imagText, `-${imagText}`);
       const real = b.neg().div(two);
-      return `${v} = ${real.tex()} \\pm ${imagTex}`;
+      return pair(
+        `${real.tex()} + ${imagTex}`,
+        `${real.tex()} - ${imagTex}`,
+        `${real} + ${imagText}`,
+        `${real} - ${imagText}`,
+      );
     }
     const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+    const sText = k0.isOne() ? `sqrt(${radicand})` : `${k0}*sqrt(${radicand})`;
     if (b.isZero()) {
       const k = k0.div(two);
       const kAbs = k.sign() < 0 ? k.neg() : k;
-      return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}i\\sqrt{${radicand}}`;
+      const bodyTex = `${kAbs.isOne() ? "" : kAbs.tex()}i\\sqrt{${radicand}}`;
+      const bodyText = `${kAbs.isOne() ? "" : `${kAbs}*`}i*sqrt(${radicand})`;
+      return pair(bodyTex, `-${bodyTex}`, bodyText, `-${bodyText}`);
     }
-    return `${v} = \\frac{${b.neg().tex()} \\pm i${sTex}}{${two.tex()}}`;
+    return pair(
+      `\\frac{${b.neg().tex()} + i${sTex}}{${two.tex()}}`,
+      `\\frac{${b.neg().tex()} - i${sTex}}{${two.tex()}}`,
+      `(${b.neg()} + i*${sText})/(${two})`,
+      `(${b.neg()} - i*${sText})/(${two})`,
+    );
   }
   const rn = isqrt(disc.n),
     rd = isqrt(disc.d);
@@ -56,17 +82,25 @@ export function quadraticRoots(p: Poly, v: string): string | null {
     const r1 = b.neg().add(s).div(two),
       r2 = b.neg().sub(s).div(two);
     return r1.n === r2.n && r1.d === r2.d
-      ? `${v} = ${r1.tex()}`
-      : `${v} = ${r1.tex()},\\quad ${v} = ${r2.tex()}`;
+      ? { texLines: [`${v} = ${r1.tex()}`], textLines: [`${v} = ${r1}`] }
+      : pair(r1.tex(), r2.tex(), `${r1}`, `${r2}`);
   }
   const { coeff: k0, radicand } = sqrtRat(disc);
   const sTex = k0.isOne() ? `\\sqrt{${radicand}}` : `${k0.tex()}\\sqrt{${radicand}}`;
+  const sText = k0.isOne() ? `sqrt(${radicand})` : `${k0}*sqrt(${radicand})`;
   if (b.isZero()) {
     const k = k0.div(two);
     const kAbs = k.sign() < 0 ? k.neg() : k;
-    return `${v} = \\pm ${kAbs.isOne() ? "" : kAbs.tex()}\\sqrt{${radicand}}`;
+    const bodyTex = `${kAbs.isOne() ? "" : kAbs.tex()}\\sqrt{${radicand}}`;
+    const bodyText = `${kAbs.isOne() ? "" : `${kAbs}*`}sqrt(${radicand})`;
+    return pair(bodyTex, `-${bodyTex}`, bodyText, `-${bodyText}`);
   }
-  return `${v} = \\frac{${b.neg().tex()} \\pm ${sTex}}{${two.tex()}}`;
+  return pair(
+    `\\frac{${b.neg().tex()} + ${sTex}}{${two.tex()}}`,
+    `\\frac{${b.neg().tex()} - ${sTex}}{${two.tex()}}`,
+    `(${b.neg()} + ${sText})/(${two})`,
+    `(${b.neg()} - ${sText})/(${two})`,
+  );
 }
 
 // The main variable of an expression, for calculus pods: only one
@@ -77,7 +111,8 @@ export function quadraticRoots(p: Poly, v: string): string | null {
 // alphabetically first variable present, so every algebraic
 // polynomial still gets calculus pods. Null when there is no variable.
 export function mainVariable(vars: Iterable<string>): string | null {
-  const present = [...vars].filter((v) => /^[a-zA-Z]$/.test(v));
+  // i is the imaginary unit, never a variable.
+  const present = [...vars].filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
   for (const v of ["t", "u", "v", "w", "x", "y", "z"]) if (present.includes(v)) return v;
   return present.sort()[0] ?? null;
 }
@@ -222,6 +257,14 @@ export function simplifyAst(a: Ast): Ast {
       if (a.t === "div") return isNum(x, 0) ? x : isNum(y, 1) ? x : { t: "div", a: x, b: y };
       if (isNum(y, 0)) return { t: "num", v: R1 };
       if (isNum(y, 1)) return x;
+      // i^2 = -1, i^3 = -i, i^4 = 1, ...
+      if (x.t === "var" && x.name === "i" && y.t === "num" && y.v.d === 1n) {
+        const k = Number(((y.v.n % 4n) + 4n) % 4n);
+        if (k === 0) return { t: "num", v: R1 };
+        if (k === 1) return x;
+        if (k === 2) return { t: "num", v: R1.neg() };
+        return { t: "neg", a: x };
+      }
       return { t: "pow", a: x, b: y };
     }
   }

@@ -1,4 +1,5 @@
 import { substitute } from "./ast.js";
+import { gaussianPoly, gaussianValue, sqrtGaussianValue } from "./complex.js";
 import { CasError, tick } from "./budget.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { polyDivide, polyGcd } from "./polyops.js";
@@ -25,6 +26,13 @@ export function toPoly(a) {
             const dc = den.constantValue();
             if (dc !== null)
                 return num.scale(R1.div(dc));
+            // Division by a Gaussian-rational constant: multiply through
+            // by the conjugate, 1/i = -i, 1/(1+i) = (1-i)/2.
+            const dg = gaussianValue(den);
+            if (dg !== null && (!dg.re.isZero() || !dg.im.isZero())) {
+                const norm = dg.re.mul(dg.re).add(dg.im.mul(dg.im));
+                return num.mul(gaussianPoly({ re: dg.re, im: dg.im.neg() })).scale(R1.div(norm));
+            }
             const q = polyDivide(num, den);
             if (q !== null)
                 return q;
@@ -72,11 +80,15 @@ export function toPoly(a) {
             const v = intValue(a.a);
             if (v !== null) {
                 if (v < 0n)
-                    throw new CasError("factorial of a negative integer");
+                    throw new CasError(`(${v})! is undefined: the gamma function has a pole at ${v + 1n}`);
                 if (v <= 5000n)
                     return Poly.constant(new Rat(factorialBig(v)));
                 throw new CasError("factorial too large for exact expansion");
             }
+            // Half-integer factorials are exact: (1/2)! = sqrt(pi)/2.
+            const half = exactGammaPoly(toPoly(a.a).add(Poly.constant(R1)));
+            if (half !== null)
+                return half;
             return Poly.variable(atomName(a));
         }
         case "call": {
@@ -127,7 +139,18 @@ export function toPoly(a) {
                 }
             }
             if (a.name === "sqrt") {
-                const v = toPoly(a.a).constantValue();
+                const argPoly = toPoly(a.a);
+                const gv = gaussianValue(argPoly);
+                if (gv !== null) {
+                    const root = sqrtGaussianValue(gv);
+                    if (root !== null)
+                        return gaussianPoly(root);
+                    if (gv.im.isZero() && gv.re.sign() < 0)
+                        // sqrt(-4) = 2i (handled above), sqrt(-2) = i sqrt(2):
+                        // fall through to the positive extraction, times i.
+                        return Poly.variable("i").mul(toPoly({ t: "call", name: "sqrt", a: { t: "num", v: gv.re.neg() } }));
+                }
+                const v = argPoly.constantValue();
                 if (v !== null) {
                     const rn = isqrt(v.n), rd = isqrt(v.d);
                     if (v.n >= 0n && rn * rn === v.n && rd * rd === v.d)
@@ -156,6 +179,11 @@ export function toPoly(a) {
                 }
                 return Poly.variable(`sqrt(${toPoly(a.a).toString()})`);
             }
+            if (a.name === "gamma") {
+                const exact = exactGammaPoly(toPoly(a.a));
+                if (exact !== null)
+                    return exact;
+            }
             return Poly.variable(atomName(a));
         }
     }
@@ -178,4 +206,37 @@ function atomName(a) {
         default:
             return `(${atomName(a.a)}${{ add: "+", sub: "-", mul: "*", div: "/" }[a.t]}${atomName(a.b)})`;
     }
+}
+// Exact gamma values at positive integers and half-integers:
+// gamma(5) = 24, gamma(1/2) = sqrt(pi), gamma(-1/2) = -2 sqrt(pi).
+// Null elsewhere (gamma(i) stays an atom; evaluate() approximates).
+// Throws at the poles gamma(0), gamma(-1), ....
+function exactGammaPoly(arg) {
+    const r = arg.constantValue();
+    if (r === null)
+        return null;
+    if (r.d === 1n) {
+        if (r.n <= 0n)
+            throw new CasError(`gamma(${r}) is undefined: gamma has a pole there`);
+        if (r.n > 5001n)
+            throw new CasError("gamma argument too large for exact expansion");
+        return Poly.constant(new Rat(factorialBig(r.n - 1n)));
+    }
+    if (r.d !== 2n)
+        return null;
+    if (r.n > 10001n || r.n < -10001n)
+        throw new CasError("gamma argument too large for exact expansion");
+    // Recurrence gamma(z+1) = z gamma(z) down/up to gamma(1/2).
+    let coeff = R1;
+    let z = r;
+    const half = new Rat(1n, 2n);
+    while (z.sub(half).sign() > 0) {
+        z = z.sub(R1);
+        coeff = coeff.mul(z);
+    }
+    while (z.sub(half).sign() < 0) {
+        coeff = coeff.div(z);
+        z = z.add(R1);
+    }
+    return Poly.variable("sqrt(pi)").scale(coeff);
 }

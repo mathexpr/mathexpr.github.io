@@ -41,10 +41,11 @@ describe("simplifyAst", () => {
 describe("quadraticRoots", () => {
   const q = (s: string) => quadraticRoots(toPoly(parse(s)), "x");
   test("exact roots", () => {
-    expect(q("x^2+4")).toBe("x = \\pm 2i");
-    expect(q("x^2-2")).toBe("x = \\pm \\sqrt{2}");
-    expect(q("x^2+2x+1")).toBe("x = -1");
-    expect(q("x^2-5x+6")).toContain("x = 3");
+    // One root per line; a ± pair is two lines.
+    expect(q("x^2+4")!.textLines).toEqual(["x = 2i", "x = -2i"]);
+    expect(q("x^2-2")!.textLines).toEqual(["x = sqrt(2)", "x = -sqrt(2)"]);
+    expect(q("x^2+2x+1")!.textLines).toEqual(["x = -1"]);
+    expect(q("x^2-5x+6")!.textLines).toEqual(["x = 3", "x = 2"]);
   });
   test("non-quadratic returns null", () => {
     expect(q("x+1")).toBeNull();

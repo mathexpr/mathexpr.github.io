@@ -4,6 +4,7 @@ export interface Solution {
     tex: string;
     text: string;
 }
+export declare function solutionFromLines(texLines: string[], textLines: string[]): Solution;
 export interface RootExpression {
     tex: string;
     text: string;

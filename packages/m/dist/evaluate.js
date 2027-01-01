@@ -1,20 +1,149 @@
 // m.evaluate(): assemble the result pods (see pods.ts) for one input.
 import { substitute } from "./ast.js";
 import { CasError, resetBudget, tick } from "./budget.js";
+import { complexValue, formatComplex, formatGaussian, gaussianDiv, gaussianValue, sqrtGaussianExact, sqrtRatParts, } from "./complex.js";
 import { toPoly } from "./convert.js";
 import { factorTex, findRationalRoot } from "./factor.js";
 import { factorialDigits, factorialInfo, lastNonZeroDigitsOfFactorial } from "./factorial.js";
 import { eigen, matrixDeterminant, parseMatrix } from "./matrix.js";
 import { decimalToRat, parse } from "./parser.js";
+import { containsTrigFunction, samplePlot } from "./plot.js";
 import { derivativePod, freeVariables, integralPod } from "./pods.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { polyDivide } from "./polyops.js";
 import { R0, R1, Rat } from "./rat.js";
-import { numericRoots, symbolicSolve } from "./solve.js";
+import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.js";
 import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
 import { astTex } from "./tex.js";
 import { casResultSchema } from "./schema.js";
 import { approxValue, intValue } from "./values.js";
+// Plot pod for an expression containing a trigonometric function,
+// sampled numerically in its sole free variable: sin(x), cos(x),
+// sin(x) + cos(2x), tan(x), x*sin(x). With another free variable
+// besides the plot variable (sin(x) + y, sin(a*x)) there is no
+// single-variable graph, so no pod.
+function trigPlotPod(ast, exprTex, exprText) {
+    if (!containsTrigFunction(ast))
+        return null;
+    const vars = [...freeVariables(ast)];
+    if (vars.length !== 1)
+        return null;
+    const points = samplePlot(ast, vars[0]);
+    if (points.filter((p) => p !== null).length <= 2)
+        return null;
+    return { title: "Plots", tex: `y = ${exprTex}`, text: `plot of y = ${exprText}`, plot: points };
+}
+function containsImaginaryUnit(a) {
+    switch (a.t) {
+        case "var":
+            return a.name === "i";
+        case "num":
+            return false;
+        case "neg":
+        case "fact":
+            return containsImaginaryUnit(a.a);
+        case "call":
+            return containsImaginaryUnit(a.a) || (a.args?.some(containsImaginaryUnit) ?? false);
+        default:
+            return containsImaginaryUnit(a.a) || containsImaginaryUnit(a.b);
+    }
+}
+// Exact forms for constant complex expressions that are not
+// Gaussian rationals: exp(i*pi) = -1, sin(i) = i sinh(1),
+// sqrt(i) = (1 + i)/sqrt(2), ln(-1) = i pi, abs(1 + i) = sqrt(2).
+function exactComplexForm(ast) {
+    if (ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) {
+        // Half-integer gamma/factorial: gamma(1/2) = sqrt(pi),
+        // (1/2)! = sqrt(pi)/2, as a sqrt(pi) atom with rational coeff.
+        try {
+            const poly = toPoly(ast);
+            if (poly.terms.size === 1) {
+                const [[key, coeff]] = [...poly.terms.entries()];
+                const mono = parseKey(key);
+                if (mono.size === 1 && mono.get("sqrt(pi)") === 1)
+                    return {
+                        tex: `${coeff.isOne() ? "" : coeff.tex()}\\sqrt{\\pi}`,
+                        text: `${coeff.isOne() ? "" : `(${coeff})*`}sqrt(pi)`,
+                    };
+            }
+        }
+        catch {
+            /* pole or too large: handled elsewhere */
+        }
+        if (ast.t === "call") {
+            try {
+                const c = toPoly(ast).constantValue();
+                if (c !== null)
+                    return { tex: c.tex(), text: c.toString() };
+            }
+            catch {
+                /* pole: handled elsewhere */
+            }
+        }
+        return null;
+    }
+    if (ast.t !== "call")
+        return null;
+    let arg;
+    try {
+        arg = toPoly(ast.a);
+    }
+    catch {
+        return null;
+    }
+    const g = gaussianValue(arg);
+    if (ast.name === "sqrt" && g !== null && (!g.im.isZero() || g.re.sign() < 0))
+        return sqrtGaussianExact(g);
+    if (ast.name === "abs" && g !== null && !g.im.isZero()) {
+        const r2 = g.re.mul(g.re).add(g.im.mul(g.im));
+        if (r2.isZero())
+            return { tex: "0", text: "0" };
+        const { coeff, radicand } = sqrtRatParts(r2);
+        if (radicand === 1n)
+            return { tex: coeff.tex(), text: coeff.toString() };
+        return {
+            tex: `${coeff.isOne() ? "" : coeff.tex()}\\sqrt{${radicand}}`,
+            text: `${coeff.isOne() ? "" : `${coeff}*`}sqrt(${radicand})`,
+        };
+    }
+    if (["sin", "cos", "tan"].includes(ast.name) && g !== null && g.re.isZero() && !g.im.isZero()) {
+        const y = g.im;
+        const yTex = y.d === 1n ? `${y}` : `\\left(${y.tex()}\\right)`;
+        if (ast.name === "sin")
+            return { tex: `i\\sinh${yTex}`, text: `i*sinh(${y})` };
+        if (ast.name === "cos")
+            return { tex: `\\cosh${yTex}`, text: `cosh(${y})` };
+        return { tex: `i\\tanh${yTex}`, text: `i*tanh(${y})` };
+    }
+    if (ast.name === "exp") {
+        // exp(r*i*pi) for rational r: exact on the axes.
+        for (const [k, c] of arg.terms) {
+            const m = parseKey(k);
+            if (arg.terms.size === 1 && m.get("i") === 1 && m.get("pi") === 1 && m.size === 2) {
+                const r = ((Number(c.n) / Number(c.d)) % 2 + 2) % 2;
+                if (r === 0)
+                    return { tex: "1", text: "1" };
+                if (r === 0.5)
+                    return { tex: "i", text: "i" };
+                if (r === 1)
+                    return { tex: "-1", text: "-1" };
+                if (r === 1.5)
+                    return { tex: "-i", text: "-i" };
+            }
+        }
+    }
+    if (ast.name === "ln" && g !== null) {
+        if (g.im.isZero() && g.re.sign() < 0) {
+            const mag = g.re.neg();
+            const real = mag.isOne() ? "" : `\\ln\\left(${mag.tex()}\\right) + `;
+            const realText = mag.isOne() ? "" : `ln(${mag}) + `;
+            return { tex: `${real}i\\pi`, text: `${realText}i*pi` };
+        }
+        if (g.re.isZero() && g.im.isOne())
+            return { tex: "\\frac{i\\pi}{2}", text: "(i*pi)/2" };
+    }
+    return null;
+}
 export function evaluate(input) {
     // The returned JSON is validated against the zod schema, so the
     // contract with consumers (the SPA) cannot silently drift.
@@ -47,43 +176,60 @@ function evaluateInner(input) {
                 return toPoly(parse(part.slice(0, i))).sub(toPoly(parse(part.slice(i + 1))));
             });
             const vars = [...new Set(eqs.flatMap((e) => e.variables()))]
-                .filter((v) => /^[a-zA-Z]$/.test(v))
+                .filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i")
                 .sort();
             if (vars.length !== eqs.length || vars.length > 4)
                 throw new CasError("solve needs as many equations as variables (max 4)");
-            // Gaussian elimination over the rationals (linear systems)
+            const g0 = () => ({ re: R0, im: R0 });
+            const coeffOf = (e, v) => {
+                const out = g0();
+                for (const [k, coeff] of e.terms) {
+                    const m = parseKey(k);
+                    const rest = new Map(m);
+                    rest.delete("i");
+                    const isCoeff = v === null ? rest.size === 0 : rest.size === 1 && rest.get(v) === 1;
+                    if (!isCoeff)
+                        continue;
+                    if (m.get("i") === 1)
+                        out.im = coeff;
+                    else
+                        out.re = coeff;
+                }
+                return out;
+            };
             const rows = eqs.map((e) => {
                 if (e.degree() > 1)
                     throw new CasError("solve handles linear systems");
+                const constant = coeffOf(e, null);
                 return [
-                    ...vars.map((v) => {
-                        let c = R0;
-                        for (const [k, coeff] of e.terms)
-                            if (parseKey(k).get(v) === 1)
-                                c = coeff;
-                        return c;
-                    }),
-                    (e.terms.get("") ?? R0).neg(),
+                    ...vars.map((v) => coeffOf(e, v)),
+                    { re: constant.re.neg(), im: constant.im.neg() },
                 ];
             });
             const n = vars.length;
+            const gMul = (x, y) => ({
+                re: x.re.mul(y.re).sub(x.im.mul(y.im)),
+                im: x.re.mul(y.im).add(x.im.mul(y.re)),
+            });
+            const gSub = (x, y) => ({ re: x.re.sub(y.re), im: x.im.sub(y.im) });
+            const gZero = (x) => x.re.isZero() && x.im.isZero();
             for (let col = 0, row = 0; col < n && row < n; col++, row++) {
                 let piv = row;
-                while (piv < n && rows[piv][col].isZero())
+                while (piv < n && gZero(rows[piv][col]))
                     piv++;
                 if (piv === n)
                     throw new CasError("system is singular");
                 [rows[row], rows[piv]] = [rows[piv], rows[row]];
                 const pv = rows[row][col];
-                rows[row] = rows[row].map((x) => x.div(pv));
+                rows[row] = rows[row].map((x) => gaussianDiv(x, pv));
                 for (let r = 0; r < n; r++) {
-                    if (r === row || rows[r][col].isZero())
+                    if (r === row || gZero(rows[r][col]))
                         continue;
                     const f = rows[r][col];
-                    rows[r] = rows[r].map((x, j) => x.sub(f.mul(rows[row][j])));
+                    rows[r] = rows[r].map((x, j) => gSub(x, gMul(f, rows[row][j])));
                 }
             }
-            const sol = vars.map((v, i) => `${v} = ${rows[i][n].tex()}`).join(",\\quad ");
+            const sol = solutionFromLines(vars.map((v, i) => `${v} = ${formatGaussian(rows[i][n]).tex}`), vars.map((v, i) => `${v} = ${formatGaussian(rows[i][n]).text}`));
             return {
                 ok: true,
                 pods: [
@@ -92,7 +238,7 @@ function evaluateInner(input) {
                         tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "),
                         text: input.trim(),
                     },
-                    { title: "Results", tex: sol, text: sol },
+                    { title: "Results", tex: sol.tex, text: sol.text },
                 ],
             };
         }
@@ -203,8 +349,10 @@ function evaluateInner(input) {
                         },
                         { title: "Result", tex: resultTex, text: resultTex },
                     ];
-            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
-            if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
+            if (vars.length === 1 &&
+                poly.variables().length === 1 &&
+                poly.degree() >= 1) {
                 const points = [];
                 for (let i = 0; i <= 100; i++) {
                     const x = -5 + i / 10;
@@ -220,6 +368,11 @@ function evaluateInner(input) {
                     text: `plot of y = ${poly.toString()}`,
                     plot: points,
                 });
+            }
+            else {
+                const plot = trigPlotPod(ast.a, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1));
+                if (plot)
+                    pods.push(plot);
             }
             return { ok: true, pods };
         }
@@ -420,6 +573,30 @@ function evaluateInner(input) {
                 return null;
             }
         })();
+        // Factorial/gamma poles are undefined, stated explicitly:
+        // (-1)! and gamma(0) have no value, finite or otherwise.
+        const poleArg = ast.t === "fact"
+            ? (() => {
+                const v = intValue(ast.a);
+                return v !== null && v < 0n ? `(${v})!` : null;
+            })()
+            : ast.t === "call" && ast.name === "gamma"
+                ? (() => {
+                    const v = intValue(ast.a);
+                    return v !== null && v <= 0n ? `gamma(${v})` : null;
+                })()
+                : null;
+        if (poleArg !== null) {
+            const message = `${poleArg} is undefined: the gamma function has a pole there`;
+            return {
+                ok: false,
+                pods: [
+                    { title: "Input", tex: astTex(ast), text: input.trim() },
+                    { title: "Error", tex: `\\text{${message}}`, text: message },
+                ],
+                error: message,
+            };
+        }
         let poly = null;
         try {
             poly = toPoly(ast);
@@ -432,13 +609,21 @@ function evaluateInner(input) {
         if (poly !== null) {
             const expanded = poly.tex();
             const singleAtom = poly.terms.size === 1 && [...poly.terms.values()][0].isOne();
-            if (expanded !== astTex(ast) && !singleAtom)
+            const gaussian = gaussianValue(poly);
+            const exactGamma = (ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) &&
+                ((poly.variables().length === 1 && poly.variables()[0] === "sqrt(pi)") ||
+                    (ast.t === "call" && poly.constantValue() !== null));
+            if (expanded !== astTex(ast) &&
+                !singleAtom &&
+                (gaussian === null || (gaussian.im.isZero() && !containsImaginaryUnit(ast))) &&
+                !exactGamma)
                 pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
-            const factored = factorTex(poly);
+            const factored = gaussian === null || gaussian.im.isZero() ? factorTex(poly) : null;
             if (factored !== null && factored !== expanded && !singleAtom)
                 pods.push({ title: "Alternate form", tex: factored, text: factored });
-            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
-            const algebraic = vars.length === poly.variables().length;
+            // i is the imaginary unit, a constant coefficient, not a variable.
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
+            const algebraic = poly.variables().every((v) => /^[a-zA-Z]$/.test(v));
             if (algebraic && vars.length >= 1 && poly.degree() >= 1) {
                 // Every algebraic polynomial gets calculus pods, but only for
                 // its main variable: (x+y)^3 differentiates/integrates w.r.t.
@@ -455,14 +640,21 @@ function evaluateInner(input) {
                 // the exact form is not a plain list of rationals.
                 let exactRational = false;
                 if (poly.degree() === 2 || poly.degree() === 3) {
-                    const coeffs = Array.from({ length: poly.degree() + 1 }, () => R0);
-                    for (const [k, c] of poly.terms)
-                        coeffs[parseKey(k).get(vars[0]) ?? 0] = c;
-                    const roots = numericRoots(coeffs, vars[0]);
-                    pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
-                    exactRational = !roots.tex.includes("\\sqrt");
+                    if (poly.variables().includes("i")) {
+                        const roots = symbolicSolve(poly);
+                        if (roots)
+                            pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
+                    }
+                    else {
+                        const coeffs = Array.from({ length: poly.degree() + 1 }, () => R0);
+                        for (const [k, c] of poly.terms)
+                            coeffs[parseKey(k).get(vars[0]) ?? 0] = c;
+                        const roots = numericRoots(coeffs, vars[0]);
+                        pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
+                        exactRational = !roots.tex.includes("\\sqrt");
+                    }
                 }
-                if (poly.degree() >= 3 && !exactRational) {
+                if (poly.degree() >= 3 && !exactRational && !poly.variables().includes("i")) {
                     const evalAt = (x) => {
                         let y = 0;
                         for (const [k, c] of poly.terms)
@@ -490,17 +682,31 @@ function evaluateInner(input) {
                         px = x;
                         py = y;
                     }
-                    if (found.length)
+                    if (found.length) {
+                        const lines = solutionFromLines(found.map((r) => `${vars[0]} \\approx ${r.toPrecision(10)}`), found.map((r) => `${vars[0]} \u2248 ${r}`));
                         pods.push({
                             title: "Real roots (approx., in [-10, 10])",
-                            tex: found.map((r) => `${vars[0]} \\approx ${r.toPrecision(10)}`).join(",\\quad "),
-                            text: found.join(", "),
+                            tex: lines.tex,
+                            text: lines.text,
                         });
+                    }
                 }
             }
             const c = poly.constantValue();
             if (c !== null && pods.length === 1 && exactInt === null)
                 pods.push({ title: "Result", tex: c.tex(), text: c.toString() });
+            else if (gaussian !== null &&
+                (!gaussian.im.isZero() || containsImaginaryUnit(ast)) &&
+                pods.length === 1) {
+                const formatted = formatGaussian(gaussian);
+                pods.push({ title: "Result", tex: formatted.tex, text: formatted.text });
+                if (ast.t === "var" && ast.name === "i")
+                    pods.push({
+                        title: "Definition",
+                        tex: "i^{2} = -1",
+                        text: "i is the imaginary unit, i^2 = -1",
+                    });
+            }
         }
         if (poly !== null) {
             // sin(t)^2 + cos(t)^2 = 1 for a single argument t
@@ -523,23 +729,48 @@ function evaluateInner(input) {
                 }
             }
         }
-        if (ast.t === "call" && ast.name === "sqrt") {
-            // sqrt of a negative rational is imaginary: sqrt(-1) = i,
-            // sqrt(-4) = 2i, sqrt(-2) = sqrt(2)i.
-            try {
-                const v = toPoly(ast.a).constantValue();
-                if (v !== null && v.sign() < 0) {
-                    const mag = toPoly({ t: "call", name: "sqrt", a: { t: "num", v: v.neg() } });
-                    const magTex = mag.tex(), magText = mag.toString();
+        // Constant complex expressions: exact form when there is one
+        // (sqrt(i) = (1+i)/sqrt(2), exp(i*pi) = -1, sin(i) = i sinh(1)),
+        // otherwise the gamma/factorial value written with its numeric
+        // approximation (i! = Gamma(1+i) approx ...).
+        let approxInResult = false;
+        if (freeVariables(ast).size === 0 && !pods.some((pod) => pod.title === "Result")) {
+            const exact = exactComplexForm(ast);
+            if (exact !== null) {
+                pods.push({ title: "Result", tex: exact.tex, text: exact.text });
+            }
+            else if ((ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) &&
+                exactInt === null &&
+                (poly === null || gaussianValue(poly) === null)) {
+                const value = complexValue(ast);
+                if (value !== null) {
+                    // z! = Gamma(z + 1), stated in the result.
+                    let argTex, argText;
+                    try {
+                        const argPoly = ast.t === "fact" ? toPoly(ast.a).add(Poly.constant(R1)) : toPoly(ast.a);
+                        const g = gaussianValue(argPoly);
+                        if (g !== null) {
+                            const formatted = formatGaussian(g);
+                            argTex = formatted.tex;
+                            argText = formatted.text;
+                        }
+                        else {
+                            argTex = astTex(ast.t === "fact" ? ast.a : ast.a);
+                            argText = input.trim();
+                        }
+                    }
+                    catch {
+                        argTex = astTex(ast.a);
+                        argText = input.trim();
+                    }
+                    const approx = formatComplex(value);
                     pods.push({
                         title: "Result",
-                        tex: magTex === "1" ? "i" : `${magTex}i`,
-                        text: magText === "1" ? "i" : `${magText}i`,
+                        tex: `\\Gamma\\left(${argTex}\\right) \\approx ${approx.replaceAll("i", "i")}`,
+                        text: `Gamma(${argText}) approx ${approx}`,
                     });
+                    approxInResult = true;
                 }
-            }
-            catch {
-                /* not a constant radicand */
             }
         }
         if (ast.t === "call" || (poly !== null && poly.variables().some((v) => v.includes("(")))) {
@@ -609,6 +840,11 @@ function evaluateInner(input) {
                         plot: points,
                     });
             }
+        }
+        if (!pods.some((p) => p.title === "Plots")) {
+            const plot = trigPlotPod(ast, astTex(ast), input.trim());
+            if (plot)
+                pods.push(plot);
         }
         {
             const iv = exactInt;
@@ -684,6 +920,18 @@ function evaluateInner(input) {
         const approx = exactInt === null ? approxValue(ast) : null;
         if (approx !== null)
             pods.push({ title: "Decimal approximation", tex: `${approx}`, text: `${approx}` });
+        else if (exactInt === null && !approxInResult && freeVariables(ast).size === 0) {
+            // Complex numeric value: sin(i), sqrt(i), gamma(1/2), ...
+            // Suppressed when the Result is already an exact Gaussian
+            // rational (1 + i needs no decimal restatement).
+            const value = complexValue(ast);
+            const exactGaussianResult = poly !== null && gaussianValue(poly) !== null && pods.some((pod) => pod.title === "Result");
+            if (value !== null && !exactGaussianResult) {
+                const formatted = formatComplex(value);
+                if (!pods.some((pod) => pod.title === "Result" && pod.text === formatted))
+                    pods.push({ title: "Decimal approximation", tex: formatted, text: formatted });
+            }
+        }
         if (pods.length === 1 && exactInt === null)
             pods.push({ title: "Result", tex: astTex(ast), text: input.trim() });
         // Wolfram Alpha order for a bare expression:

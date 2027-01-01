@@ -41,7 +41,7 @@ export function astTex(a: Ast): string {
         return `\\binom{${astTex(a.args[0]!)}}{${astTex(a.args[1]!)}}`;
       return a.name === "sqrt"
         ? `\\sqrt{${astTex(a.a)}}`
-        : `\\${a.name === "ln" ? "ln" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
+        : `\\${a.name === "gamma" ? "Gamma" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
   }
 }
 function wrap(a: Ast): string {

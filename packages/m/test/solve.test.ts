@@ -115,12 +115,13 @@ function evalRootText(text: string, vars: Record<string, number>): Cx {
   return expr();
 }
 
+// One root per line: "x = ..." lines, assumption on the last line.
 function rootTexts(text: string): string[] {
   return text
     .replace(/ \(assuming [^)]*\)$/, "")
-    .split(", x = ")
-    .map((part, i) =>
-      (i === 0 ? part.replace(/^x = /, "") : part).replace(/ \((double|triple) root\)$/, ""),
+    .split("\n")
+    .map((part) =>
+      part.replace(/^x = /, "").replace(/ \((double|triple) root\)$/, ""),
     );
 }
 
@@ -130,13 +131,15 @@ describe("symbolicSolve", () => {
     expect(solve("2x")!.text).toBe("x = 0");
     expect(solve("ax+b")!.text).toContain("assuming a != 0");
     expect(solve("ax+b")!.tex).toContain("\\frac{-b}{a}");
-    expect(solve("ax^2+bx+c")!.tex).toBe(
-      "x = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a} \\quad \\left(a \\ne 0\\right)",
+    expect(solve("ax^2+bx+c")!.text).toBe(
+      "x = (-b + sqrt(b^2 - 4ac))/(2a)\nx = (-b - sqrt(b^2 - 4ac))/(2a) (assuming a != 0)",
     );
+    expect(solve("ax^2+bx+c")!.tex).toContain("\\begin{aligned}");
+    expect(solve("ax^2+bx+c")!.tex).not.toContain("\\pm");
     expect(solve("ax^2+bx+c")!.text).toContain("assuming a != 0");
     expect(solve("x^2+2x+1")!.text).toBe("x = -1");
-    expect(solve("x^2+4")!.tex).toBe("x = \\pm 2i");
-    expect(solve("x^2-2")!.tex).toBe("x = \\pm \\sqrt{2}");
+    expect(solve("x^2+4")!.text).toBe("x = 2i\nx = -2i");
+    expect(solve("x^2-2")!.text).toBe("x = sqrt(2)\nx = -sqrt(2)");
   });
   test("cubic written out in full, no auxiliary variables", () => {
     const sym = solve("ax^3+bx^2+cx+d")!;
@@ -155,8 +158,8 @@ describe("symbolicSolve", () => {
     expect(rootTexts(pqrs.text)).toHaveLength(3);
     expect(pqrs.text).toContain("assuming p != 0");
     expect(pqrs.text).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
-    expect(solve("x^3-6x^2+11x-6")!.text).toBe("x = 1, x = 2, x = 3");
-    expect(solve("x^3-3x+2")!.text).toBe("x = 1 (double root), x = -2");
+    expect(solve("x^3-6x^2+11x-6")!.text).toBe("x = 1\nx = 2\nx = 3");
+    expect(solve("x^3-3x+2")!.text).toBe("x = 1 (double root)\nx = -2");
     const cardano = solve("x^3-2x-5")!;
     expect(rootTexts(cardano.text)).toHaveLength(3);
     expect(cardano.text).toContain("cubert(5/2 + sqrt((5/2)^2 + (-2/3)^3))");
@@ -214,7 +217,7 @@ describe("symbolicSolve", () => {
     }
   });
   test("quartic and quintic status is stated", () => {
-    expect(solve("x^4-16")!.tex).toContain("\\pm 2i");
+    expect(solve("x^4-16")!.text).toBe("x = 2\nx = -2\nx = 2i\nx = -2i");
     expect(solve("ax^4+bx^3+cx^2+dx+e")!.text).toContain("Ferrari");
     expect(solve("ax^5+bx^4+cx^3+dx^2+ex+f")!.text).toContain("Abel-Ruffini");
     expect(solve("x^5-x")!.text).toContain("0");
@@ -232,7 +235,7 @@ describe("numericRoots", () => {
   test("rational roots factored out exactly", () => {
     // x^3 - 6x^2 + 11x - 6
     const r = numericRoots([Rat.of(-6), Rat.of(11), Rat.of(-6), Rat.of(1)], "x");
-    expect(r.text).toBe("x = 1, x = 2, x = 3");
+    expect(r.text).toBe("x = 1\nx = 2\nx = 3");
     expect(r.complete).toBe(true);
   });
 });

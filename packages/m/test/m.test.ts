@@ -97,3 +97,22 @@ describe("m.factor, m.differentiate, m.integrate, m.parse", () => {
     );
   });
 });
+
+describe("m.gamma, m.factorial", () => {
+  test("complex gamma and factorial", () => {
+    expect(m.gamma("1/2").text).toBe("sqrt(pi)");
+    expect(m.gamma("1/2").approx!.re).toBeCloseTo(Math.sqrt(Math.PI), 12);
+    expect(m.factorial("i").text).toContain("Gamma(1 + i) approx");
+    expect(m.factorial("i").approx!.re).toBeCloseTo(0.498015668118, 10);
+    expect(m.factorial("i").approx!.im).toBeCloseTo(-0.154949828302, 10);
+    expect(m.factorial("5").approx!.re).toBeCloseTo(120, 10);
+    expect(() => m.gamma("0")).toThrow(CasError);
+    expect(() => m.factorial("-1")).toThrow(CasError);
+    expect(new m().gamma("5").approx!.re).toBeCloseTo(24, 10);
+  });
+  test("complex expand", () => {
+    expect(m.expand("(1+i)^2")).toBe("2i");
+    expect(m.expand("1/(1+i)")).toBe("1/2 - 1/2i");
+    expect(m.expand("(x^2+1)/(x+i)")).toBe("x - i");
+  });
+});

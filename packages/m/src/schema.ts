@@ -13,7 +13,10 @@ export const podSchema = z.object({
   title: z.string(),
   tex: z.string(),
   text: z.string(),
-  plot: z.array(plotPointSchema).optional(),
+  // A null plot entry is a break in the curve (undefined value or
+  // beyond the plotted y range, e.g. tan(x) at an asymptote);
+  // consumers draw one path per segment between breaks.
+  plot: z.array(plotPointSchema.nullable()).optional(),
 });
 
 export const casResultSchema = z.object({

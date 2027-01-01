@@ -34,3 +34,22 @@ describe("toPoly (expansion)", () => {
     expect(expand("sin(x)")).toBe("sin(x)");
   });
 });
+
+describe("complex conversion", () => {
+  test("i^2 reduces, Gaussian division, sqrt of negatives", () => {
+    expect(expand("(1+i)^2")).toBe("2i");
+    expect(expand("i^3")).toBe("-i");
+    expect(expand("1/i")).toBe("-i");
+    expect(expand("(x^2+1)/(x+i)")).toBe("x - i");
+    expect(expand("sqrt(-4)")).toBe("2i");
+    expect(expand("sqrt(-2)")).toBe("i*sqrt(2)");
+    expect(expand("sqrt(3+4i)")).toBe("2 + i");
+  });
+  test("gamma and half-integer factorial exact values", () => {
+    expect(expand("gamma(5)")).toBe("24");
+    expect(expand("gamma(1/2)")).toBe("sqrt(pi)");
+    expect(expand("(1/2)!")).toBe("1/2sqrt(pi)");
+    expect(() => expand("gamma(0)")).toThrow();
+    expect(() => expand("(-1)!")).toThrow();
+  });
+});

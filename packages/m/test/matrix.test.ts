@@ -155,3 +155,26 @@ describe("eigen: symbolic matrices", () => {
     expect(r.pairs[0]!.note).toContain("not written out");
   });
 });
+
+describe("eigen: complex entries", () => {
+  test("[[i,0],[0,1]] has eigenvalues 1 and i exactly", () => {
+    const r = eigenOf("[[i,0],[0,1]]");
+    expect(r.eigenvalues.map((e) => e.text)).toEqual(["1", "i"]);
+    expect(r.eigenvalues[1]!.approx).toEqual({ re: 0, im: 1 });
+    expect(r.pairs).toHaveLength(2);
+    for (const pair of r.pairs) {
+      const v = pair.eigenvector!.approx!;
+      expect(Math.hypot(...v.flatMap((z) => [z.re, z.im]))).toBeGreaterThan(0);
+    }
+  });
+  test("[[0,i],[i,0]] and a 3x3 complex diagonal", () => {
+    expect(eigenOf("[[0,i],[i,0]]").eigenvalues.map((e) => e.text)).toEqual(["i", "-i"]);
+    const r = eigenOf("[[i,0,0],[0,2,0],[0,0,3]]");
+    expect(r.eigenvalues).toHaveLength(3);
+    const approx = r.eigenvalues.map((e) => e.approx!);
+    for (const want of [{ re: 0, im: 1 }, { re: 2, im: 0 }, { re: 3, im: 0 }])
+      expect(
+        approx.some((z) => Math.hypot(z.re - want.re, z.im - want.im) < 1e-8),
+      ).toBe(true);
+  });
+});

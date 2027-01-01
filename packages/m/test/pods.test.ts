@@ -25,3 +25,11 @@ describe("freeVariables", () => {
     expect([...freeVariables(parse("-x!"))]).toEqual(["x"]);
   });
 });
+
+describe("freeVariables: i is a constant", () => {
+  test("i is excluded like pi and e", () => {
+    expect([...freeVariables(parse("x+i"))]).toEqual(["x"]);
+    expect([...freeVariables(parse("sin(i)"))]).toEqual([]);
+    expect([...freeVariables(parse("exp(i*pi)"))]).toEqual([]);
+  });
+});

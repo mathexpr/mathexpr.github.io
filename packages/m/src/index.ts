@@ -30,6 +30,16 @@ export {
   lastNonZeroDigitsOfFactorial,
 } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
+export {
+  complexValue,
+  factorialComplex,
+  formatComplex,
+  formatGaussian,
+  gammaComplex,
+  gaussianValue,
+} from "./complex.ts";
+export type { Complex, Gaussian } from "./complex.ts";
+export { containsTrigFunction, samplePlot } from "./plot.ts";
 export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.ts";
 export type { EigenPair, EigenResult, EigenValue } from "./matrix.ts";
 export type { Ast } from "./ast.ts";

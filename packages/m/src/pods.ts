@@ -35,7 +35,8 @@ export function integralPod(
 }
 export function freeVariables(a: Ast, out = new Set<string>()): Set<string> {
   if (a.t === "var") {
-    if (a.name !== "pi" && a.name !== "e") out.add(a.name);
+    // pi, e, and the imaginary unit i are constants, not variables.
+    if (a.name !== "pi" && a.name !== "e" && a.name !== "i") out.add(a.name);
   } else if (a.t === "call") {
     freeVariables(a.a, out);
     a.args?.forEach((x) => freeVariables(x, out));

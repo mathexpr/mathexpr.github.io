@@ -1,11 +1,13 @@
 import { tick } from "./budget.js";
+import { gaussianValue } from "./complex.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { bgcd, R0, R1, Rat } from "./rat.js";
 import { isqrt } from "./values.js";
 // ---------- factorization ----------
 // returns TeX of the factored form, or null when no nontrivial factorization found
 export function factorTex(p) {
-    if (p.isZero() || (p.terms.size < 2 && p.constantValue() !== null))
+    // A Gaussian-rational constant (1 + i, 2i) has no factorization.
+    if (p.isZero() || gaussianValue(p) !== null)
         return null;
     const vars = p.variables();
     if (vars.length === 1)

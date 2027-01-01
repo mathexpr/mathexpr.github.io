@@ -49,3 +49,19 @@ describe("decimalToRat", () => {
     expect(() => decimalToRat("1e10001")).toThrow(CasError);
   });
 });
+
+describe("gamma and the imaginary unit", () => {
+  test("gamma(z) and Gamma(z) are recognized", () => {
+    const a = parse("gamma(1+i)");
+    expect(a.t).toBe("call");
+    if (a.t === "call") expect(a.name).toBe("gamma");
+    const b = parse("Gamma(5)");
+    expect(b.t).toBe("call");
+    if (b.t === "call") expect(b.name).toBe("gamma");
+  });
+  test("i parses as a constant symbol", () => {
+    expect(parse("i")).toEqual({ t: "var", name: "i" });
+    expect(parse("2i").t).toBe("mul");
+    expect(parse("i!").t).toBe("fact");
+  });
+});

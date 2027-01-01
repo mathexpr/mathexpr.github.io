@@ -67,27 +67,28 @@ export function intValue(a: Ast): bigint | null {
       return null;
   }
 }
-// floating approximation; null when variables remain
-export function approxValue(a: Ast): number | null {
+// floating approximation; null when variables remain. An optional
+// environment binds variables to numbers (used for plot sampling).
+export function approxValue(a: Ast, env?: ReadonlyMap<string, number>): number | null {
   tick();
   switch (a.t) {
     case "num":
       return a.v.toNumber();
     case "var":
-      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : null;
+      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : (env?.get(a.name) ?? null);
     case "neg": {
-      const v = approxValue(a.a);
+      const v = approxValue(a.a, env);
       return v === null ? null : -v;
     }
     case "fact": {
-      const v = approxValue(a.a);
+      const v = approxValue(a.a, env);
       if (v === null || v < 0 || v > 170 || !Number.isInteger(v)) return null;
       let r = 1;
       for (let i = 2; i <= v; i++) r *= i;
       return r;
     }
     case "call": {
-      const v = approxValue(a.a);
+      const v = approxValue(a.a, env);
       if (v === null) return null;
       const f = {
         sqrt: Math.sqrt,
@@ -103,8 +104,8 @@ export function approxValue(a: Ast): number | null {
       return r !== null && Number.isFinite(r) ? r : null;
     }
     default: {
-      const x = approxValue(a.a),
-        y = approxValue(a.b);
+      const x = approxValue(a.a, env),
+        y = approxValue(a.b, env);
       if (x === null || y === null) return null;
       const r =
         a.t === "add"

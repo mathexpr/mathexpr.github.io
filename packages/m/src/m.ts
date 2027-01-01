@@ -19,6 +19,8 @@
 // the returned JSON pods.
 
 import type { Ast } from "./ast.ts";
+import { CasError } from "./budget.ts";
+import { complexValue, type Complex } from "./complex.ts";
 import { resetBudget } from "./budget.ts";
 import { toPoly } from "./convert.ts";
 import { evaluate as evaluatePods, type CasResult } from "./evaluate.ts";
@@ -40,7 +42,8 @@ export class m {
    * `{ ok, pods: [{ title, tex, text, plot? }], error? }`.
    * This is exactly what the SPA displays: each pod is one titled
    * section, `tex` its TeX source, `text` a plain-text form, and
-   * `plot` optional `{ x, y }` points. Errors are reported in the
+   * `plot` optional `{ x, y }` points (a null entry is a break in
+   * the curve, e.g. tan(x) at an asymptote). Errors are reported in the
    * JSON (`ok: false` with an Error pod), never thrown.
    */
   static evaluate(input: string): CasResult {
@@ -118,6 +121,42 @@ export class m {
     return m.eigen(input).pairs;
   }
 
+  /**
+   * Gamma function of an expression, e.g. m.gamma("1/2") is
+   * sqrt(pi) exactly and m.gamma("i") approx -0.1549 - 0.4980i.
+   * Returns the exact form (TeX and text) when there is one, plus
+   * the numeric approximation. Throws CasError at the poles
+   * gamma(0), gamma(-1), ....
+   */
+  static gamma(input: string): { tex: string; text: string; approx: Complex | null } {
+    return m.gammaLike(`gamma(${input})`);
+  }
+
+  /**
+   * Factorial extended to the complex plane, z! = Gamma(z + 1):
+   * m.factorial("i") approx 0.4980 - 0.1549i, m.factorial("1/2")
+   * is sqrt(pi)/2 exactly. Throws CasError at z = -1, -2, ....
+   */
+  static factorial(input: string): { tex: string; text: string; approx: Complex | null } {
+    return m.gammaLike(`(${input})!`);
+  }
+
+  private static gammaLike(
+    expression: string,
+  ): { tex: string; text: string; approx: Complex | null } {
+    resetBudget();
+    const result = evaluatePods(expression);
+    if (!result.ok) throw new CasError(result.error ?? "undefined");
+    const pod =
+      result.pods.find((p) => p.title === "Result") ??
+      result.pods.find((p) => p.title === "Expanded form");
+    return {
+      tex: pod?.tex ?? expression,
+      text: pod?.text ?? expression,
+      approx: complexValue(parse(expression)),
+    };
+  }
+
   /** Parse M language input text into its AST. Throws CasError on bad input. */
   static parse(input: string): Ast {
     return parse(input);
@@ -133,5 +172,7 @@ export class m {
   eigen = m.eigen;
   eigenvalues = m.eigenvalues;
   eigenvectors = m.eigenvectors;
+  gamma = m.gamma;
+  factorial = m.factorial;
   parse = m.parse;
 }

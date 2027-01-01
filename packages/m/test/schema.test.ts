@@ -19,3 +19,20 @@ describe("zod schema for evaluate JSON", () => {
     expect(plotPointSchema.safeParse({ x: 0, y: 1 }).success).toBe(true);
   });
 });
+
+describe("plot breaks", () => {
+  test("null plot entries are accepted as curve breaks", () => {
+    const r = parseCasResult({
+      ok: true,
+      pods: [
+        {
+          title: "Plots",
+          tex: "y = tan(x)",
+          text: "plot",
+          plot: [{ x: 0, y: 0 }, null, { x: 2, y: 1 }],
+        },
+      ],
+    });
+    expect(r.pods[0]!.plot).toContain(null);
+  });
+});

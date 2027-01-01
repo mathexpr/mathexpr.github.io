@@ -51,3 +51,11 @@ describe("approxValue", () => {
     expect(approxValue(parse("sqrt(-1)"))).toBeNull();
   });
 });
+
+describe("approxValue with an environment", () => {
+  test("binds variables for plot sampling", () => {
+    expect(approxValue(parse("sin(x)"), new Map([["x", 0]]))).toBe(0);
+    expect(approxValue(parse("x^2"), new Map([["x", 3]]))).toBe(9);
+    expect(approxValue(parse("x+y"), new Map([["x", 3]]))).toBeNull();
+  });
+});

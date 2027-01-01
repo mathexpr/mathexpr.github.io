@@ -7,10 +7,10 @@ export declare const podSchema: z.ZodObject<{
     title: z.ZodString;
     tex: z.ZodString;
     text: z.ZodString;
-    plot: z.ZodOptional<z.ZodArray<z.ZodObject<{
+    plot: z.ZodOptional<z.ZodArray<z.ZodNullable<z.ZodObject<{
         x: z.ZodNumber;
         y: z.ZodNumber;
-    }, z.core.$strip>>>;
+    }, z.core.$strip>>>>;
 }, z.core.$strip>;
 export declare const casResultSchema: z.ZodObject<{
     ok: z.ZodBoolean;
@@ -18,10 +18,10 @@ export declare const casResultSchema: z.ZodObject<{
         title: z.ZodString;
         tex: z.ZodString;
         text: z.ZodString;
-        plot: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        plot: z.ZodOptional<z.ZodArray<z.ZodNullable<z.ZodObject<{
             x: z.ZodNumber;
             y: z.ZodNumber;
-        }, z.core.$strip>>>;
+        }, z.core.$strip>>>>;
     }, z.core.$strip>>;
     error: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
