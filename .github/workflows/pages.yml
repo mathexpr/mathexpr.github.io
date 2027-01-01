@@ -19,9 +19,13 @@ jobs:
     steps:
       - name: Checkout (public clone; actions/checkout fails in this repo)
         run: git clone --depth 1 --branch main https://github.com/${{ github.repository }}.git .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable && corepack prepare pnpm@12.31.0 --activate
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
       - run: mkdir -p _site && cp index.html _site/ && cp -r dist _site/
       - uses: actions/configure-pages@v5
         with:

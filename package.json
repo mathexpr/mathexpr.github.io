@@ -2,20 +2,43 @@
   "name": "math",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "build:m": "bun run --cwd packages/m build",
-    "build": "bun run build:m && bun build src/main.ts src/worker.ts --outdir dist --target browser",
-    "test": "bun run build:m && node --test test/cas.test.ts test/m.test.ts",
+    "build:m": "pnpm --filter m build",
+    "build": "pnpm run build:m && bun build src/main.ts src/worker.ts --outdir dist --target browser",
+    "serve": "node scripts/serve.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:mutation": "stryker run",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "knip": "knip",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "m": "workspace:*"
+    "m": "workspace:*",
+    "xstate": "5.33.5"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "typescript": "^7.1.2"
+    "@playwright/test": "1.66.1",
+    "@stryker-mutator/core": "10.3.0",
+    "@stryker-mutator/vitest-runner": "10.3.0",
+    "@tailwindcss/cli": "4.3.5",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "5.0.1",
+    "knip": "6.59.0",
+    "nx": "24.2.1",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "pnpm": "12.31.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

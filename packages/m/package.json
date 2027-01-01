@@ -1,1 +1,28 @@
-{"description":"m: implementation of the M language, a formal language of mathematical expressions (computer algebra system). Private package, not published to npm.","devDependencies":{"typescript":"^7.1.2"},"exports":{".":{"default":"./dist/index.js","types":"./dist/index.d.ts"}},"files":["dist","src"],"main":"./dist/index.js","name":"m","private":true,"scripts":{"build":"tsc -p tsconfig.json"},"type":"module","types":"./dist/index.d.ts","version":"0.1.0"}
+{
+  "name": "m",
+  "version": "0.1.0",
+  "description": "m: implementation of the M language, a formal language of mathematical expressions (computer algebra system). Private package, not published to npm.",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "default": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}

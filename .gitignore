@@ -1,1 +1,7 @@
 node_modules/
+.nx/
+coverage/
+test-results/
+playwright-report/
+.stryker-tmp/
+reports/
