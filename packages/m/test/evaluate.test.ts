@@ -89,7 +89,7 @@ describe("evaluate pods: algebra and calculus", () => {
     const r = evaluate("x^2-1");
     expect(r.pods.find((p) => p.title === "Plots")!.plot!.length).toBeGreaterThan(50);
     expect(pod("x^2-1", "Roots")!.text).toBe("x = 1\nx = -1");
-    expect(pod("x^2-1", "Derivative (d/dx)")!.text).toBe("d/dx (x^2-1) = 2x");
+    expect(pod("x^2-1", "Derivative")!.text).toBe("d/dx (x^2-1) = 2x");
     expect(titles("x^2-1").slice(0, 5)).toEqual([
       "Input",
       "Plots",
@@ -99,9 +99,9 @@ describe("evaluate pods: algebra and calculus", () => {
     ]);
   });
   test("calculus pods show the operation on the left-hand side", () => {
-    const d = pod("x^3", "Derivative (d/dx)")!;
+    const d = pod("x^3", "Derivative")!;
     expect(d.tex).toBe("\\frac{d}{dx}\\left(x^{3}\\right) = 3x^{2}");
-    const i = pod("x^3", "Indefinite integral (dx)")!;
+    const i = pod("x^3", "Indefinite integral")!;
     expect(i.tex).toBe("\\int \\left(x^{3}\\right) \\, dx = \\frac{1}{4}x^{4} + C");
     expect(evaluate("integrate(x^2)").pods[0]!.tex).toMatch(/^\\int .* = .* \+ C$/);
     expect(evaluate("differentiate(x^3)").pods[1]!.tex).toMatch(
@@ -124,17 +124,19 @@ describe("evaluate pods: algebra and calculus", () => {
       ["sin(x)", "x"],
     ];
     for (const [input, v] of cases) {
-      const ts = titles(input).filter(
-        (t) => t.startsWith("Derivative") || t.startsWith("Indefinite"),
+      const calculus = evaluate(input).pods.filter(
+        (p) => p.title === "Derivative" || p.title === "Indefinite integral",
       );
-      expect(ts, input).toContain(`Derivative (d/d${v})`);
+      expect(calculus.map((p) => p.title), input).toContain("Derivative");
+      // Titles carry no (d/dx) parenthetical; the variable is on the
+      // left-hand side of the displayed equation instead.
       expect(
-        ts.every((t) => t.includes(`d${v}`) || t.includes(`d/d${v}`)),
-        `${input}: calculus pods not only for ${v}: ${ts}`,
+        calculus.every((p) => p.text.includes(`d/d${v}`) || p.text.includes(`d${v} =`)),
+        `${input}: calculus pods not only for ${v}: ${calculus.map((p) => p.text)}`,
       ).toBe(true);
     }
-    expect(titles("(x+y)^3").some((t) => t.includes("dy"))).toBe(false);
-    expect(pod("(x+y)^3", "Derivative (d/dx)")!.text).toContain("3x^2 + 6xy + 3y^2");
+    expect(evaluate("(x+y)^3").pods.some((p) => p.text.includes("d/dy"))).toBe(false);
+    expect(pod("(x+y)^3", "Derivative")!.text).toContain("3x^2 + 6xy + 3y^2");
     expect(evaluate("differentiate((x+y)^3)").pods[1]!.tex).toMatch(/d\}\{dx\}/);
     expect(evaluate("integrate((y+z)^2)").pods[0]!.tex).toMatch(/d y|dy/);
   });
@@ -142,8 +144,8 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(pod("factor(x^2-1)", "Result")!.tex).toContain("x - 1");
     expect(titles("factor(x^2-1)")).toEqual(["Input interpretation", "Result", "Plots"]);
     expect(pod("expand((x+1)^2)", "Result")!.tex).toContain("x^{2} + 2x + 1");
-    expect(titles("differentiate(x^3)")).toContain("Derivative (d/dx)");
-    expect(titles("integrate(x^2)")).toEqual(["Indefinite integral (dx)", "Plots"]);
+    expect(titles("differentiate(x^3)")).toContain("Derivative");
+    expect(titles("integrate(x^2)")).toEqual(["Indefinite integral", "Plots"]);
     expect(evaluate("expand((x+1)^3)").ok).toBe(true);
   });
   test("series expansions render correct TeX", () => {
@@ -314,7 +316,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("1/i", "Result")!.text).toBe("-i");
     expect(pod("1/(1+i)", "Result")!.text).toBe("1/2 - (1/2)i");
     expect(pod("(x+i)^2", "Expanded form")!.text).toBe("x^2 + 2ix - 1");
-    expect(pod("(x+i)^2", "Derivative (d/dx)")!.text).toBe("d/dx ((x+i)^2) = 2x + 2i");
+    expect(pod("(x+i)^2", "Derivative")!.text).toBe("d/dx ((x+i)^2) = 2x + 2i");
   });
   test("complex functions: exact form plus approximation", () => {
     expect(pod("sin(i)", "Result")!.text).toBe("i*sinh(1)");

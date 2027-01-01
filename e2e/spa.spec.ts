@@ -18,7 +18,7 @@ test("input updates the title and renders pods", async ({ page }) => {
   await page.fill("#input", "(x+y)^3");
   await expect(page).toHaveTitle("(x+y)^3 - Math");
   await page.click("button[type=submit]");
-  await expect(page.locator(".pod h2", { hasText: "Derivative (d/dx)" })).toBeVisible();
+  await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
   await expect(page).toHaveURL(/\?i=%28x%2By%29%5E3/);
 });

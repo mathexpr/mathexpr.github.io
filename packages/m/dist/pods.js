@@ -2,14 +2,14 @@
 // d/dx (x^3) = 3x^2, \int (x^2) dx = 1/3 x^3 + C.
 export function derivativePod(v, exprTex, exprText, resultTex, resultText) {
     return {
-        title: `Derivative (d/d${v})`,
+        title: "Derivative",
         tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
         text: `d/d${v} (${exprText}) = ${resultText}`,
     };
 }
 export function integralPod(v, exprTex, exprText, resultTex, resultText) {
     return {
-        title: `Indefinite integral (d${v})`,
+        title: "Indefinite integral",
         tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
         text: `integral (${exprText}) d${v} = ${resultText} + C`,
     };

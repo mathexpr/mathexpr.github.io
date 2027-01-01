@@ -15,7 +15,7 @@ export function derivativePod(
   resultText: string,
 ): Pod {
   return {
-    title: `Derivative (d/d${v})`,
+    title: "Derivative",
     tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
     text: `d/d${v} (${exprText}) = ${resultText}`,
   };
@@ -28,7 +28,7 @@ export function integralPod(
   resultText: string,
 ): Pod {
   return {
-    title: `Indefinite integral (d${v})`,
+    title: "Indefinite integral",
     tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
     text: `integral (${exprText}) d${v} = ${resultText} + C`,
   };
