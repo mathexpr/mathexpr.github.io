@@ -67,10 +67,25 @@ describe("m.factor, m.differentiate, m.integrate, m.parse", () => {
     expect(() => m.parse("")).toThrow(CasError);
     expect(() => m.parse("factor x^2-1")).toThrow();
   });
+  test("eigenvalues and eigenvectors", () => {
+    expect(m.eigenvalues("[[2,1],[1,2]]").map((e) => e.text)).toEqual(["1", "3"]);
+    expect(m.eigenvectors("[[2,1],[1,2]]").map((p) => p.eigenvector!.text)).toEqual([
+      "[-1, 1]",
+      "[1, 1]",
+    ]);
+    const r = m.eigen("[[0,-1],[1,0]]");
+    expect(r.characteristicPolynomial.text).toBe("lambda^2 + 1");
+    expect(r.eigenvalues.map((e) => e.approx)).toEqual([
+      { re: 0, im: 1 },
+      { re: 0, im: -1 },
+    ]);
+    expect(() => m.eigen("[[1,2,3],[4,5,6]]")).toThrow(CasError);
+  });
   test("instance mirrors statics", () => {
     const inst = new m();
     expect(inst.expand("(a+b)^2")).toBe("a^2 + 2ab + b^2");
     expect(inst.evaluate("12").ok).toBe(true);
+    expect(inst.eigenvalues("[[2,1],[1,2]]").map((e) => e.text)).toEqual(["1", "3"]);
   });
   test("property: derivative of integral is the original polynomial", () => {
     fc.assert(

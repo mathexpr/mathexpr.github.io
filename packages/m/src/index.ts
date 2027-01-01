@@ -30,6 +30,8 @@ export {
   lastNonZeroDigitsOfFactorial,
 } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
+export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.ts";
+export type { EigenPair, EigenResult, EigenValue } from "./matrix.ts";
 export type { Ast } from "./ast.ts";
 export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.ts";
 export type { CasResult, PlotPoint, Pod } from "./schema.ts";

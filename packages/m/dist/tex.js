@@ -2,6 +2,8 @@ import { parse } from "./parser.js";
 export function texAtom(v) {
     if (v === "pi")
         return "\\pi";
+    if (v === "lambda")
+        return "\\lambda";
     if (/^[a-zA-Z]$/.test(v))
         return v;
     // composite atoms carry their structure in the name; render it as math,

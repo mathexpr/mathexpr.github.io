@@ -1,5 +1,6 @@
 import type { Ast } from "./ast.ts";
 import { type CasResult } from "./evaluate.ts";
+import { type EigenPair, type EigenResult, type EigenValue } from "./matrix.ts";
 export declare class m {
     /**
      * Evaluate an M language input and return the full result as JSON:
@@ -36,6 +37,20 @@ export declare class m {
      * Throws CasError when the expression is not a polynomial.
      */
     static integrate(input: string, variable?: string): string;
+    /**
+     * Eigenvalues and eigenvectors of a matrix input such as
+     * "[[2,1],[1,2]]": exact expressions (TeX and text) with algebraic
+     * multiplicities, the characteristic polynomial, and one
+     * eigenvector per pair. Rational eigenvalues get an exact rational
+     * nullspace basis (free variable set to 1); irrational or complex
+     * ones an adjugate column with the eigenvalue substituted (not
+     * normalized). Throws CasError on a malformed matrix.
+     */
+    static eigen(input: string): EigenResult;
+    /** Eigenvalues only, e.g. m.eigenvalues("[[2,1],[1,2]]") -> 3 and 1. */
+    static eigenvalues(input: string): EigenValue[];
+    /** Eigenvalue/eigenvector pairs only. */
+    static eigenvectors(input: string): EigenPair[];
     /** Parse M language input text into its AST. Throws CasError on bad input. */
     static parse(input: string): Ast;
     evaluate: typeof m.evaluate;
@@ -43,5 +58,8 @@ export declare class m {
     factor: typeof m.factor;
     differentiate: typeof m.differentiate;
     integrate: typeof m.integrate;
+    eigen: typeof m.eigen;
+    eigenvalues: typeof m.eigenvalues;
+    eigenvectors: typeof m.eigenvectors;
     parse: typeof m.parse;
 }

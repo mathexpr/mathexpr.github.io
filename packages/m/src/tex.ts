@@ -5,6 +5,7 @@ import { parse } from "./parser.ts";
 
 export function texAtom(v: string): string {
   if (v === "pi") return "\\pi";
+  if (v === "lambda") return "\\lambda";
   if (/^[a-zA-Z]$/.test(v)) return v;
   // composite atoms carry their structure in the name; render it as math,
   // never as \\mathrm{...} with raw parentheses/carets inside.

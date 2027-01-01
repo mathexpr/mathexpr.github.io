@@ -23,6 +23,13 @@ import { resetBudget } from "./budget.ts";
 import { toPoly } from "./convert.ts";
 import { evaluate as evaluatePods, type CasResult } from "./evaluate.ts";
 import { factorTex } from "./factor.ts";
+import {
+  eigen as eigenMatrix,
+  parseMatrix,
+  type EigenPair,
+  type EigenResult,
+  type EigenValue,
+} from "./matrix.ts";
 import { parse } from "./parser.ts";
 import { astDerivative, simplifyAst } from "./symbolic.ts";
 import { astTex } from "./tex.ts";
@@ -87,6 +94,30 @@ export class m {
     return `${toPoly(parse(input)).integral(variable).toString()} + C`;
   }
 
+  /**
+   * Eigenvalues and eigenvectors of a matrix input such as
+   * "[[2,1],[1,2]]": exact expressions (TeX and text) with algebraic
+   * multiplicities, the characteristic polynomial, and one
+   * eigenvector per pair. Rational eigenvalues get an exact rational
+   * nullspace basis (free variable set to 1); irrational or complex
+   * ones an adjugate column with the eigenvalue substituted (not
+   * normalized). Throws CasError on a malformed matrix.
+   */
+  static eigen(input: string): EigenResult {
+    resetBudget();
+    return eigenMatrix(parseMatrix(input));
+  }
+
+  /** Eigenvalues only, e.g. m.eigenvalues("[[2,1],[1,2]]") -> 3 and 1. */
+  static eigenvalues(input: string): EigenValue[] {
+    return m.eigen(input).eigenvalues;
+  }
+
+  /** Eigenvalue/eigenvector pairs only. */
+  static eigenvectors(input: string): EigenPair[] {
+    return m.eigen(input).pairs;
+  }
+
   /** Parse M language input text into its AST. Throws CasError on bad input. */
   static parse(input: string): Ast {
     return parse(input);
@@ -99,5 +130,8 @@ export class m {
   factor = m.factor;
   differentiate = m.differentiate;
   integrate = m.integrate;
+  eigen = m.eigen;
+  eigenvalues = m.eigenvalues;
+  eigenvectors = m.eigenvectors;
   parse = m.parse;
 }

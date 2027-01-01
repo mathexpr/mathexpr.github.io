@@ -290,6 +290,8 @@ function decimalToRat(text) {
 function texAtom(v) {
   if (v === "pi")
     return "\\pi";
+  if (v === "lambda")
+    return "\\lambda";
   if (/^[a-zA-Z]$/.test(v))
     return v;
   try {
@@ -1260,36 +1262,6 @@ function factorialDigits(n) {
   return { firstDigits, numberLength: intPart + 1n };
 }
 
-// packages/m/dist/pods.js
-function derivativePod(v, exprTex, exprText, resultTex, resultText) {
-  return {
-    title: `Derivative (d/d${v})`,
-    tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
-    text: `d/d${v} (${exprText}) = ${resultText}`
-  };
-}
-function integralPod(v, exprTex, exprText, resultTex, resultText) {
-  return {
-    title: `Indefinite integral (d${v})`,
-    tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
-    text: `integral (${exprText}) d${v} = ${resultText} + C`
-  };
-}
-function freeVariables(a, out = new Set) {
-  if (a.t === "var") {
-    if (a.name !== "pi" && a.name !== "e")
-      out.add(a.name);
-  } else if (a.t === "call") {
-    freeVariables(a.a, out);
-    a.args?.forEach((x) => freeVariables(x, out));
-  } else if (a.t !== "num") {
-    freeVariables(a.a, out);
-    if ("b" in a)
-      freeVariables(a.b, out);
-  }
-  return out;
-}
-
 // packages/m/dist/symbolic.js
 function quadraticRoots(p, v) {
   if (p.degree() !== 2)
@@ -1514,7 +1486,9 @@ var factorText = (p) => p.terms.size > 1 ? `(${p.toString()})` : p.toString();
 function ratioTex(num, den) {
   if (num.isZero())
     return "0";
-  const dc = den.constantValue();
+  const nc = num.constantValue(), dc = den.constantValue();
+  if (nc !== null && dc !== null)
+    return nc.div(dc).tex();
   if (dc !== null) {
     if (dc.isOne())
       return num.tex();
@@ -1522,85 +1496,96 @@ function ratioTex(num, den) {
       return num.neg().tex();
     return dc.sign() < 0 ? `\\frac{${num.neg().tex()}}{${dc.neg().tex()}}` : `\\frac{${num.tex()}}{${dc.tex()}}`;
   }
+  if (den.tex() === "1")
+    return num.tex();
   return `\\frac{${num.tex()}}{${den.tex()}}`;
 }
 function ratioText(num, den) {
   if (num.isZero())
     return "0";
-  const dc = den.constantValue();
+  const nc = num.constantValue(), dc = den.constantValue();
+  if (nc !== null && dc !== null)
+    return nc.div(dc).toString();
   if (dc !== null) {
     if (dc.isOne())
       return num.toString();
     if (dc.n === -1n && dc.d === 1n)
       return num.neg().toString();
-    return dc.sign() < 0 ? `${factorText(num.neg())}/${dc.neg().toString()}` : `${factorText(num)}/${dc.toString()}`;
+    return dc.sign() < 0 ? `(${num.neg().toString()})/(${dc.neg().toString()})` : `(${num.toString()})/(${dc.toString()})`;
   }
-  return `${factorText(num)}/${factorText(den)}`;
+  if (den.toString() === "1")
+    return num.toString();
+  return `(${num.toString()})/(${den.toString()})`;
 }
-function cardanoSymbolic(v, a, b, c, d, vars) {
-  const name = (base) => vars.includes(base) ? { tex: `${base}_{1}`, text: `${base}_1` } : { tex: base, text: base };
-  const p = name("p"), q = name("q"), u = name("u"), w = name("v");
+function cubicRootExpressions(a, b, c, d) {
+  const P = a.mul(c).scale(Rat.of(3)).sub(b.mul(b));
+  const Q = b.pow(3).scale(Rat.of(2)).sub(a.mul(b).mul(c).scale(Rat.of(9))).add(a.pow(2).mul(d).scale(Rat.of(27)));
+  const shiftTex = b.isZero() ? "" : `${ratioTex(b.neg(), a.scale(Rat.of(3)))} + `;
+  const shiftText = b.isZero() ? "" : `${ratioText(b.neg(), a.scale(Rat.of(3)))} + `;
+  const omegaTex = `\\frac{-1 + \\sqrt{-3}}{2}`;
+  const omega2Tex = `\\frac{-1 - \\sqrt{-3}}{2}`;
+  const omegaText = `((-1 + sqrt(-3))/2)`;
+  const omega2Text = `((-1 - sqrt(-3))/2)`;
+  const finish = (rootsTex, rootsText) => rootsTex.map((tex, i) => ({ tex, text: rootsText[i], multiplicity: 1 }));
+  if (P.isZero() && Q.isZero()) {
+    const rootTex = b.isZero() ? "0" : ratioTex(b.neg(), a.scale(Rat.of(3)));
+    const rootText = b.isZero() ? "0" : ratioText(b.neg(), a.scale(Rat.of(3)));
+    return [{ tex: rootTex, text: rootText, multiplicity: 3 }];
+  }
+  if (P.isZero()) {
+    const baseTex = `\\sqrt[3]{${ratioTex(Q.neg(), a.pow(3).scale(Rat.of(27)))}}`;
+    const baseText = `cubert(${ratioText(Q.neg(), a.pow(3).scale(Rat.of(27)))})`;
+    return finish([
+      `${shiftTex}${baseTex}`,
+      `${shiftTex}${omegaTex}\\left(${baseTex}\\right)`,
+      `${shiftTex}${omega2Tex}\\left(${baseTex}\\right)`
+    ], [
+      `${shiftText}${baseText}`,
+      `${shiftText}${omegaText}*(${baseText})`,
+      `${shiftText}${omega2Text}*(${baseText})`
+    ]);
+  }
+  const halfTex = ratioTex(Q.neg(), a.pow(3).scale(Rat.of(54)));
+  const halfText = ratioText(Q.neg(), a.pow(3).scale(Rat.of(54)));
+  const discNum = Q.mul(Q).add(P.pow(3).scale(Rat.of(4)));
+  if (discNum.isZero()) {
+    const uTex = `\\sqrt[3]{${halfTex}}`;
+    const uText = `cubert(${halfText})`;
+    return [
+      { tex: `${shiftTex}2${uTex}`, text: `${shiftText}2*(${uText})`, multiplicity: 1 },
+      { tex: `${shiftTex}-${uTex}`, text: `${shiftText}-(${uText})`, multiplicity: 2 }
+    ];
+  }
+  const pTex = ratioTex(P, a.pow(2).scale(Rat.of(9)));
+  const pText = ratioText(P, a.pow(2).scale(Rat.of(9)));
+  const discTex = `\\left(${halfTex}\\right)^{2} + \\left(${pTex}\\right)^{3}`;
+  const discText = `(${halfText})^2 + (${pText})^3`;
+  const uTex = `\\sqrt[3]{${halfTex} + \\sqrt{${discTex}}}`;
+  const wTex = `\\sqrt[3]{${halfTex} - \\sqrt{${discTex}}}`;
+  const uText = `cubert(${halfText} + sqrt(${discText}))`;
+  const wText = `cubert(${halfText} - sqrt(${discText}))`;
+  return finish([
+    `${shiftTex}${uTex} + ${wTex}`,
+    `${shiftTex}${omegaTex}\\left(${uTex}\\right) + ${omega2Tex}\\left(${wTex}\\right)`,
+    `${shiftTex}${omega2Tex}\\left(${uTex}\\right) + ${omegaTex}\\left(${wTex}\\right)`
+  ], [
+    `${shiftText}${uText} + ${wText}`,
+    `${shiftText}${omegaText}*(${uText}) + ${omega2Text}*(${wText})`,
+    `${shiftText}${omega2Text}*(${uText}) + ${omegaText}*(${wText})`
+  ]);
+}
+function cardanoExpanded(v, a, b, c, d) {
   const note = a.constantValue() !== null ? { tex: "", text: "" } : {
     tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
     text: ` (assuming ${a.toString()} != 0)`
   };
-  const tex = [
-    `\\alpha = ${ratioTex(b, a)},\\quad \\beta = ${ratioTex(c, a)},\\quad \\gamma = ${ratioTex(d, a)}${note.tex}`,
-    `${p.tex} = \\beta - \\frac{\\alpha^{2}}{3},\\quad ${q.tex} = \\frac{2\\alpha^{3}}{27} - \\frac{\\alpha\\beta}{3} + \\gamma,\\quad \\Delta = \\left(\\frac{${q.tex}}{2}\\right)^{2} + \\left(\\frac{${p.tex}}{3}\\right)^{3}`,
-    `${u.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} + \\sqrt{\\Delta}},\\quad ${w.tex} = \\sqrt[3]{-\\frac{${q.tex}}{2} - \\sqrt{\\Delta}} \\quad \\left(${u.tex}${w.tex} = -\\frac{${p.tex}}{3}\\right)`,
-    `${v} = ${u.tex} + ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega ${u.tex} + \\omega^{2} ${w.tex} - \\frac{\\alpha}{3},\\quad ${v} = \\omega^{2} ${u.tex} + \\omega ${w.tex} - \\frac{\\alpha}{3}`,
-    `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`
-  ].join(" \\\\ ");
-  const text = [
-    `alpha = ${ratioText(b, a)}, beta = ${ratioText(c, a)}, gamma = ${ratioText(d, a)}${note.text}`,
-    `${p.text} = beta - alpha^2/3, ${q.text} = 2alpha^3/27 - alpha*beta/3 + gamma, Delta = (${q.text}/2)^2 + (${p.text}/3)^3`,
-    `${u.text} = cubert(-${q.text}/2 + sqrt(Delta)), ${w.text} = cubert(-${q.text}/2 - sqrt(Delta)) (${u.text}*${w.text} = -${p.text}/3)`,
-    `${v} = ${u.text} + ${w.text} - alpha/3, ${v} = omega*${u.text} + omega^2*${w.text} - alpha/3, ${v} = omega^2*${u.text} + omega*${w.text} - alpha/3`,
-    `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`
-  ].join("; ");
-  return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
-}
-function cardanoNumeric(v, coeffs) {
-  const [d, c, b, a] = coeffs;
-  const A = b.div(a), B = c.div(a), C = d.div(a);
-  const p = B.sub(A.mul(A).div(Rat.of(3)));
-  const q = A.pow(3).mul(Rat.of(2)).div(Rat.of(27)).sub(A.mul(B).div(Rat.of(3))).add(C);
-  const delta = q.div(Rat.of(2)).pow(2).add(p.div(Rat.of(3)).pow(3));
-  const shift = A.div(Rat.of(3)).neg();
-  const shiftTex = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift.tex()}` : ` - ${shift.neg().tex()}`;
-  const shiftText = shift.isZero() ? "" : shift.sign() > 0 ? ` + ${shift}` : ` - ${shift.neg()}`;
-  const omegaTex = `\\omega = e^{2\\pi i/3} = \\frac{-1 + \\sqrt{-3}}{2}`;
-  const omegaText = `omega = e^(2pi i/3) = (-1 + sqrt(-3))/2`;
-  if (p.isZero()) {
-    const rootTex = `\\sqrt[3]{${q.neg().tex()}}`;
-    const rootText = `cubert(${q.neg()})`;
-    return {
-      tex: `\\begin{aligned}${v} = ${rootTex}${shiftTex},\\quad ${v} = \\omega ${rootTex}${shiftTex},\\quad ${v} = \\omega^{2} ${rootTex}${shiftTex} \\\\ ${omegaTex}\\end{aligned}`,
-      text: `${v} = ${rootText}${shiftText}, ${v} = omega*${rootText}${shiftText}, ${v} = omega^2*${rootText}${shiftText}; ${omegaText}`
-    };
-  }
-  const halfQ = q.div(Rat.of(2));
-  if (delta.isZero()) {
-    const uTex = `\\sqrt[3]{${halfQ.neg().tex()}}`;
-    const uText = `cubert(${halfQ.neg()})`;
-    return {
-      tex: `\\begin{aligned}u = ${uTex} \\\\ ${v} = 2u${shiftTex},\\quad ${v} = -u${shiftTex} \\text{ (double root)}\\end{aligned}`,
-      text: `u = ${uText}; ${v} = 2u${shiftText}, ${v} = -u${shiftText} (double root)`
-    };
-  }
-  const tex = [
-    `p = ${p.tex()},\\quad q = ${q.tex()},\\quad \\Delta = ${delta.tex()}`,
-    `u = \\sqrt[3]{${halfQ.neg().tex()} + \\sqrt{${delta.tex()}}},\\quad v = \\sqrt[3]{${halfQ.neg().tex()} - \\sqrt{${delta.tex()}}} \\quad \\left(uv = -\\frac{p}{3}\\right)`,
-    `${v} = u + v${shiftTex},\\quad ${v} = \\omega u + \\omega^{2} v${shiftTex},\\quad ${v} = \\omega^{2} u + \\omega v${shiftTex}`,
-    omegaTex
-  ].join(" \\\\ ");
-  const text = [
-    `p = ${p}, q = ${q}, Delta = ${delta}`,
-    `u = cubert(${halfQ.neg()} + sqrt(${delta})), v = cubert(${halfQ.neg()} - sqrt(${delta})) (u*v = -p/3)`,
-    `${v} = u + v${shiftText}, ${v} = omega*u + omega^2*v${shiftText}, ${v} = omega^2*u + omega*v${shiftText}`,
-    omegaText
-  ].join("; ");
-  return { tex: `\\begin{aligned}${tex}\\end{aligned}`, text };
+  const roots = cubicRootExpressions(a, b, c, d);
+  const multTex = (m) => m === 2 ? " \\text{ (double root)}" : m === 3 ? " \\text{ (triple root)}" : "";
+  const multText = (m) => m === 2 ? " (double root)" : m === 3 ? " (triple root)" : "";
+  return {
+    tex: roots.map((r) => `${v} = ${r.tex}${multTex(r.multiplicity)}`).join(",\\quad ") + note.tex,
+    text: roots.map((r) => `${v} = ${r.text}${multText(r.multiplicity)}`).join(", ") + note.text
+  };
 }
 function numericRoots(coeffsIn, v) {
   let coeffs = [...coeffsIn];
@@ -1643,7 +1628,8 @@ function numericRoots(coeffsIn, v) {
     if (roots)
       parts.push({ tex: roots, text: roots });
   } else if (remDeg === 3) {
-    const cardano = cardanoNumeric(v, coeffs);
+    const [nd, nc, nb, na] = coeffs;
+    const cardano = cardanoExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd));
     if (!parts.length)
       return { ...cardano, complete: true };
     return {
@@ -1730,7 +1716,7 @@ function symbolicSolve(diff) {
       const [na, nb, nc, nd] = numeric;
       return numericRoots([nd, nc, nb, na], unknown);
     }
-    return cardanoSymbolic(unknown, a, b, c, d, vars);
+    return cardanoExpanded(unknown, a, b, c, d);
   }
   if (deg >= 4) {
     const coeffs = [];
@@ -1749,6 +1735,497 @@ function symbolicSolve(diff) {
     return { tex: `\\text{${note}}`, text: note };
   }
   return null;
+}
+
+// packages/m/dist/matrix.js
+var cx = (re, im = 0) => ({ re, im });
+var cxAdd = (x, y) => cx(x.re + y.re, x.im + y.im);
+var cxMul = (x, y) => cx(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
+var cxScale = (x, k) => cx(x.re * k, x.im * k);
+function cxSqrt(x) {
+  const r = Math.hypot(x.re, x.im);
+  const u = Math.sqrt((r + x.re) / 2);
+  const v = Math.sqrt(Math.max(0, (r - x.re) / 2));
+  return cx(u, x.im < 0 ? -v : v);
+}
+function cxCubert(x) {
+  if (x.im === 0)
+    return cx(Math.cbrt(x.re));
+  const r = Math.hypot(x.re, x.im) ** (1 / 3);
+  const t = Math.atan2(x.im, x.re) / 3;
+  return cx(r * Math.cos(t), r * Math.sin(t));
+}
+function splitTop(s) {
+  const parts = [];
+  let depth = 0, cur = "";
+  for (const ch of s) {
+    if (ch === "(" || ch === "[")
+      depth++;
+    if (ch === ")" || ch === "]")
+      depth--;
+    if (ch === "," && depth === 0) {
+      parts.push(cur);
+      cur = "";
+    } else
+      cur += ch;
+  }
+  parts.push(cur);
+  return parts;
+}
+function parseMatrix(input) {
+  const body = input.trim();
+  if (!body.startsWith("[[") || !body.endsWith("]]"))
+    throw new CasError("matrix input looks like [[1,2],[3,4]]");
+  const rows = splitTop(body.slice(1, -1)).map((row) => {
+    const r = row.trim();
+    if (!r.startsWith("[") || !r.endsWith("]"))
+      throw new CasError("matrix input looks like [[1,2],[3,4]]");
+    return splitTop(r.slice(1, -1)).map((e) => toPoly(parse(e.trim())));
+  });
+  const n = rows.length;
+  if (rows.some((r) => r.length !== n) || n > 4)
+    throw new CasError("matrix must be square, at most 4x4");
+  return rows;
+}
+function matrixDeterminant(m) {
+  if (m.length === 1)
+    return m[0][0];
+  let acc = Poly.zero();
+  for (let j = 0;j < m.length; j++) {
+    tick();
+    const minor = m.slice(1).map((r) => r.filter((_, k) => k !== j));
+    const term = m[0][j].mul(matrixDeterminant(minor));
+    acc = j % 2 ? acc.sub(term) : acc.add(term);
+  }
+  return acc;
+}
+function characteristicPolynomial(rows) {
+  const lambda = Poly.variable("lambda");
+  return matrixDeterminant(rows.map((row, i) => row.map((e, j) => i === j ? lambda.sub(e) : e.neg())));
+}
+function polyTex(p) {
+  return p.tex();
+}
+function texMatrix(rows) {
+  return `\\begin{pmatrix}${rows.map((r) => r.map((e) => e.tex).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
+}
+function nullspaceBasis(mat) {
+  const rows = mat.map((r) => [...r]);
+  const n = rows[0]?.length ?? 0;
+  const pivotCols = [];
+  let r = 0;
+  for (let col = 0;col < n && r < rows.length; col++) {
+    let piv = r;
+    while (piv < rows.length && rows[piv][col].isZero())
+      piv++;
+    if (piv === rows.length)
+      continue;
+    [rows[r], rows[piv]] = [rows[piv], rows[r]];
+    const pv = rows[r][col];
+    rows[r] = rows[r].map((x) => x.div(pv));
+    for (let i = 0;i < rows.length; i++) {
+      if (i === r || rows[i][col].isZero())
+        continue;
+      const f = rows[i][col];
+      rows[i] = rows[i].map((x, j) => x.sub(f.mul(rows[r][j])));
+    }
+    pivotCols.push(col);
+    r++;
+  }
+  const free = [...Array(n).keys()].filter((c) => !pivotCols.includes(c));
+  return free.map((f) => {
+    const v = Array.from({ length: n }, () => R0);
+    v[f] = R1;
+    pivotCols.forEach((pc, i) => {
+      v[pc] = rows[i][f].neg();
+    });
+    return v;
+  });
+}
+function sqrtRatParts(r) {
+  let rest = r.n * r.d, extracted = 1n;
+  for (let i = 2n;i * i <= rest && i <= 1000000n; i += i === 2n ? 1n : 2n) {
+    tick();
+    while (rest % (i * i) === 0n) {
+      rest /= i * i;
+      extracted *= i;
+    }
+  }
+  return { coeff: new Rat(extracted, r.d), radicand: rest };
+}
+function numericEigenvalues(coeffsIn) {
+  let coeffs = [...coeffsIn];
+  const out = [];
+  while (coeffs.length > 1) {
+    const root = findRationalRoot(coeffs);
+    if (root === null)
+      break;
+    const deg = coeffs.length - 1;
+    const next = Array.from({ length: deg }, () => R0);
+    let carry = R0;
+    for (let i = deg;i >= 1; i--) {
+      carry = coeffs[i].add(carry.mul(root));
+      next[i - 1] = carry;
+    }
+    coeffs = next;
+    const ex = out.find((e) => e.rational?.n === root.n && e.rational?.d === root.d);
+    if (ex)
+      ex.multiplicity++;
+    else
+      out.push({
+        tex: root.tex(),
+        text: root.toString(),
+        multiplicity: 1,
+        value: cx(root.toNumber()),
+        rational: root
+      });
+  }
+  const remDeg = coeffs.length - 1;
+  if (remDeg === 1) {
+    const root = coeffs[0].neg().div(coeffs[1]);
+    out.push({
+      tex: root.tex(),
+      text: root.toString(),
+      multiplicity: 1,
+      value: cx(root.toNumber()),
+      rational: root
+    });
+  } else if (remDeg === 2) {
+    const [c, b, a] = coeffs;
+    const disc = b.mul(b).sub(a.mul(c).mul(Rat.of(4)));
+    const twoA = a.mul(Rat.of(2));
+    const negB = b.neg();
+    if (disc.isZero()) {
+      const root = negB.div(twoA);
+      out.push({
+        tex: root.tex(),
+        text: root.toString(),
+        multiplicity: 2,
+        value: cx(root.toNumber()),
+        rational: root
+      });
+    } else {
+      const { coeff: k, radicand } = sqrtRatParts(disc.sign() < 0 ? disc.neg() : disc);
+      const imag = disc.sign() < 0;
+      const sqrtTex = radicand === 1n ? "" : `\\sqrt{${radicand}}`;
+      const termTex = `${k.isOne() && (sqrtTex || imag) ? "" : k.tex()}${imag ? "i" : ""}${sqrtTex}`;
+      const termText = `${k.isOne() && (radicand !== 1n || imag) ? "" : k.toString()}${imag ? "i" : ""}${radicand === 1n ? "" : `${k.isOne() && !imag ? "" : "*"}sqrt(${radicand})`}`;
+      const s = cxSqrt(cx(disc.toNumber()));
+      for (const sign of [1, -1]) {
+        if (negB.isZero()) {
+          const coeff = k.div(twoA);
+          const coeffAbs = coeff.sign() < 0 ? coeff.neg() : coeff;
+          const bodyTex = `${coeffAbs.isOne() && (sqrtTex || imag) ? "" : coeffAbs.tex()}${imag ? "i" : ""}${sqrtTex}`;
+          const bodyText = `${coeffAbs.isOne() && (radicand !== 1n || imag) ? "" : coeffAbs.toString()}${imag ? "i" : ""}${radicand === 1n ? "" : `${coeffAbs.isOne() && !imag ? "" : "*"}sqrt(${radicand})`}`;
+          const signed = sign * coeff.sign() < 0;
+          out.push({
+            tex: signed ? `-${bodyTex}` : bodyTex,
+            text: signed ? `-${bodyText}` : bodyText,
+            multiplicity: 1,
+            value: cxScale(cxAdd(cx(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
+            rational: null
+          });
+          continue;
+        }
+        const numTex = `${negB.tex()} ${sign > 0 ? "+" : "-"} ${termTex}`;
+        const numText = `${negB} ${sign > 0 ? "+" : "-"} ${termText}`;
+        out.push({
+          tex: twoA.isOne() ? numTex : `\\frac{${numTex}}{${twoA.tex()}}`,
+          text: twoA.isOne() ? numText : `(${numText})/(${twoA})`,
+          multiplicity: 1,
+          value: cxScale(cxAdd(cx(negB.toNumber()), cxScale(s, sign)), 1 / twoA.toNumber()),
+          rational: null
+        });
+      }
+    }
+  } else if (remDeg === 3) {
+    const [d, c, b, a] = coeffs;
+    const exprs = cubicRootExpressions(Poly.constant(a), Poly.constant(b), Poly.constant(c), Poly.constant(d));
+    const A = b.div(a).toNumber(), B = c.div(a).toNumber(), C = d.div(a).toNumber();
+    const p = B - A * A / 3;
+    const q = 2 * A ** 3 / 27 - A * B / 3 + C;
+    const delta = (q / 2) ** 2 + (p / 3) ** 3;
+    const shift = -A / 3;
+    let values;
+    if (p === 0) {
+      const base = cxCubert(cx(-q));
+      const omega = cx(-1 / 2, Math.sqrt(3) / 2);
+      values = [base, cxMul(omega, base), cxMul(cxMul(omega, omega), base)].map((y) => cxAdd(cx(shift), y));
+    } else if (delta === 0) {
+      const u = Math.cbrt(-q / 2);
+      values = [cx(shift + 2 * u), cx(shift - u)];
+    } else {
+      const sq = cxSqrt(cx(delta));
+      const u = cxCubert(cxAdd(cx(-q / 2), sq));
+      const w = cxCubert(cxAdd(cx(-q / 2), cxScale(sq, -1)));
+      const omega = cx(-1 / 2, Math.sqrt(3) / 2);
+      const omega2 = cxMul(omega, omega);
+      values = [
+        cxAdd(u, w),
+        cxAdd(cxMul(omega, u), cxMul(omega2, w)),
+        cxAdd(cxMul(omega2, u), cxMul(omega, w))
+      ].map((y) => cxAdd(cx(shift), y));
+    }
+    exprs.forEach((e, i) => {
+      out.push({ ...e, value: values[i], rational: null });
+    });
+  }
+  return out;
+}
+function substituteLambda(p, ev) {
+  const terms = p.sortedTerms();
+  if (!terms.length)
+    return { tex: "0", text: "0" };
+  const partsTex = [];
+  const partsText = [];
+  for (const [k, coeff] of terms) {
+    const e = parseKey(k).get("lambda") ?? 0;
+    const neg = coeff.sign() < 0;
+    const abs = neg ? coeff.neg() : coeff;
+    const rest = parseKey(k);
+    rest.delete("lambda");
+    const restPoly = new Poly;
+    restPoly.terms.set(monoKey(rest), abs);
+    const restTex = rest.size ? restPoly.tex() : "";
+    const restText = rest.size ? restPoly.toString() : "";
+    let bodyTex, bodyText;
+    if (e === 0) {
+      bodyTex = rest.size ? restTex : abs.tex();
+      bodyText = rest.size ? restText : abs.toString();
+    } else {
+      const powTex = e === 1 ? `\\left(${ev.tex}\\right)` : `\\left(${ev.tex}\\right)^{${e}}`;
+      const powText = e === 1 ? `(${ev.text})` : `(${ev.text})^${e}`;
+      bodyTex = rest.size ? `${restTex}${powTex}` : abs.isOne() ? powTex : `${abs.tex()}${powTex}`;
+      bodyText = rest.size ? `${restText}*${powText}` : abs.isOne() ? powText : `${abs}*${powText}`;
+    }
+    partsTex.push(partsTex.length === 0 ? neg ? `-${bodyTex}` : bodyTex : neg ? `- ${bodyTex}` : `+ ${bodyTex}`);
+    partsText.push(partsText.length === 0 ? neg ? `-${bodyText}` : bodyText : neg ? `- ${bodyText}` : `+ ${bodyText}`);
+  }
+  return { tex: partsTex.join(" "), text: partsText.join(" ") };
+}
+function evalLambdaPoly(p, value) {
+  let acc = cx(0);
+  for (const [k, coeff] of p.terms) {
+    const e = parseKey(k).get("lambda") ?? 0;
+    let term = cx(coeff.toNumber());
+    for (let i = 0;i < e; i++)
+      term = cxMul(term, value);
+    acc = cxAdd(acc, term);
+  }
+  return acc;
+}
+function adjugate(rows) {
+  const lambda = Poly.variable("lambda");
+  const m = rows.map((row, i) => row.map((e, j) => i === j ? e.sub(lambda) : e));
+  return m.map((_, i) => m.map((__, j) => {
+    const minor = m.filter((_, r) => r !== j).map((row) => row.filter((_, c) => c !== i));
+    const det = minor.length ? matrixDeterminant(minor) : Poly.constant(R1);
+    return (i + j) % 2 ? det.neg() : det;
+  }));
+}
+function numericEigen(rows) {
+  const n = rows.length;
+  const charPoly = characteristicPolynomial(rows);
+  const coeffs = Array.from({ length: n + 1 }, () => R0);
+  for (const [k, c] of charPoly.terms)
+    coeffs[parseKey(k).get("lambda") ?? 0] = c;
+  const values = numericEigenvalues(coeffs);
+  const numeric = rows.map((row) => row.map((e) => e.constantValue()));
+  const adj = adjugate(rows);
+  const pairs = [];
+  for (const ev of values) {
+    const eigenvalue = {
+      tex: ev.tex,
+      text: ev.text,
+      multiplicity: ev.multiplicity,
+      approx: ev.value
+    };
+    if (ev.rational !== null) {
+      const shifted = numeric.map((row, i) => row.map((e, j) => i === j ? e.sub(ev.rational) : e));
+      const basis = nullspaceBasis(shifted);
+      for (const v of basis) {
+        pairs.push({
+          eigenvalue,
+          eigenvector: {
+            tex: texMatrix(v.map((x) => [{ tex: x.tex() }])),
+            text: `[${v.map((x) => x.toString()).join(", ")}]`,
+            approx: v.map((x) => ({ re: x.toNumber(), im: 0 }))
+          },
+          note: "free variable set to 1"
+        });
+      }
+      if (basis.length < ev.multiplicity && pairs.length)
+        pairs[pairs.length - 1].note = `free variable set to 1; geometric multiplicity ${basis.length} < algebraic ` + `multiplicity ${ev.multiplicity} (defective, not diagonalizable)`;
+    } else {
+      let best = 0, bestNorm = -1;
+      for (let col = 0;col < n; col++) {
+        let norm = 0;
+        for (let i = 0;i < n; i++) {
+          const z = evalLambdaPoly(adj[i][col], ev.value);
+          norm += z.re * z.re + z.im * z.im;
+        }
+        if (norm > bestNorm) {
+          bestNorm = norm;
+          best = col;
+        }
+      }
+      const vector = adj.map((row) => substituteLambda(row[best], eigenvalue));
+      pairs.push({
+        eigenvalue,
+        eigenvector: {
+          tex: texMatrix(vector.map((x) => [{ tex: x.tex }])),
+          text: `[${vector.map((x) => x.text).join(", ")}]`,
+          approx: adj.map((row) => evalLambdaPoly(row[best], ev.value))
+        },
+        note: "adjugate column, not normalized"
+      });
+    }
+  }
+  return {
+    characteristicPolynomial: { tex: polyTex(charPoly), text: charPoly.toString() },
+    eigenvalues: values.map(({ tex, text, multiplicity, value }) => ({
+      tex,
+      text,
+      multiplicity,
+      approx: value
+    })),
+    pairs
+  };
+}
+function symbolicEigen(rows) {
+  const n = rows.length;
+  const charPoly = characteristicPolynomial(rows);
+  const result = {
+    characteristicPolynomial: { tex: polyTex(charPoly), text: charPoly.toString() },
+    eigenvalues: [],
+    pairs: []
+  };
+  if (n === 1) {
+    const e = rows[0][0];
+    const eigenvalue = { tex: e.tex(), text: e.toString(), multiplicity: 1 };
+    result.eigenvalues = [eigenvalue];
+    result.pairs = [{ eigenvalue, eigenvector: { tex: texMatrix([[{ tex: "1" }]]), text: "[1]" } }];
+    return result;
+  }
+  if (n === 2) {
+    const [[a, b], [c, d]] = rows;
+    const trace = a.add(d);
+    const disc = a.sub(d).pow(2).add(b.mul(c).scale(Rat.of(4)));
+    const adj = adjugate(rows);
+    if (disc.isZero()) {
+      const eigenvalue = {
+        tex: `\\frac{${trace.tex()}}{2}`,
+        text: `(${trace.toString()})/2`,
+        multiplicity: 2
+      };
+      const vector = adj.map((row) => substituteLambda(row[0], eigenvalue));
+      result.eigenvalues = [eigenvalue];
+      result.pairs = [
+        {
+          eigenvalue,
+          eigenvector: {
+            tex: texMatrix(vector.map((x) => [{ tex: x.tex }])),
+            text: `[${vector.map((x) => x.text).join(", ")}]`
+          },
+          note: "adjugate column, not normalized; if it is the zero vector the matrix is a " + "scalar multiple of the identity or defective (geometric multiplicity 1)"
+        }
+      ];
+      return result;
+    }
+    for (const sign of [1, -1]) {
+      const eigenvalue = {
+        tex: `\\frac{${trace.tex()} ${sign > 0 ? "+" : "-"} \\sqrt{${disc.tex()}}}{2}`,
+        text: `((${trace.toString()}) ${sign > 0 ? "+" : "-"} sqrt(${disc.toString()}))/2`,
+        multiplicity: 1
+      };
+      const vector = adj.map((row) => substituteLambda(row[0], eigenvalue));
+      result.eigenvalues.push(eigenvalue);
+      result.pairs.push({
+        eigenvalue,
+        eigenvector: {
+          tex: texMatrix(vector.map((x) => [{ tex: x.tex }])),
+          text: `[${vector.map((x) => x.text).join(", ")}]`
+        },
+        note: "adjugate column, not normalized; if it is the zero vector, use the other " + "adjugate column instead"
+      });
+    }
+    return result;
+  }
+  if (n === 3) {
+    const coeff = (e) => {
+      const out = new Poly;
+      for (const [k, coeff] of charPoly.terms) {
+        const m = parseKey(k);
+        if ((m.get("lambda") ?? 0) !== e)
+          continue;
+        m.delete("lambda");
+        out.terms.set(monoKey(m), coeff);
+      }
+      return out;
+    };
+    const exprs = cubicRootExpressions(coeff(3), coeff(2), coeff(1), coeff(0));
+    result.eigenvalues = exprs.map((e) => ({
+      tex: e.tex,
+      text: e.text,
+      multiplicity: e.multiplicity
+    }));
+    result.pairs = result.eigenvalues.map((eigenvalue) => ({
+      eigenvalue,
+      eigenvector: null,
+      note: "eigenvector not written out for a symbolic 3x3 matrix"
+    }));
+    return result;
+  }
+  result.note = "eigenvalues and eigenvectors are not implemented for 4x4 matrices";
+  return result;
+}
+function eigen(rows) {
+  const n = rows.length;
+  if (n > 4 || rows.some((r) => r.length !== n))
+    throw new CasError("matrix must be square, at most 4x4");
+  const numeric = rows.every((row) => row.every((e) => e.constantValue() !== null));
+  if (numeric && n <= 3)
+    return numericEigen(rows);
+  if (numeric) {
+    const charPoly = characteristicPolynomial(rows);
+    return {
+      characteristicPolynomial: { tex: polyTex(charPoly), text: charPoly.toString() },
+      eigenvalues: [],
+      pairs: [],
+      note: "eigenvalues and eigenvectors are not implemented for 4x4 matrices"
+    };
+  }
+  return symbolicEigen(rows);
+}
+
+// packages/m/dist/pods.js
+function derivativePod(v, exprTex, exprText, resultTex, resultText) {
+  return {
+    title: `Derivative (d/d${v})`,
+    tex: `\\frac{d}{d${v}}\\left(${exprTex}\\right) = ${resultTex}`,
+    text: `d/d${v} (${exprText}) = ${resultText}`
+  };
+}
+function integralPod(v, exprTex, exprText, resultTex, resultText) {
+  return {
+    title: `Indefinite integral (d${v})`,
+    tex: `\\int \\left(${exprTex}\\right) \\, d${v} = ${resultTex} + C`,
+    text: `integral (${exprText}) d${v} = ${resultText} + C`
+  };
+}
+function freeVariables(a, out = new Set) {
+  if (a.t === "var") {
+    if (a.name !== "pi" && a.name !== "e")
+      out.add(a.name);
+  } else if (a.t === "call") {
+    freeVariables(a.a, out);
+    a.args?.forEach((x) => freeVariables(x, out));
+  } else if (a.t !== "num") {
+    freeVariables(a.a, out);
+    if ("b" in a)
+      freeVariables(a.b, out);
+  }
+  return out;
 }
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
@@ -7269,29 +7746,14 @@ function evaluateInner(input) {
         ]
       };
     }
-    const mat = /^\[\[(.+)\]\]$/.exec(input.trim());
-    if (mat) {
-      const rows = mat[1].split(/\]\s*,\s*\[/).map((r) => r.split(",").map((e) => toPoly(parse(e.trim()))));
+    if (input.trim().startsWith("[[")) {
+      const rows = parseMatrix(input);
       const n = rows.length;
-      if (rows.some((r) => r.length !== n) || n > 4)
-        throw new CasError("matrix must be square, at most 4x4");
       const texMat = (m) => `\\begin{pmatrix}${m.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
       const pods = [
         { title: "Input interpretation", tex: texMat(rows), text: input.trim() }
       ];
-      const det = (m) => {
-        if (m.length === 1)
-          return m[0][0];
-        let acc = Poly.zero();
-        for (let j = 0;j < m.length; j++) {
-          tick();
-          const minor = m.slice(1).map((r) => r.filter((_, k) => k !== j));
-          const term = m[0][j].mul(det(minor));
-          acc = j % 2 ? acc.sub(term) : acc.add(term);
-        }
-        return acc;
-      };
-      const d = det(rows);
+      const d = matrixDeterminant(rows);
       pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
       if (n === 2) {
         const [[a, b], [c, e]] = rows;
@@ -7303,8 +7765,28 @@ function evaluateInner(input) {
           ].map((r) => r.map((x) => x.scale(R1.div(dc))));
           pods.push({ title: "Inverse", tex: texMat(inv), text: "inverse matrix" });
         }
-        const trace = a.add(e);
-        pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+      }
+      const trace = rows.reduce((acc, row, i) => acc.add(row[i]), Poly.zero());
+      pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+      const eig = eigen(rows);
+      pods.push({
+        title: "Characteristic polynomial",
+        tex: eig.characteristicPolynomial.tex,
+        text: eig.characteristicPolynomial.text
+      });
+      if (eig.eigenvalues.length) {
+        pods.push({
+          title: "Eigenvalues",
+          tex: eig.eigenvalues.map((e, i) => `\\lambda_{${i + 1}} = ${e.tex}${e.multiplicity > 1 ? ` \\text{ (multiplicity ${e.multiplicity})}` : ""}`).join(",\\quad "),
+          text: eig.eigenvalues.map((e, i) => `lambda${i + 1} = ${e.text}${e.multiplicity > 1 ? ` (multiplicity ${e.multiplicity})` : ""}`).join(", ")
+        });
+        pods.push({
+          title: "Eigenvectors",
+          tex: eig.pairs.map((pair) => `\\lambda = ${pair.eigenvalue.tex}:\\quad ${pair.eigenvector?.tex ?? "\\text{not written out}"}`).join(" \\\\ "),
+          text: eig.pairs.map((pair) => `eigenvalue ${pair.eigenvalue.text}: ${pair.eigenvector?.text ?? "not written out"}` + (pair.note ? ` (${pair.note})` : "")).join("; ") + (eig.note ? `; ${eig.note}` : "")
+        });
+      } else if (eig.note) {
+        pods.push({ title: "Eigenvalues", tex: `\\text{${eig.note}}`, text: eig.note });
       }
       return { ok: true, pods };
     }
@@ -7584,7 +8066,7 @@ function evaluateInner(input) {
             coeffs[parseKey(k).get(vars[0]) ?? 0] = c;
           const roots = numericRoots(coeffs, vars[0]);
           pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
-          exactRational = !roots.tex.includes("\\sqrt") && !roots.tex.includes("\\omega");
+          exactRational = !roots.tex.includes("\\sqrt");
         }
         if (poly.degree() >= 3 && !exactRational) {
           const evalAt = (x) => {
@@ -7868,6 +8350,16 @@ class m {
     resetBudget();
     return `${toPoly(parse(input)).integral(variable).toString()} + C`;
   }
+  static eigen(input) {
+    resetBudget();
+    return eigen(parseMatrix(input));
+  }
+  static eigenvalues(input) {
+    return m.eigen(input).eigenvalues;
+  }
+  static eigenvectors(input) {
+    return m.eigen(input).pairs;
+  }
   static parse(input) {
     return parse(input);
   }
@@ -7876,6 +8368,9 @@ class m {
   factor = m.factor;
   differentiate = m.differentiate;
   integrate = m.integrate;
+  eigen = m.eigen;
+  eigenvalues = m.eigenvalues;
+  eigenvectors = m.eigenvectors;
   parse = m.parse;
 }
 // src/worker.ts

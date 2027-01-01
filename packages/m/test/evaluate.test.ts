@@ -152,6 +152,11 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(pod("[[1,2],[3,4]]", "Trace")!.text).toBe("5");
     expect(evaluate("[[1,2,3],[4,5,6]]").ok).toBe(false);
     expect(pod("[[x,1],[0,x]]", "Determinant")!.text).toBe("x^2");
+    expect(pod("[[2,1],[1,2]]", "Characteristic polynomial")!.text).toBe("lambda^2 - 4lambda + 3");
+    expect(pod("[[2,1],[1,2]]", "Eigenvalues")!.text).toBe("lambda1 = 1, lambda2 = 3");
+    expect(pod("[[2,1],[1,2]]", "Eigenvectors")!.text).toContain("eigenvalue 3: [1, 1]");
+    expect(pod("[[0,-1],[1,0]]", "Eigenvalues")!.text).toBe("lambda1 = i, lambda2 = -i");
+    expect(pod("[[a,b],[c,d]]", "Eigenvalues")!.text).toContain("sqrt(a^2 - 2ad + 4bc + d^2)");
   });
   test("linear systems via solve()", () => {
     expect(pod("solve(x+y=3, x-y=1)", "Results")!.text).toContain("x = 2");

@@ -4,6 +4,7 @@ import { CasError, resetBudget, tick } from "./budget.js";
 import { toPoly } from "./convert.js";
 import { factorTex, findRationalRoot } from "./factor.js";
 import { factorialDigits, factorialInfo, lastNonZeroDigitsOfFactorial } from "./factorial.js";
+import { eigen, matrixDeterminant, parseMatrix } from "./matrix.js";
 import { decimalToRat, parse } from "./parser.js";
 import { derivativePod, freeVariables, integralPod } from "./pods.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
@@ -95,31 +96,14 @@ function evaluateInner(input) {
                 ],
             };
         }
-        const mat = /^\[\[(.+)\]\]$/.exec(input.trim());
-        if (mat) {
-            const rows = mat[1]
-                .split(/\]\s*,\s*\[/)
-                .map((r) => r.split(",").map((e) => toPoly(parse(e.trim()))));
+        if (input.trim().startsWith("[[")) {
+            const rows = parseMatrix(input);
             const n = rows.length;
-            if (rows.some((r) => r.length !== n) || n > 4)
-                throw new CasError("matrix must be square, at most 4x4");
             const texMat = (m) => `\\begin{pmatrix}${m.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
             const pods = [
                 { title: "Input interpretation", tex: texMat(rows), text: input.trim() },
             ];
-            const det = (m) => {
-                if (m.length === 1)
-                    return m[0][0];
-                let acc = Poly.zero();
-                for (let j = 0; j < m.length; j++) {
-                    tick();
-                    const minor = m.slice(1).map((r) => r.filter((_, k) => k !== j));
-                    const term = m[0][j].mul(det(minor));
-                    acc = j % 2 ? acc.sub(term) : acc.add(term);
-                }
-                return acc;
-            };
-            const d = det(rows);
+            const d = matrixDeterminant(rows);
             pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
             if (n === 2) {
                 const [[a, b], [c, e]] = rows;
@@ -131,8 +115,38 @@ function evaluateInner(input) {
                     ].map((r) => r.map((x) => x.scale(R1.div(dc))));
                     pods.push({ title: "Inverse", tex: texMat(inv), text: "inverse matrix" });
                 }
-                const trace = a.add(e);
-                pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+            }
+            const trace = rows.reduce((acc, row, i) => acc.add(row[i]), Poly.zero());
+            pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+            const eig = eigen(rows);
+            pods.push({
+                title: "Characteristic polynomial",
+                tex: eig.characteristicPolynomial.tex,
+                text: eig.characteristicPolynomial.text,
+            });
+            if (eig.eigenvalues.length) {
+                pods.push({
+                    title: "Eigenvalues",
+                    tex: eig.eigenvalues
+                        .map((e, i) => `\\lambda_{${i + 1}} = ${e.tex}${e.multiplicity > 1 ? ` \\text{ (multiplicity ${e.multiplicity})}` : ""}`)
+                        .join(",\\quad "),
+                    text: eig.eigenvalues
+                        .map((e, i) => `lambda${i + 1} = ${e.text}${e.multiplicity > 1 ? ` (multiplicity ${e.multiplicity})` : ""}`)
+                        .join(", "),
+                });
+                pods.push({
+                    title: "Eigenvectors",
+                    tex: eig.pairs
+                        .map((pair) => `\\lambda = ${pair.eigenvalue.tex}:\\quad ${pair.eigenvector?.tex ?? "\\text{not written out}"}`)
+                        .join(" \\\\ "),
+                    text: eig.pairs
+                        .map((pair) => `eigenvalue ${pair.eigenvalue.text}: ${pair.eigenvector?.text ?? "not written out"}` +
+                        (pair.note ? ` (${pair.note})` : ""))
+                        .join("; ") + (eig.note ? `; ${eig.note}` : ""),
+                });
+            }
+            else if (eig.note) {
+                pods.push({ title: "Eigenvalues", tex: `\\text{${eig.note}}`, text: eig.note });
             }
             return { ok: true, pods };
         }
@@ -446,7 +460,7 @@ function evaluateInner(input) {
                         coeffs[parseKey(k).get(vars[0]) ?? 0] = c;
                     const roots = numericRoots(coeffs, vars[0]);
                     pods.push({ title: "Roots", tex: roots.tex, text: roots.text });
-                    exactRational = !roots.tex.includes("\\sqrt") && !roots.tex.includes("\\omega");
+                    exactRational = !roots.tex.includes("\\sqrt");
                 }
                 if (poly.degree() >= 3 && !exactRational) {
                     const evalAt = (x) => {

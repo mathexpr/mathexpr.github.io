@@ -21,6 +21,7 @@ import { resetBudget } from "./budget.js";
 import { toPoly } from "./convert.js";
 import { evaluate as evaluatePods } from "./evaluate.js";
 import { factorTex } from "./factor.js";
+import { eigen as eigenMatrix, parseMatrix, } from "./matrix.js";
 import { parse } from "./parser.js";
 import { astDerivative, simplifyAst } from "./symbolic.js";
 import { astTex } from "./tex.js";
@@ -80,6 +81,27 @@ export class m {
         resetBudget();
         return `${toPoly(parse(input)).integral(variable).toString()} + C`;
     }
+    /**
+     * Eigenvalues and eigenvectors of a matrix input such as
+     * "[[2,1],[1,2]]": exact expressions (TeX and text) with algebraic
+     * multiplicities, the characteristic polynomial, and one
+     * eigenvector per pair. Rational eigenvalues get an exact rational
+     * nullspace basis (free variable set to 1); irrational or complex
+     * ones an adjugate column with the eigenvalue substituted (not
+     * normalized). Throws CasError on a malformed matrix.
+     */
+    static eigen(input) {
+        resetBudget();
+        return eigenMatrix(parseMatrix(input));
+    }
+    /** Eigenvalues only, e.g. m.eigenvalues("[[2,1],[1,2]]") -> 3 and 1. */
+    static eigenvalues(input) {
+        return m.eigen(input).eigenvalues;
+    }
+    /** Eigenvalue/eigenvector pairs only. */
+    static eigenvectors(input) {
+        return m.eigen(input).pairs;
+    }
     /** Parse M language input text into its AST. Throws CasError on bad input. */
     static parse(input) {
         return parse(input);
@@ -91,5 +113,8 @@ export class m {
     factor = m.factor;
     differentiate = m.differentiate;
     integrate = m.integrate;
+    eigen = m.eigen;
+    eigenvalues = m.eigenvalues;
+    eigenvectors = m.eigenvectors;
     parse = m.parse;
 }
