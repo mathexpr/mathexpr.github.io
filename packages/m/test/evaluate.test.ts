@@ -355,6 +355,13 @@ describe("evaluate pods: factorial and errors", () => {
     expect(t.indexOf("Divisors")).toBe(t.indexOf("Prime factorization") + 1);
     expect(t.indexOf("Previous prime")).toBe(t.indexOf("Divisors") + 1);
   });
+  test("Divisors count and y = f(x) graph", () => {
+    expect(pod("42", "Divisors")!.text).toBe("1, 2, 3, 6, 7, 14, 21, 42 (8 divisors)");
+    expect(pod("7", "Divisors")!.text).toBe("1, 7 (2 divisors)");
+    expect(pod("y=x", "Plots")!.plot!.filter(Boolean).length).toBeGreaterThan(2);
+    expect(pod("y=x^2", "Plots")).toBeDefined();
+    expect(pod("x=y", "Plots")).toBeDefined();
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

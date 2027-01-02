@@ -489,8 +489,42 @@ function evaluateInner(input) {
             const roots = symbolicSolve(diff);
             if (roots)
                 pods.push({ title: "Solutions", tex: roots.tex, text: roots.text });
-            // Input first, then Solutions, then the forms.
-            const rank = (title) => title === "Input" ? 0 : title === "Solutions" ? 1 : title === "Expanded form" ? 2 : 3;
+            // y = f(x) (or x = f(y)) gets its graph: y = x, y = x^2.
+            const plotSide = (dep, expr, indep) => {
+                if (dep.t !== "var")
+                    return null;
+                const vars = [...freeVariables(expr)];
+                if (vars.some((v) => v !== indep))
+                    return null;
+                const sampled = samplePlot(expr, indep);
+                const points = dep.name === "y"
+                    ? sampled
+                    : sampled.map((pt) => (pt === null ? null : { x: pt.y, y: pt.x }));
+                if (points.filter((pt) => pt !== null).length <= 2)
+                    return null;
+                return {
+                    title: "Plots",
+                    tex: `${astTex(lhs)} = ${astTex(rhs)}`,
+                    text: `plot of ${body}`,
+                    plot: points,
+                };
+            };
+            const eqPlot = (lhs.t === "var" && lhs.name === "y" ? plotSide(lhs, rhs, "x") : null) ??
+                (rhs.t === "var" && rhs.name === "y" ? plotSide(rhs, lhs, "x") : null) ??
+                (lhs.t === "var" && lhs.name === "x" ? plotSide(lhs, rhs, "y") : null) ??
+                (rhs.t === "var" && rhs.name === "x" ? plotSide(rhs, lhs, "y") : null);
+            if (eqPlot)
+                pods.push(eqPlot);
+            // Input first, then Solutions, then the plot, then the forms.
+            const rank = (title) => title === "Input"
+                ? 0
+                : title === "Solutions"
+                    ? 1
+                    : title === "Plots"
+                        ? 2
+                        : title === "Expanded form"
+                            ? 3
+                            : 4;
             pods.sort((x, y) => rank(x.title) - rank(y.title));
             return { ok: true, pods };
         }
@@ -1307,7 +1341,11 @@ function evaluateInner(input) {
                         title: "Roman numerals",
                         tex: `\\mathrm{${roman(Number(iv))}}`,
                         text: roman(Number(iv)),
-                    }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, { title: "Divisors", tex: divs.join(", "), text: divs.join(", ") });
+                    }, { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) }, {
+                        title: "Divisors",
+                        tex: `${divs.join(", ")} \\text{ (${divs.length} divisor${divs.length === 1 ? "" : "s"})}`,
+                        text: `${divs.join(", ")} (${divs.length} divisor${divs.length === 1 ? "" : "s"})`,
+                    });
                 }
             }
             if (iv !== null && iv >= 1n && digits <= 300) {
