@@ -1,0 +1,33 @@
+[**m**](../README.md)
+
+---
+
+[m](../README.md) / factorInteger
+
+# Function: factorInteger()
+
+> **factorInteger**(`n0`, `maxIterations?`): [`Factorization`](../interfaces/Factorization.md)
+
+Defined in: [packages/m/src/prime.ts:494](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/prime.ts#L494)
+
+Factor |n| into primes. Trial division, deterministic
+Miller-Rabin / Baillie-PSW primality, Pollard-Brent splitting
+under a shared iteration budget (default sized to finish well
+inside the SPA worker's hard timeout even for a 100-digit
+unfactorable semiprime). On budget exhaustion the result is
+explicitly incomplete: known prime factors plus the unfactored
+composite remainder.
+
+## Parameters
+
+### n0
+
+`bigint`
+
+### maxIterations?
+
+`number` = `4_000_000`
+
+## Returns
+
+[`Factorization`](../interfaces/Factorization.md)

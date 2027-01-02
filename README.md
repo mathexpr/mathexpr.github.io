@@ -8,6 +8,8 @@ A computer algebra system in TypeScript: natural mathematical notation, polynomi
 
 Philosophically, the input is the **M language**: a formal language definition of mathematical expressions. The M language is ASCII-only for now: non-ASCII characters are ill-defined input and are rejected (write `zeta(s)`, `pi`, `*`, `/`, `-`, not Greek letters or typographic symbols). Its implementation is the private npm module **`m`** in `packages/m/` (not published to npm; `private: true`). The static SPA is only a wrapper around it: the input box sends its text to a Web Worker that calls `m.evaluate(...)` and renders the returned JSON pods.
 
+API documentation (generated once with TypeDoc, in Markdown) is in [docs/api](docs/api/README.md).
+
 `m` also works directly on local Node.js, from anywhere in this repository after `pnpm install`:
 
 ```js
@@ -130,6 +132,7 @@ The Riemann zeta function is recognized as `zeta(s)`:
 
 ### Matrices
 
+- Matrix arithmetic is supported: addition, subtraction, multiplication (matrix and scalar, juxtaposition included), division by a scalar, and integer powers including the inverse (`[[1,2],[3,4]] + [[5,6],[7,8]]`, `2[[1,2],[3,4]]`, `[[1,2],[3,4]]^2`, `[[1,2],[3,4]]^-1`); rectangular matrices up to 4x4 are accepted, and a square result also gets Determinant and Trace pods.
 - Matrices are written `[[1,2],[3,4]]` (square, at most 4x4) and get determinant, trace, characteristic polynomial, eigenvalues and eigenvectors pods: numeric 2x2 and 3x3 matrices exactly (rational roots first, then the quadratic formula or written-out Cardano), symbolic 2x2 matrices by the trace/determinant formula in the entries themselves, symbolic 3x3 eigenvalues written out from the characteristic coefficients.
 - Eigenvectors for rational eigenvalues are an exact rational nullspace basis (free variable set to 1, geometric multiplicity stated when it is smaller than the algebraic multiplicity); for irrational or complex eigenvalues, an adjugate column of `A - lambda I` with the eigenvalue expression substituted, not normalized.
 - `m.eigen(input)` returns the same data structured, with numeric approximations for numeric matrices; `m.eigenvalues` and `m.eigenvectors` return the respective parts.

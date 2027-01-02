@@ -28,6 +28,29 @@ import { parse } from "./parser.js";
 import { factorInteger as factorIntegerImpl, nextPrime as nextPrimeImpl, previousPrime as previousPrimeImpl, primePi, primality, } from "./prime.js";
 import { astDerivative, astIntegral, simplifyAst } from "./symbolic.js";
 import { astText, astTex } from "./tex.js";
+/**
+ * The M language implementation: a computer algebra system with
+ * exact rational arithmetic, multivariate polynomials, symbolic
+ * calculus, matrices, sequences, differential equations, and
+ * huge-factorial digit analysis. Every operation is budgeted, so
+ * no input can freeze the caller.
+ *
+ * @example
+ * ```ts
+ * import m from "m";
+ *
+ * m.expand("(a+b)^2"); // "a^2 + 2ab + b^2"
+ * m.evaluate("(10^100)!"); // JSON result pods
+ * m.integrate("sin(x)"); // "-cos(x) + C"
+ * ```
+ *
+ * All methods are static; instance access mirrors them, so both
+ * `m.expand(...)` and `new m().expand(...)` work. Inputs are M
+ * language text (ASCII mathematical notation); see the repository
+ * README for the grammar. Unless stated otherwise, methods throw
+ * `CasError` on malformed or unsupported input; `evaluate` never
+ * throws and reports errors in its JSON instead.
+ */
 export class m {
     /**
      * Evaluate an M language input and return the full result as JSON:
@@ -35,8 +58,12 @@ export class m {
      * This is exactly what the SPA displays: each pod is one titled
      * section, `tex` its TeX source, `text` a plain-text form, and
      * `plot` optional `{ x, y }` points (a null entry is a break in
-     * the curve, e.g. tan(x) at an asymptote), and `note` optional
-     * supplementary plain text rendered small under the body.
+     * the curve, e.g. tan(x) at an asymptote), `note` optional
+     * supplementary plain text rendered small under the body,
+     * `noteTex` the same as TeX lines when it contains mathematics,
+     * and `details` optional step-by-step solution lines in TeX.
+     * The Input pod is always first; a computed constant is a Result
+     * pod directly after it.
      * Errors are reported in the
      * JSON (`ok: false` with an Error pod), never thrown.
      */
