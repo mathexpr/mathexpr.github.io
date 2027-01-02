@@ -36,8 +36,11 @@ const strictEncode = (value: string): string =>
   encodeURIComponent(value)
     .replaceAll("%20", "+")
     .replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
-const canonicalSearch = (i: string | null, l: Lang): string => {
-  if (!i) return l === "ja" ? "?l=ja" : "";
+// With i, l is always present and last. On the top page, an
+// explicitly specified/switched l stays (even l=en); an
+// unspecified l defaults to en without redirecting to ?l=en.
+const canonicalSearch = (i: string | null, l: Lang, explicitLang = false): string => {
+  if (!i) return explicitLang || l === "ja" ? `?l=${l}` : "";
   return `?i=${strictEncode(i)}&l=${l}`;
 };
 
@@ -127,10 +130,15 @@ export default function Page() {
   );
 
   const navigate = useCallback(
-    (q: string | null, nextLang: Lang, push: boolean) => {
+    (q: string | null, nextLang: Lang, push: boolean, explicitLang = false) => {
       setLang(nextLang);
       setShown(q ?? "");
-      if (push) history.pushState(null, "", canonicalSearch(q, nextLang) || location.pathname);
+      if (push)
+        history.pushState(
+          null,
+          "",
+          canonicalSearch(q, nextLang, explicitLang) || location.pathname,
+        );
       if (q) {
         setInput(q);
         document.title = `${q} - Math`;
@@ -149,12 +157,17 @@ export default function Page() {
     const params = new URLSearchParams(location.search);
     const initialLang: Lang = params.get("l") === "ja" ? "ja" : "en";
     const initial = params.get("i");
-    if (location.search !== canonicalSearch(initial, initialLang))
-      history.replaceState(null, "", canonicalSearch(initial, initialLang) || location.pathname);
-    navigate(initial, initialLang, false);
+    const explicit = params.has("l");
+    if (location.search !== canonicalSearch(initial, initialLang, explicit))
+      history.replaceState(
+        null,
+        "",
+        canonicalSearch(initial, initialLang, explicit) || location.pathname,
+      );
+    navigate(initial, initialLang, false, explicit);
     const onPop = () => {
       const p = new URLSearchParams(location.search);
-      navigate(p.get("i"), p.get("l") === "ja" ? "ja" : "en", false);
+      navigate(p.get("i"), p.get("l") === "ja" ? "ja" : "en", false, p.has("l"));
     };
     window.addEventListener("popstate", onPop);
     // Offline: cache the app shell and MathJax locally.
@@ -284,7 +297,7 @@ export default function Page() {
           aria-label={ui[lang].language}
           value={lang}
           onChange={(e) =>
-            navigate(input.trim() || null, e.target.value === "ja" ? "ja" : "en", true)
+            navigate(shown || null, e.target.value === "ja" ? "ja" : "en", true, true)
           }
         >
           <option value="en">English</option>
