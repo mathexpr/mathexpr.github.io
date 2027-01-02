@@ -47,6 +47,15 @@ describe("ordinary differential equations", () => {
     expect(pod("x^2 y'' + x y' - y = 0", "Solution")!.text).toBe("y = C_1*x + C_2*(x^-1)");
     expect(pod("x y'' + y' = 0", "Solution")!.text).toContain("ln(abs(x))");
   });
+  test("y' = y by separation of variables", () => {
+    const solution = pod("y' = y", "Solution")!;
+    expect(solution.text).toBe("y = C_1*(e^x)");
+    const steps = solution.details!.join("\n");
+    expect(steps).toContain("Separate the variables");
+    expect(steps).toContain("\\frac{dy}{y} = \\,dx");
+    expect(steps).toContain("\\ln\\left|y\\right| = x + C_1");
+    expect(steps).toContain("Exponentiate");
+  });
   test("non-ODE input is not captured", () => {
     expect(odePods("1+1")).toBeNull();
     expect(odePods("x^2-1=0")).toBeNull();

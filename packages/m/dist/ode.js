@@ -528,8 +528,8 @@ function solveSeparable(equation, v) {
         return null;
     const steps = [
         `\\text{Separable equation: } \\frac{dy}{d${v}} = ${texOf(rhs)}`,
-        `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${texOf(f)}\\,d${v}`,
-        `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${texOf(f)}\\,d${v}`,
+        `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
+        `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
     ];
     const classification = "first-order separable";
     // g(y) = a y + b: logarithmic integral, exponential solution.
@@ -544,7 +544,7 @@ function solveSeparable(equation, v) {
         const a = gPoly.terms.get(`y\u00021`) ?? R0;
         const b = gPoly.terms.get("") ?? R0;
         if (!a.isZero()) {
-            steps.push(`\\frac{1}{${texOf(num(a))}}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`, `\\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`, `\\text{Exponentiate and rename the constant: } ${texOf(g)} = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}}`);
+            steps.push(`${a.isOne() ? "" : `\\frac{1}{${texOf(num(a))}}`}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`, `\\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`, `\\text{Exponentiate and rename the constant: } ${texOf(g)} = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}}`);
             const basis = [pow(vr("e"), simplifyPoly(mul(num(a), F)))];
             const particular = b.isZero() ? num(R0) : num(b.div(a).neg());
             if (!b.isZero())
@@ -614,7 +614,7 @@ function solveLinear(ode) {
                     ? pow(vr("e"), vr(v))
                     : pow(vr("e"), mul(num(rate), vr(v))),
         ];
-        steps.push(`\\text{Integrating factor } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`);
+        steps.push(`\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`, `\\text{Integrating factor } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`, `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`, `\\text{Integrate both sides and divide by } \\mu`);
         let particular = num(R0);
         if (!homogeneous) {
             const inner = astIntegral(mul(call("exp", mul(num(a0.div(a1)), vr(v))), div(rhsAst, num(a1))), v);
@@ -629,7 +629,7 @@ function solveLinear(ode) {
     if (order === 2 && constantCoeffs.every((c) => c !== null)) {
         const [a0, a1, a2] = constantCoeffs;
         const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
-        steps.push(`\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
+        steps.push(`\\text{Try } y = e^{r${v}}\\text{: then } y' = re^{r${v}},\\ y'' = r^2e^{r${v}}`, `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`, `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
         let basis;
         if (disc.sign() > 0) {
             const root = sqrtRat(disc);
