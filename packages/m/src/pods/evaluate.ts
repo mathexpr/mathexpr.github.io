@@ -783,6 +783,11 @@ function evaluateInner(input: string): CasResult {
             });
           }
           if (pods.length === 1) throw new CasError("factorial argument too large");
+          const digitsIndex = pods.findIndex((pod) => pod.title === "Number of digits");
+          if (digitsIndex > 1) {
+            const [digitsPod] = pods.splice(digitsIndex, 1);
+            pods.splice(1, 0, digitsPod!);
+          }
           return { ok: true, pods };
         }
         const lastDigits = tail.last6;
