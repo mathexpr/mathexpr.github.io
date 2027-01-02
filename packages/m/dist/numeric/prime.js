@@ -83,7 +83,7 @@ function bitmap() {
         let qi = WHEEL_POS[p % WHEEL];
         while (p * q <= SMALL_PRIME_LIMIT) {
             const i = indexOf(p * q);
-            bits[i >> 3] |= 1 << (i & 7);
+            bits[i >> 3] = bits[i >> 3] | (1 << (i & 7));
             q += WHEEL_GAPS[qi];
             qi = (qi + 1) % WHEEL_PHI;
         }

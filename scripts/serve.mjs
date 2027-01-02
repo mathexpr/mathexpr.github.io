@@ -3,8 +3,15 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 
-const root = process.cwd();
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const root = process.cwd() + "/out";
+const types = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
 const port = Number(process.env.PORT ?? 4173);
 
 createServer(async (req, res) => {

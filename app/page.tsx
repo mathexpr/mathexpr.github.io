@@ -1,0 +1,263 @@
+"use client";
+
+// Next.js (React) front end: a wrapper around m.evaluate() running
+// in a Web Worker. Navigation never reloads the page: submit,
+// example links, the language switcher, and back/forward all go
+// through pushState, so text selection survives every transition.
+import type { CasResult, Pod } from "m";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { podTitle, translateAnnotation, ui, type Lang } from "../src/i18n.ts";
+
+declare const MathJax: { typesetPromise: (elements?: HTMLElement[]) => Promise<void> } | undefined;
+
+const EXAMPLES = [
+  "(10^100)!",
+  "ax^3+bx^2+cx+d=0",
+  "x^2-1",
+  "(x+y)^3",
+  "sqrt(2)",
+  "[[1,2],[3,4]]",
+  "sin(x)",
+  "1000001",
+  "1,1,2,3,5,8,...",
+  "y''=-y",
+];
+
+// OAuth-style percent-encoding: only RFC 3986 unreserved
+// characters (A-Z a-z 0-9 - . _ ~) stay literal; parentheses and
+// everything else are always percent-encoded. lang is always
+// last; the top page carries no lang=en.
+const strictEncode = (value: string): string =>
+  encodeURIComponent(value)
+    .replaceAll("%20", "+")
+    .replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  );
+const canonicalSearch = (i: string | null, l: Lang): string => {
+  if (!i) return l === "ja" ? "?lang=ja" : "";
+  return `?input=${strictEncode(i)}&lang=${l}`;
+};
+
+function Plot({ pod }: { pod: Pod }) {
+  const plot = pod.plot!;
+  const ys = plot.flatMap((pt) => (pt ? [pt.y] : []));
+  const ymin = Math.min(...ys, 0),
+    ymax = Math.max(...ys, 0);
+  const W = 640,
+    H = 320,
+    pad = 24;
+  const sx = (x: number) => pad + ((x + 5) / 10) * (W - 2 * pad);
+  const sy = (y: number) => H - pad - ((y - ymin) / (ymax - ymin || 1)) * (H - 2 * pad);
+  const segments: string[] = [];
+  let segment: { x: number; y: number }[] = [];
+  const flush = () => {
+    if (segment.length >= 2)
+      segments.push(
+        segment
+          .map((pt, i) => `${i ? "L" : "M"}${sx(pt.x).toFixed(1)},${sy(pt.y).toFixed(1)}`)
+          .join(" "),
+      );
+    segment = [];
+  };
+  for (const pt of plot) {
+    if (pt === null) flush();
+    else segment.push(pt);
+  }
+  flush();
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }}>
+      <line x1={sx(-5)} y1={sy(0)} x2={sx(5)} y2={sy(0)} stroke="#999" />
+      <line x1={sx(0)} y1={pad} x2={sx(0)} y2={H - pad} stroke="#999" />
+      {segments.map((d, i) => (
+        <path key={i} d={d} fill="none" stroke="#36c" strokeWidth="2" />
+      ))}
+    </svg>
+  );
+}
+
+export default function Page() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [input, setInput] = useState("");
+  const [result, setResult] = useState<CasResult | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+  const queryRef = useRef<string | null>(null);
+  const podsRef = useRef<HTMLElement | null>(null);
+
+  const spawnWorker = useCallback((): Worker => {
+    workerRef.current?.terminate();
+    const w = new Worker("worker.js", { type: "module" });
+    workerRef.current = w;
+    return w;
+  }, []);
+
+  const run = useCallback(
+    (query: string) => {
+      queryRef.current = query;
+      const w = spawnWorker();
+      window.clearTimeout(timerRef.current);
+      // Hard timeout: terminate and respawn so no input can freeze the page.
+      timerRef.current = window.setTimeout(() => {
+        spawnWorker();
+        if (queryRef.current === query)
+          setResult({
+            ok: false,
+            pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
+          });
+      }, 5000);
+      w.onmessage = (e: MessageEvent<CasResult>) => {
+        window.clearTimeout(timerRef.current);
+        if (queryRef.current === query) setResult(e.data);
+      };
+      w.onerror = () => {
+        window.clearTimeout(timerRef.current);
+        if (queryRef.current === query)
+          setResult({
+            ok: false,
+            pods: [{ title: "Error", tex: "\\text{worker error}", text: "worker error" }],
+          });
+      };
+      w.postMessage(query);
+    },
+    [spawnWorker],
+  );
+
+  const navigate = useCallback(
+    (q: string | null, nextLang: Lang, push: boolean) => {
+      setLang(nextLang);
+      if (push) history.pushState(null, "", canonicalSearch(q, nextLang) || location.pathname);
+      if (q) {
+        setInput(q);
+        if (queryRef.current !== q) run(q);
+      } else {
+        setInput("");
+        setResult(null);
+        queryRef.current = null;
+      }
+    },
+    [run],
+  );
+
+  // Initial state from the URL; canonicalize the query in place.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const initialLang: Lang = params.get("lang") === "ja" ? "ja" : "en";
+    const initial = params.get("input");
+    if (location.search !== canonicalSearch(initial, initialLang))
+      history.replaceState(null, "", canonicalSearch(initial, initialLang) || location.pathname);
+    navigate(initial, initialLang, false);
+    const onPop = () => {
+      const p = new URLSearchParams(location.search);
+      navigate(p.get("input"), p.get("lang") === "ja" ? "ja" : "en", false);
+    };
+    window.addEventListener("popstate", onPop);
+    // Offline: cache the app shell and MathJax locally.
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("sw.js");
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    const q = input.trim();
+    document.title = q ? `${q} - Math` : "Math";
+  }, [input]);
+
+  useEffect(() => {
+    if (result && podsRef.current && typeof MathJax !== "undefined")
+      void MathJax.typesetPromise([podsRef.current]);
+  }, [result, lang]);
+
+  return (
+    <>
+      <h1 className="text-center text-[2em] font-bold my-[0.67em]">Math</h1>
+      <form
+        id="form"
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = input.trim();
+          if (q) navigate(q, lang, true);
+        }}
+      >
+        <input
+          id="input"
+          className="flex-1 text-[1.2rem] p-2 font-[inherit] border border-neutral-400 bg-white"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          aria-label={ui[lang].expression}
+          autoComplete="off"
+        />
+        <button
+          id="compute"
+          type="submit"
+          className="text-[1.2rem] px-4 font-[inherit] border border-neutral-400 bg-neutral-100 cursor-pointer"
+        >
+          {ui[lang].compute}
+        </button>
+      </form>
+      <p className="examples text-[#555] my-4">
+        <span id="examples-label">{ui[lang].examples}</span>:{" "}
+        {EXAMPLES.map((ex, i) => (
+          <span key={ex}>
+            {i > 0 && ", "}
+            <a
+              href={canonicalSearch(ex, lang)}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(ex, lang, true);
+              }}
+            >
+              {ex}
+            </a>
+          </span>
+        ))}
+      </p>
+      <main id="pods" ref={podsRef}>
+        {result?.pods.map((pod, i) => (
+          <section key={`${pod.title}-${i}`} className="pod">
+            <h2>{podTitle(pod.title, lang)}</h2>
+            <div className="pod-body">{`\\[${translateAnnotation(pod.tex, lang)}\\]`}</div>
+            {pod.noteTex?.length
+              ? pod.noteTex.map((line, j) => (
+                  <div key={j} className="pod-note pod-note-tex">
+                    {`\\[${translateAnnotation(line, lang)}\\]`}
+                  </div>
+                ))
+              : pod.note && <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>}
+            {pod.details?.length ? (
+              <details className="pod-details">
+                <summary>{ui[lang].stepByStep}</summary>
+                <ol>
+                  {pod.details.map((step, j) => (
+                    <li key={j} className="pod-step">
+                      {`\\[${translateAnnotation(step, lang)}\\]`}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : null}
+            {pod.plot ? <Plot pod={pod} /> : null}
+          </section>
+        ))}
+      </main>
+      <footer className="text-[#555] my-8 text-sm flex items-center justify-center gap-2">
+        <select
+          id="language-select"
+          aria-label={ui[lang].language}
+          value={lang}
+          onChange={(e) =>
+            navigate(input.trim() || null, e.target.value === "ja" ? "ja" : "en", true)
+          }
+        >
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+        </select>
+      </footer>
+    </>
+  );
+}

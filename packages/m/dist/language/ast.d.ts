@@ -16,6 +16,6 @@ export type Ast = {
     t: "call";
     name: string;
     a: Ast;
-    args?: Ast[];
+    args?: Ast[] | undefined;
 };
 export declare function substitute(a: Ast, v: string, value: Ast): Ast;

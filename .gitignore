@@ -5,3 +5,9 @@ test-results/
 playwright-report/
 .stryker-tmp/
 reports/
+out/
+.next/
+public/mathjax/
+public/worker.js
+next-env.d.ts
+tsconfig.tsbuildinfo

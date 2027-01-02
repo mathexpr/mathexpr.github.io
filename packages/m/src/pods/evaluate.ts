@@ -91,7 +91,7 @@ function exactComplexForm(ast: Ast): { tex: string; text: string } | null {
     try {
       const poly = toPoly(ast);
       if (poly.terms.size === 1) {
-        const [[key, coeff]] = [...poly.terms.entries()];
+        const [key, coeff] = [...poly.terms.entries()][0]!;
         const mono = parseKey(key!);
         if (mono.size === 1 && mono.get("sqrt(pi)") === 1)
           return {

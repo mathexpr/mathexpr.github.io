@@ -51,7 +51,7 @@ export function parseSequence(input: string): Rat[] | null {
 }
 
 interface Identification {
-  name?: string;
+  name?: string | undefined;
   closedTex: string;
   closedText: string;
   recurrenceTex: string;

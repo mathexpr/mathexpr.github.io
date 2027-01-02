@@ -40,7 +40,7 @@ export function toPoly(a) {
                 return q;
             // monomial denominator: shift exponents
             if (den.terms.size === 1) {
-                const [[dk, dc2]] = [...den.terms.entries()];
+                const [dk, dc2] = [...den.terms.entries()][0];
                 const dm = parseKey(dk);
                 const p = new Poly();
                 for (const [k, c] of num.terms) {

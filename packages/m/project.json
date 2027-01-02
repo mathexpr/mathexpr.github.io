@@ -1,24 +1,25 @@
 {
-  "name": "m",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "projectType": "library",
-  "sourceRoot": "packages/m/src",
+  "name": "m",
   "targets": {
     "build": {
-      "command": "tsc -p tsconfig.json",
+      "executor": "nx:run-commands",
       "options": {
+        "command": "tsc -p tsconfig.json",
         "cwd": "packages/m"
       }
     },
     "test": {
-      "command": "pnpm run test",
+      "executor": "nx:run-commands",
       "options": {
+        "command": "pnpm run test",
         "cwd": "packages/m"
       }
     },
     "typecheck": {
-      "command": "pnpm run typecheck",
+      "executor": "nx:run-commands",
       "options": {
+        "command": "tsc -p tsconfig.test.json --noEmit",
         "cwd": "packages/m"
       }
     }

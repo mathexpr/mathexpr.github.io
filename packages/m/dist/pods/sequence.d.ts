@@ -2,7 +2,7 @@ import type { Pod } from "./schema.ts";
 import { Rat } from "../algebra/rat.ts";
 export declare function parseSequence(input: string): Rat[] | null;
 interface Identification {
-    name?: string;
+    name?: string | undefined;
     closedTex: string;
     closedText: string;
     recurrenceTex: string;

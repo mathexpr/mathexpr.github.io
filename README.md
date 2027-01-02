@@ -156,10 +156,10 @@ The Riemann zeta function is recognized as `zeta(s)`:
   - `src/pods/` — result pods (the `m.evaluate` JSON), zod schema (`casResultSchema`; `evaluate` validates its own output), sequence identification (`evaluate.ts`, `pods.ts`, `schema.ts`, `sequence.ts`)
   - `src/core/` — computation budgets (`budget.ts`)
   - `docs/` — API documentation generated once with TypeDoc, in Markdown
-  - `dist/` — built JS + type declarations (`pnpm run build:m`)
-- `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`); `src/state.ts` is its xstate state machine (idle/computing/done/error), `src/styles.css` its tailwind stylesheet
+  - `dist/` — built JS + type declarations (`pnpm exec nx build m`)
+- `app/` — Next.js (React) front end, statically exported for GitHub Pages (wrapper around `m.evaluate`); `src/worker.ts` is the Web Worker entry, `src/i18n.ts` the UI translations, `src/styles.css` its tailwind stylesheet. MathJax is stored locally in the project (the `mathjax` npm package, copied to `public/mathjax/` at build time), never loaded from a CDN
 - `packages/m/test/` — the `m` module's vitest unit/property tests, mirroring `packages/m/src/` file by file (`src/language/parser.ts` → `test/language/parser.test.ts`); they import the `m` sources directly and run standalone with `pnpm --filter m test`, with no dependency on the SPA
-- `test/` — SPA tests only (the xstate state machine); `e2e/` — playwright E2E tests
+- `e2e/` — playwright E2E tests
 
 ## Layers
 
@@ -167,12 +167,12 @@ The Riemann zeta function is recognized as `zeta(s)`:
    - No DOM, UI, or MathJax dependency. Pure TypeScript + `bigint`, usable from local Node.js via `import m from "m"` (workspace member; built JS + type declarations in `packages/m/dist/`). `m` is the formal name, not a placeholder: friendly method names on the one-letter class `m`.
    - Parser (`parser.ts`, `ast.ts`): natural mathematical notation to an AST (`Ast`). Exact arithmetic (`rat.ts`): `Rat`, rational numbers on `bigint`. Symbolic algebra (`poly.ts`, `polyops.ts`, `convert.ts`, `factor.ts`): multivariate polynomials (`Poly`) over the rationals — expansion, factorization, division, GCD, derivatives, integrals.
    - Huge-factorial analysis (`factorial.ts`) without materializing the number. Every operation is budgeted (`budget.ts`); no input can freeze the caller, and public entry points reset the budget per call.
-   - `m.evaluate(input)` returns Wolfram Alpha-style pods as plain JSON, validated against the zod schema in `src/schema.ts` (`casResultSchema`, also exported for consumers). TeX generation (`tex.ts`) lives in the core because it is a property of the expression, not of the renderer; rendering (MathJax, Neo Euler font) lives in the SPA.
-2. **Static SPA** (`index.html`, `src/main.ts`, `src/worker.ts`)
-   - A wrapper around `m.evaluate`: the input box sends its text to a Web Worker, the worker calls `m.evaluate(...)`, and the SPA renders the returned JSON pods. It adds no computation of its own.
-   - Computation runs in a Web Worker with a hard timeout; the worker is terminated and respawned on timeout. UI state (idle/computing/done/error) is an xstate machine (`src/state.ts`); styling is tailwind (`src/styles.css`, built to `dist/styles.css`). The page title shows the input, e.g. `(10^100)! - Math`. Results are a centered narrow column (max-width 40rem), left-aligned.
+   - `m.evaluate(input)` returns Wolfram Alpha-style pods as plain JSON, validated against the zod schema in `src/schema.ts` (`casResultSchema`, also exported for consumers). TeX generation (`tex.ts`) lives in the core because it is a property of the expression, not of the renderer; rendering (MathJax, stored locally) lives in the front end.
+2. **Next.js front end** (`app/`, `src/worker.ts`)
+   - A wrapper around `m.evaluate`: the input box sends its text to a Web Worker, the worker calls `m.evaluate(...)`, and the front end renders the returned JSON pods. It adds no computation of its own.
+   - Computation runs in a Web Worker with a hard timeout; the worker is terminated and respawned on timeout. Navigation never reloads the page (pushState throughout) and a service worker (`public/sw.js`) caches the app shell and MathJax for offline use; styling is tailwind (`src/styles.css`). The page title shows the input, e.g. `(10^100)! - Math`. Results are a centered narrow column (max-width 40rem), left-aligned.
 
-The two layers are loosely coupled through the workspace dependency `"m": "workspace:*"`: the SPA imports only the public API of `m`, and `m` knows nothing about the SPA.
+The two layers are loosely coupled through the workspace dependency `"m": "workspace:*"`: the front end imports only the public API of `m`, and `m` knows nothing about the front end.
 
 ## Toward a Turing-complete pseudolanguage
 
@@ -185,30 +185,28 @@ The core is structured so it can grow into an interpreter without rewriting the 
 
 ## Development
 
-The workspace is managed by pnpm (`pnpm-workspace.yaml`, versions pinned in `package.json`); nx runs the workspace tasks. Bun is still used only to bundle the SPA. Tests run locally only: there is no test CI on GitHub (the Pages workflow only deploys).
+The workspace is managed by pnpm (`pnpm-workspace.yaml`; dependencies are `^` ranges at their latest versions, `pnpm outdated -r` empty). Tasks are Nx targets in `project.json` (root `math` project and `packages/m/project.json` for `m`); `package.json` scripts hold only `test*` and `mutate`. Bun is used only to bundle the Web Worker. Tests run locally only: there is no test CI on GitHub (the Pages workflow only deploys the static export in `out/`).
 
 ```sh
 pnpm install
-pnpm run build        # m (tsc) + SPA bundle (bun) + tailwind CSS
-pnpm run serve        # serve the repository root on http://localhost:4173
-pnpm test             # vitest: m module tests (packages/m/test) + SPA tests (test/)
-pnpm run test:changed # only tests related to uncommitted changes
-pnpm --filter m test  # the m module's tests alone, standalone
-pnpm run test:coverage
-pnpm run test:e2e     # playwright (needs: pnpm exec playwright install chromium)
-pnpm run lint         # oxlint
-pnpm run format       # oxfmt (format:check to verify)
-pnpm run knip         # unused files/exports/dependencies
-pnpm run typecheck    # TypeScript 7
-pnpm exec nx run-many -t build   # same tasks through nx (math, m projects)
+pnpm exec nx build        # m (tsc) + local MathJax + worker bundle + next build (static export)
+pnpm exec nx dev          # Next.js dev server
+pnpm exec nx serve        # serve the static export on http://localhost:4173
+pnpm exec nx test         # vitest: m module tests (packages/m/test)
+pnpm exec nx test-changed # only tests related to uncommitted changes
+pnpm exec nx test m       # the m module's tests alone, standalone
+pnpm exec nx test-coverage
+pnpm exec nx e2e          # playwright (needs: pnpm exec playwright install chromium)
+pnpm exec nx check        # typecheck + lint + check-format
+pnpm exec nx check-exports # knip: unused files/exports/dependencies
+pnpm exec nx format       # oxfmt
 ```
 
-- The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/language/parser.ts` → `test/language/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise.
-- The repository root `test/` holds only the SPA tests (the xstate state machine); `pnpm test` at the root runs both suites, `pnpm run test:changed` runs only the tests related to uncommitted changes, and `pnpm run test:coverage` reports v8 coverage.
+- The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/language/parser.ts` → `test/language/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `pnpm exec nx test m`) with no dependency on the front end. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise. Expected values come from the specification and mathematical facts, never from the implementation's current output; tests construct their own fixtures and pass in a fresh worktree with no build behind them.
 - Test workers are reused across files (`isolate: false`): the tests are pure and share no mutable fixtures, so per-file isolation was pure startup cost.
-- `pnpm run test:e2e` runs the playwright E2E tests in `e2e/` against a locally served build.
-- Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but deliberately not run: it is heavy, so it stays opt-in and local.
-- `pnpm run lint` (oxlint), `pnpm run format:check` (oxfmt), `pnpm run knip`, and `pnpm run typecheck` (TypeScript 7) cover static checks; nx runs the same tasks per project (`math`, `m`).
+- `pnpm exec nx e2e` runs the playwright E2E tests in `e2e/` against a locally served build.
+- Stryker mutation testing is configured (`stryker.config.json`, `pnpm exec nx test-mutation`) but deliberately not run: it is heavy, so it stays opt-in and local.
+- TypeScript is strict, including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; do not weaken compiler options to silence errors.
 
 ## Input language (formal language only)
 

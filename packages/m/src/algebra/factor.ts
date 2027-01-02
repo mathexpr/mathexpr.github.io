@@ -65,7 +65,8 @@ export function factorTex(p: Poly): string | null {
   }
   if (p.terms.size === 2) {
     // difference of squares A^2 - B^2 with monomials
-    const [[k1, c1], [k2, c2]] = p.sortedTerms();
+    const [k1, c1] = p.sortedTerms()[0]!;
+    const [k2, c2] = p.sortedTerms()[1]!;
     const sq = (k: string, c: Rat): Poly | null => {
       const m = parseKey(k);
       for (const e of m.values()) if (e % 2) return null;

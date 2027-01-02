@@ -25,13 +25,12 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@12.31.0 --activate
       - uses: oven-sh/setup-bun@v2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      - run: mkdir -p _site && cp index.html _site/ && cp -r dist _site/
+      - run: pnpm exec nx build
       - uses: actions/configure-pages@v5
         with:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: out
       - id: deployment
         uses: actions/deploy-pages@v4

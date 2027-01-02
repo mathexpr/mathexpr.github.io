@@ -1,7 +1,7 @@
 // Offline cache: app shell network-first (fresh when online,
 // cached when offline), MathJax CDN cache-first.
 const CACHE = "math-v1";
-const SHELL = ["./", "index.html", "dist/main.js", "dist/worker.js", "dist/styles.css"];
+const SHELL = ["./", "index.html", "worker.js", "mathjax/tex-chtml.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (e) => {
             .then((hit) => hit ?? caches.match("index.html")),
         ),
     );
-  } else if (url.hostname === "cdn.jsdelivr.net") {
+  } else if (false) {
     e.respondWith(
       caches.match(e.request).then(
         (hit) =>

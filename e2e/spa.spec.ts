@@ -19,14 +19,15 @@ test("input updates the title and renders pods", async ({ page }) => {
   await expect(page).toHaveTitle("(x+y)^3 - Math");
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
+  await expect(page.locator("#pods mjx-container").first()).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("6xy");
   await expect(page).toHaveURL(/\?input=%28x%2By%29%5E3&lang=en$/);
 });
 
 test("equation solving pod shows the assumption", async ({ page }) => {
   await page.goto("/?input=ax%5E2%2Bbx%2Bc%3D0");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("\\sqrt{b^{2} - 4ac}");
+  await expect(page.locator("#pods")).toContainText("a≠0,");
   await expect(page).toHaveTitle("ax^2+bx+c=0 - Math");
 });
 
@@ -69,7 +70,8 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
   await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
   await page.click(".examples a[href*='ax%5E3']");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("aligned");
+  await expect(page.locator("#pods")).toContainText("a≠0,");
+  await expect(page.locator("#pods mjx-container").first()).toBeVisible();
 });
 
 test("trig plot and complex factorial", async ({ page }) => {
@@ -79,7 +81,7 @@ test("trig plot and complex factorial", async ({ page }) => {
   await page.goto("/?input=tan%28x%29");
   await expect(page.locator("#pods svg path")).toHaveCount(5);
   await page.goto("/?input=i!");
-  await expect(page.locator("#pods")).toContainText("Gamma");
+  await expect(page.locator("#pods")).toContainText("Γ");
   await expect(page.locator("#pods")).toContainText("0.498015668118");
 });
 

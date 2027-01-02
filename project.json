@@ -1,14 +1,108 @@
 {
-  "name": "math",
   "$schema": "./node_modules/nx/schemas/project-schema.json",
-  "projectType": "application",
-  "sourceRoot": "src",
+  "name": "math",
   "targets": {
-    "build": { "command": "pnpm run build" },
-    "test": { "command": "pnpm run test" },
-    "test-e2e": { "command": "pnpm run test:e2e" },
-    "lint": { "command": "pnpm run lint" },
-    "knip": { "command": "pnpm run knip" },
-    "typecheck": { "command": "pnpm run typecheck" }
+    "setup": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm install"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "parallel": false,
+        "commands": [
+          "node scripts/prepare-public.mjs",
+          "bun build src/worker.ts --outfile public/worker.js --target browser",
+          "next build"
+        ]
+      },
+      "dependsOn": ["m:build"]
+    },
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "parallel": false,
+        "commands": [
+          "node scripts/prepare-public.mjs",
+          "bun build src/worker.ts --outfile public/worker.js --target browser",
+          "next dev"
+        ]
+      },
+      "dependsOn": ["m:build"]
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/serve.mjs"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm run test"
+      }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm run test:changed"
+      }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm run test:coverage"
+      }
+    },
+    "test-mutation": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm run mutate"
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "playwright test"
+      },
+      "dependsOn": ["build"]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "parallel": false,
+        "commands": ["tsc -p tsconfig.json --noEmit"]
+      },
+      "dependsOn": ["m:build"]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxlint app src e2e scripts *.config.ts"
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxfmt --write \"{app,src,e2e,test}/**/*.{ts,tsx}\" \"packages/m/{src,test}/**/*.ts\" \"*.config.ts\" \"scripts/*.mjs\" nx.json knip.json package.json project.json tsconfig.json pnpm-workspace.yaml"
+      }
+    },
+    "check-format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxfmt --check \"{app,src,e2e,test}/**/*.{ts,tsx}\" \"packages/m/{src,test}/**/*.ts\" \"*.config.ts\" \"scripts/*.mjs\" nx.json knip.json package.json project.json tsconfig.json pnpm-workspace.yaml"
+      }
+    },
+    "check-exports": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "knip"
+      }
+    },
+    "check": {
+      "dependsOn": ["typecheck", "lint", "check-format"]
+    }
   }
 }

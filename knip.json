@@ -1,14 +1,31 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["nx", "pnpm"],
+  "ignoreDependencies": [
+    "tailwindcss"
+  ],
   "workspaces": {
     ".": {
-      "entry": ["test/**/*.test.ts", "e2e/**/*.spec.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "e2e/**/*.ts", "scripts/**/*.mjs"]
+      "entry": [
+        "app/**/*.tsx",
+        "e2e/**/*.spec.ts"
+      ],
+      "project": [
+        "app/**/*.tsx",
+        "src/**/*.ts",
+        "e2e/**/*.ts",
+        "scripts/**/*.mjs",
+        "*.config.ts"
+      ]
     },
     "packages/m": {
-      "entry": ["src/**/index.ts", "test/**/*.test.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "entry": [
+        "src/**/index.ts",
+        "test/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
     }
   }
 }
