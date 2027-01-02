@@ -1537,7 +1537,7 @@ function evaluateInner(input: string): CasResult {
     // Result pod restating itself.
     const approx = exactInt === null ? approxValue(ast) : null;
     if (approx !== null && !approxInResult)
-      pods.push({ title: "Decimal approximation", tex: `${approx}`, text: `${approx}` });
+      pods.push({ title: "Decimal approximation", tex: `${approx}\\ldots`, text: `${approx}...` });
     else if (exactInt === null && !approxInResult && freeVariables(ast).size === 0) {
       // Complex numeric value: sin(i), sqrt(i), gamma(1/2), ...
       // Suppressed when the Result is already an exact Gaussian
@@ -1548,7 +1548,7 @@ function evaluateInner(input: string): CasResult {
       if (value !== null && !exactGaussianResult) {
         const formatted = formatComplex(value);
         if (!pods.some((pod) => pod.title === "Result" && pod.text === formatted))
-          pods.push({ title: "Decimal approximation", tex: formatted, text: formatted });
+          pods.push({ title: "Decimal approximation", tex: `${formatted}\\ldots`, text: `${formatted}...` });
       }
     }
     if (pods.length === 1 && exactInt === null)
