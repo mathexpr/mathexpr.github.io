@@ -701,7 +701,41 @@ function evaluateInner(input) {
                     base = null;
                     exp = null;
                 }
-                if (base === 10n && exp !== null && exp > 100000n) {
+                if (base !== null &&
+                    base >= 2n &&
+                    exp !== null &&
+                    exp > 0n &&
+                    Number(exp) * Math.log10(Number(base.toString().slice(0, 15))) > 300000) {
+                    if (base !== 10n) {
+                        // General unexpandable (base^exp)!: log-domain partial.
+                        const log10n = Number(exp) *
+                            (base.toString().length -
+                                1 +
+                                Math.log10(Number(base.toString().slice(0, 15)) /
+                                    10 ** Math.min(14, base.toString().length - 1)));
+                        const logDigits = log10n + Math.log10(log10n - Math.LOG10E);
+                        const dExp = Math.floor(logDigits);
+                        const dMant = 10 ** (logDigits - dExp);
+                        const logZeros = log10n - Math.log10(4);
+                        const zExp = Math.floor(logZeros);
+                        const zMant = 10 ** (logZeros - zExp);
+                        return {
+                            ok: true,
+                            pods: [
+                                { title: "Input", tex: astTex(ast), text: input.trim() },
+                                {
+                                    title: "Number of digits",
+                                    tex: `\\approx ${dMant.toFixed(5)}\\times 10^{${dExp}}`,
+                                    text: `approx ${dMant.toFixed(5)}\u00d710^${dExp}`,
+                                },
+                                {
+                                    title: "Trailing zeroes",
+                                    tex: `\\approx ${zMant.toFixed(5)}\\times 10^{${zExp}}`,
+                                    text: `approx ${zMant.toFixed(5)}\u00d710^${zExp}`,
+                                },
+                            ],
+                        };
+                    }
                     const eStr = exp.toString();
                     let mantValue = Number(eStr.slice(0, 15)) / 10 ** Math.min(14, eStr.length - 1) -
                         0.4342944819032518 / 10 ** (eStr.length - 1);
