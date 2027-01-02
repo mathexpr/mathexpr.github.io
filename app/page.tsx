@@ -112,9 +112,26 @@ export default function Page() {
             pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
           });
       }, 5000);
-      w.onmessage = (e: MessageEvent<CasResult>) => {
+      w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
+        if (queryRef.current !== query) return;
+        setResult(e.data.result);
         window.clearTimeout(timerRef.current);
-        if (queryRef.current === query) setResult(e.data);
+        if (!e.data.done) {
+          // Per-section budget: each displayed section resets the
+          // clock; only a section taking over 5s times out.
+          timerRef.current = window.setTimeout(() => {
+            spawnWorker();
+            if (queryRef.current === query)
+              setResult((prev) =>
+                prev && prev.pods.length > 1
+                  ? prev
+                  : {
+                      ok: false,
+                      pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
+                    },
+              );
+          }, 5000);
+        }
       };
       w.onerror = () => {
         window.clearTimeout(timerRef.current);

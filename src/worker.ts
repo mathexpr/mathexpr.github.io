@@ -12,7 +12,13 @@ type Message =
 self.onmessage = (e: MessageEvent<Message>) => {
   const data = e.data;
   if (typeof data === "string") {
-    (self as unknown as Worker).postMessage(m.evaluate(data));
+    // Stream sections: partial information first, then the full
+    // result; the page measures time per displayed section.
+    m.setFactorialPartialOnly(true);
+    const partial = m.evaluate(data);
+    m.setFactorialPartialOnly(false);
+    (self as unknown as Worker).postMessage({ result: partial, done: false });
+    (self as unknown as Worker).postMessage({ result: m.evaluate(data), done: true });
   } else if (data.type === "constant") {
     (self as unknown as Worker).postMessage({
       part: data.part,
@@ -22,6 +28,6 @@ self.onmessage = (e: MessageEvent<Message>) => {
     const parts: Record<string, bigint> = {};
     for (const [part, value] of Object.entries(data.parts)) parts[part] = BigInt(value);
     m.primeConstantParts(data.bits, parts);
-    (self as unknown as Worker).postMessage(m.evaluate(data.query));
+    (self as unknown as Worker).postMessage({ result: m.evaluate(data.query), done: true });
   }
 };

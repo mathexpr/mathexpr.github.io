@@ -481,11 +481,16 @@ function factorialDigitsBS(
 // with the number of digits of n (plus 80 guard digits), so the
 // fractional part of log10(n!) survives multiplication by n even
 // for n = 10^1000 and beyond.
+let partialOnly = false;
+export function setFactorialPartialOnly(v: boolean): void {
+  partialOnly = v;
+}
 export function factorialDigits(n: bigint): { firstDigits: string; numberLength: bigint } {
   // Embedded constants carry 11099 digits. Multiplying by n
   // (D digits) leaves about 11099 - D reliable fractional
   // digits; show as many leading digits as that supports
   // (at least 3), and refuse only below that.
+  if (partialOnly) throw new CasError("partial only");
   const digitsOfN = n.toString().length;
   const reliable = 11099 - digitsOfN - 2;
   if (reliable < 27) {

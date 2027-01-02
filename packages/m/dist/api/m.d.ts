@@ -47,6 +47,7 @@ export declare class m {
     static computeConstantPart(bits: number, part: string): bigint;
     /** Install constant parts computed in parallel Workers. */
     static primeConstantParts(bits: number, parts: Record<string, bigint>): void;
+    static setFactorialPartialOnly(v: boolean): void;
     /**
      * Expand an expression to a polynomial and return it as plain text,
      * e.g. m.expand("(a+b)^2") === "a^2 + 2ab + b^2".
