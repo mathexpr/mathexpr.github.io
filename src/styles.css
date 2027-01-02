@@ -5,9 +5,15 @@
 }
 
 @layer base {
+  :root {
+    /* One app width for everything: input box and sections. */
+    --app-max-width: 40rem;
+    --app-width: min(calc(100vw - 2rem), var(--app-max-width));
+  }
   body {
     /* Centered column, left-aligned contents, app-like width. */
-    @apply font-sans mx-auto my-8 max-w-[40rem] px-4 text-left;
+    @apply font-sans mx-auto my-8 px-4 text-left;
+    max-width: var(--app-max-width);
   }
   a {
     color: #00e;
@@ -16,16 +22,19 @@
 }
 
 @layer components {
+  #form {
+    width: var(--app-width);
+  }
   .pod {
     /* Gray section, as wide as the input box: full viewport
        width minus minimal margins, centered. */
     @apply mt-[1.2rem] bg-white px-5 py-3 text-neutral-900;
-    width: min(calc(100vw - 2rem), 72rem);
-    margin-inline: calc(50% - min(calc(100vw - 2rem), 72rem) / 2);
+    width: var(--app-width);
+    margin-inline: calc(50% - var(--app-width) / 2);
   }
   .pod h2 {
     /* Only the section header is gray; content stays white. */
-    @apply -mx-5 -mt-3 mb-2 bg-neutral-200 px-5 py-1.5 text-[0.95rem] font-normal text-neutral-700;
+    @apply -mx-5 -mt-3 mb-2 bg-[#f5f5f5] px-5 py-1.5 text-[0.95rem] font-normal text-[#678e9c];
   }
   .pod-body {
     overflow-x: auto;

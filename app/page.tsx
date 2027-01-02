@@ -209,7 +209,7 @@ export default function Page() {
       <h1 className="text-center text-[2em] font-bold my-[0.67em]">Math</h1>
       <form
         id="form"
-        className="relative left-1/2 w-[min(calc(100vw-2rem),72rem)] -translate-x-1/2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500 p-[2px]"
+        className="relative left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500 p-[2px]"
         onSubmit={(e) => {
           e.preventDefault();
           const q = input.trim();
