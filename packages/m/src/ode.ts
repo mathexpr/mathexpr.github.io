@@ -109,6 +109,8 @@ interface OdeSolution {
   basis: Ast[];
   particular: Ast;
   steps: string[];
+  customTex?: string;
+  customText?: string;
 }
 
 function splitTopLevel(s: string): string[] {
@@ -459,6 +461,121 @@ function variationParticular(
       `y_p = -y_1 \\int \\frac{y_2 f}{W}\\,d${v} + y_2 \\int \\frac{y_1 f}{W}\\,d${v} = ${texOf(particular)}`,
     ],
   };
+}
+
+// Separable first-order equations y' = f(v) g(y), solved by
+// separation of variables: y' = y separates as dy/y = dx.
+function solveSeparable(equation: string, v: string): OdeSolution | null {
+  const eq = equation.indexOf("=");
+  if (eq < 0) return null;
+  let lhs: Ast, rhs: Ast;
+  try {
+    lhs = parse(placeholder(equation.slice(0, eq).trim(), v));
+    rhs = parse(placeholder(equation.slice(eq + 1).trim(), v));
+  } catch {
+    return null;
+  }
+  if (!(lhs.t === "var" && lhs.name === "U")) return null;
+  const contains = (a: Ast, name: string): boolean => {
+    switch (a.t) {
+      case "var":
+        return a.name === name;
+      case "num":
+        return false;
+      case "neg":
+      case "fact":
+      case "call":
+        return contains(a.a, name);
+      default:
+        return contains(a.a, name) || contains(a.b, name);
+    }
+  };
+  if (contains(rhs, "U") || contains(rhs, "V")) return null;
+  // Split rhs into f(v) * g(y) by factors.
+  const factors: { ast: Ast; sign: 1 | -1 }[] = [];
+  const flatten = (a: Ast, sign: 1 | -1): void => {
+    if (a.t === "mul") {
+      flatten(a.a, sign);
+      flatten(a.b, sign);
+    } else if (a.t === "div") {
+      flatten(a.a, sign);
+      flatten(a.b, sign === 1 ? -1 : 1);
+    } else factors.push({ ast: a, sign });
+  };
+  flatten(rhs, 1);
+  let f: Ast = num(R1),
+    g: Ast = num(R1);
+  for (const { ast, sign } of factors) {
+    const hasY = contains(ast, "y");
+    const hasV = contains(ast, v);
+    if (hasY && hasV) return null;
+    const target = hasY ? "g" : "f";
+    const factor = sign === 1 ? ast : div(num(R1), ast);
+    if (target === "g") g = mul(g, factor);
+    else f = mul(f, factor);
+  }
+  if (isZeroAst(sub(g, num(R1)))) return null; // y' = f(v): linear path
+  const F = astIntegral(f, v);
+  if (F === null) return null;
+  const steps: string[] = [
+    `\\text{Separable equation: } \\frac{dy}{d${v}} = ${texOf(rhs)}`,
+    `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${texOf(f)}\\,d${v}`,
+    `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${texOf(f)}\\,d${v}`,
+  ];
+  const classification = "first-order separable";
+  // g(y) = a y + b: logarithmic integral, exponential solution.
+  let gPoly: Poly | null = null;
+  try {
+    gPoly = toPoly(g);
+  } catch {
+    gPoly = null;
+  }
+  if (gPoly !== null && gPoly.variables().every((name) => name === "y") && gPoly.degree() <= 1) {
+    const a = gPoly.terms.get(`y\u00021`) ?? R0;
+    const b = gPoly.terms.get("") ?? R0;
+    if (!a.isZero()) {
+      steps.push(
+        `\\frac{1}{${texOf(num(a))}}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`,
+        `\\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`,
+        `\\text{Exponentiate and rename the constant: } ${texOf(g)} = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}}`,
+      );
+      const basis = [pow(vr("e"), simplifyPoly(mul(num(a), F)))];
+      const particular = b.isZero() ? num(R0) : num(b.div(a).neg());
+      if (!b.isZero())
+        steps.push(
+          `y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`,
+        );
+      return { classification, basis, particular, steps };
+    }
+  }
+  // g(y) = k y^2.
+  if (gPoly !== null && gPoly.terms.size === 1 && gPoly.degree() === 2) {
+    const k = [...gPoly.terms.values()][0]!;
+    steps.push(
+      `-\\frac{1}{${texOf(num(k))}y} = ${texOf(F)} + C`,
+      `y = -\\frac{1}{${texOf(num(k))}\\left(${texOf(F)} + C_1\\right)}`,
+    );
+    const particular = div(num(R1.neg()), mul(num(k), add(F, vr("C_1"))));
+    return { classification, basis: [], particular, steps };
+  }
+  // g(y) = 1/y.
+  if (g.t === "div" && isZeroAst(sub(g.a, num(R1))) && g.b.t === "var" && g.b.name === "y") {
+    steps.push(
+      `\\int y\\,dy = \\int ${texOf(f)}\\,d${v}`,
+      `\\frac{y^2}{2} = ${texOf(F)} + C`,
+      `y = \\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`,
+    );
+    const particular = call("sqrt", add(simplifyPoly(mul(num(2), F)), vr("C_1")));
+    return {
+      classification,
+      basis: [],
+      particular,
+      steps,
+      customTex: `\\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`,
+      customText: `+-sqrt(${astText(simplifyPoly(mul(num(2), F)))} + C_1)`,
+    };
+  }
+  return null;
 }
 
 function solveLinear(ode: LinearOde): OdeSolution | null {
@@ -894,14 +1011,17 @@ export function odePods(input: string): Pod[] | null {
     } else equationParts.push(part);
   }
   if (equationParts.length !== 1) return null;
-  let ode: LinearOde | null;
-  try {
-    ode = linearOde(equationParts[0]!, v);
-  } catch {
-    return null;
+  const separable = solveSeparable(equationParts[0]!, v);
+  let ode: LinearOde | null = null;
+  if (separable === null) {
+    try {
+      ode = linearOde(equationParts[0]!, v);
+    } catch {
+      return null;
+    }
   }
   const pods: Pod[] = [{ title: "Input", tex: inputTex(input.trim()), text: input.trim() }];
-  if (ode === null) {
+  if (ode === null && separable === null) {
     pods.push({
       title: "ODE classification",
       tex: "\\text{nonlinear or not identified}",
@@ -909,11 +1029,11 @@ export function odePods(input: string): Pod[] | null {
     });
     return pods;
   }
-  const solution = solveLinear(ode);
+  const solution = separable ?? solveLinear(ode!);
   if (solution === null) {
     pods.push({
       title: "ODE classification",
-      tex: `\\text{${ode.order === 2 ? "second" : ode.order === 1 ? "first" : "third"}-order linear}`,
+      tex: `\\text{${ode!.order === 2 ? "second" : ode!.order === 1 ? "first" : "third"}-order linear}`,
       text: "linear ODE; no closed-form solution identified",
     });
     return pods;
@@ -921,7 +1041,9 @@ export function odePods(input: string): Pod[] | null {
   const applied = applyInitialConditions(solution, ics, v);
   const constants = applied?.constants ?? solution.basis.map(() => null);
   const steps = [...new Set([...solution.steps, ...(applied?.steps ?? [])])];
-  steps.push(`y = ${solutionTex(solution.basis, solution.particular, constants)}`);
+  steps.push(
+    `y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`,
+  );
   pods.push({
     title: "ODE classification",
     tex: `\\text{${solution.classification}}`,
@@ -929,8 +1051,8 @@ export function odePods(input: string): Pod[] | null {
   });
   pods.push({
     title: "Solution",
-    tex: `y = ${solutionTex(solution.basis, solution.particular, constants)}`,
-    text: `y = ${solutionText(solution.basis, solution.particular, constants)}`,
+    tex: `y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`,
+    text: `y = ${solution.customText ?? solutionText(solution.basis, solution.particular, constants)}`,
     details: steps,
   });
   // Plot when every constant is determined.

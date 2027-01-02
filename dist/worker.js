@@ -4284,6 +4284,109 @@ function variationParticular(basis, rhs, lead, v) {
     ]
   };
 }
+function solveSeparable(equation, v) {
+  const eq = equation.indexOf("=");
+  if (eq < 0)
+    return null;
+  let lhs, rhs;
+  try {
+    lhs = parse(placeholder(equation.slice(0, eq).trim(), v));
+    rhs = parse(placeholder(equation.slice(eq + 1).trim(), v));
+  } catch {
+    return null;
+  }
+  if (!(lhs.t === "var" && lhs.name === "U"))
+    return null;
+  const contains = (a, name) => {
+    switch (a.t) {
+      case "var":
+        return a.name === name;
+      case "num":
+        return false;
+      case "neg":
+      case "fact":
+      case "call":
+        return contains(a.a, name);
+      default:
+        return contains(a.a, name) || contains(a.b, name);
+    }
+  };
+  if (contains(rhs, "U") || contains(rhs, "V"))
+    return null;
+  const factors = [];
+  const flatten = (a, sign) => {
+    if (a.t === "mul") {
+      flatten(a.a, sign);
+      flatten(a.b, sign);
+    } else if (a.t === "div") {
+      flatten(a.a, sign);
+      flatten(a.b, sign === 1 ? -1 : 1);
+    } else
+      factors.push({ ast: a, sign });
+  };
+  flatten(rhs, 1);
+  let f = num(R12), g = num(R12);
+  for (const { ast, sign } of factors) {
+    const hasY = contains(ast, "y");
+    const hasV = contains(ast, v);
+    if (hasY && hasV)
+      return null;
+    const target = hasY ? "g" : "f";
+    const factor = sign === 1 ? ast : div(num(R12), ast);
+    if (target === "g")
+      g = mul(g, factor);
+    else
+      f = mul(f, factor);
+  }
+  if (isZeroAst(sub(g, num(R12))))
+    return null;
+  const F = astIntegral(f, v);
+  if (F === null)
+    return null;
+  const steps = [
+    `\\text{Separable equation: } \\frac{dy}{d${v}} = ${texOf(rhs)}`,
+    `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${texOf(f)}\\,d${v}`,
+    `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${texOf(f)}\\,d${v}`
+  ];
+  const classification = "first-order separable";
+  let gPoly = null;
+  try {
+    gPoly = toPoly(g);
+  } catch {
+    gPoly = null;
+  }
+  if (gPoly !== null && gPoly.variables().every((name) => name === "y") && gPoly.degree() <= 1) {
+    const a = gPoly.terms.get(`y\x021`) ?? R02;
+    const b = gPoly.terms.get("") ?? R02;
+    if (!a.isZero()) {
+      steps.push(`\\frac{1}{${texOf(num(a))}}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`, `\\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`, `\\text{Exponentiate and rename the constant: } ${texOf(g)} = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}}`);
+      const basis = [pow(vr("e"), simplifyPoly(mul(num(a), F)))];
+      const particular = b.isZero() ? num(R02) : num(b.div(a).neg());
+      if (!b.isZero())
+        steps.push(`y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`);
+      return { classification, basis, particular, steps };
+    }
+  }
+  if (gPoly !== null && gPoly.terms.size === 1 && gPoly.degree() === 2) {
+    const k = [...gPoly.terms.values()][0];
+    steps.push(`-\\frac{1}{${texOf(num(k))}y} = ${texOf(F)} + C`, `y = -\\frac{1}{${texOf(num(k))}\\left(${texOf(F)} + C_1\\right)}`);
+    const particular = div(num(R12.neg()), mul(num(k), add(F, vr("C_1"))));
+    return { classification, basis: [], particular, steps };
+  }
+  if (g.t === "div" && isZeroAst(sub(g.a, num(R12))) && g.b.t === "var" && g.b.name === "y") {
+    steps.push(`\\int y\\,dy = \\int ${texOf(f)}\\,d${v}`, `\\frac{y^2}{2} = ${texOf(F)} + C`, `y = \\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`);
+    const particular = call("sqrt", add(simplifyPoly(mul(num(2), F)), vr("C_1")));
+    return {
+      classification,
+      basis: [],
+      particular,
+      steps,
+      customTex: `\\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`,
+      customText: `+-sqrt(${astText(simplifyPoly(mul(num(2), F)))} + C_1)`
+    };
+  }
+  return null;
+}
 function solveLinear(ode) {
   const { order, coeffs, rhs, v } = ode;
   const rhsAst = polyAst2(rhs);
@@ -4651,14 +4754,17 @@ function odePods(input) {
   }
   if (equationParts.length !== 1)
     return null;
-  let ode;
-  try {
-    ode = linearOde(equationParts[0], v);
-  } catch {
-    return null;
+  const separable = solveSeparable(equationParts[0], v);
+  let ode = null;
+  if (separable === null) {
+    try {
+      ode = linearOde(equationParts[0], v);
+    } catch {
+      return null;
+    }
   }
   const pods = [{ title: "Input", tex: inputTex(input.trim()), text: input.trim() }];
-  if (ode === null) {
+  if (ode === null && separable === null) {
     pods.push({
       title: "ODE classification",
       tex: "\\text{nonlinear or not identified}",
@@ -4666,7 +4772,7 @@ function odePods(input) {
     });
     return pods;
   }
-  const solution = solveLinear(ode);
+  const solution = separable ?? solveLinear(ode);
   if (solution === null) {
     pods.push({
       title: "ODE classification",
@@ -4678,7 +4784,7 @@ function odePods(input) {
   const applied = applyInitialConditions(solution, ics, v);
   const constants = applied?.constants ?? solution.basis.map(() => null);
   const steps = [...new Set([...solution.steps, ...applied?.steps ?? []])];
-  steps.push(`y = ${solutionTex(solution.basis, solution.particular, constants)}`);
+  steps.push(`y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`);
   pods.push({
     title: "ODE classification",
     tex: `\\text{${solution.classification}}`,
@@ -4686,8 +4792,8 @@ function odePods(input) {
   });
   pods.push({
     title: "Solution",
-    tex: `y = ${solutionTex(solution.basis, solution.particular, constants)}`,
-    text: `y = ${solutionText(solution.basis, solution.particular, constants)}`,
+    tex: `y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`,
+    text: `y = ${solution.customText ?? solutionText(solution.basis, solution.particular, constants)}`,
     details: steps
   });
   if (constants.every((c) => c !== null)) {
