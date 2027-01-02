@@ -48,6 +48,7 @@ import {
   computeConstantPart,
   primeConstantParts,
   setFactorialPartialOnly,
+  trialLeadingDigits,
 } from "../numeric/factorial.ts";
 
 /**

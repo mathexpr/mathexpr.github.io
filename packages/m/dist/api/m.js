@@ -28,7 +28,7 @@ import { parse } from "../language/parser.js";
 import { factorInteger as factorIntegerImpl, nextPrime as nextPrimeImpl, previousPrime as previousPrimeImpl, primePi, primality, } from "../numeric/prime.js";
 import { astDerivative, astIntegral, simplifyAst } from "../calculus/symbolic.js";
 import { astText, astTex } from "../language/tex.js";
-import { computeConstantPart, primeConstantParts, setFactorialPartialOnly, } from "../numeric/factorial.js";
+import { computeConstantPart, primeConstantParts, setFactorialPartialOnly, trialLeadingDigits, } from "../numeric/factorial.js";
 /**
  * The M language implementation: a computer algebra system with
  * exact rational arithmetic, multivariate polynomials, symbolic
