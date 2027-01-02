@@ -260,9 +260,23 @@ function isExpandedAst(a: Ast): boolean {
 }
 
 export function evaluate(input: string): CasResult {
+  const result = evaluateInner(input);
+  // No Result restating the Input: sqrt(2) goes straight to its
+  // Decimal approximation.
+  const inputPod = result.pods.find((pod) => pod.title === "Input");
+  if (inputPod) {
+    result.pods = result.pods.filter(
+      (pod) =>
+        !(
+          pod.title === "Result" &&
+          (pod.tex === inputPod.tex ||
+            pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", ""))
+        ),
+    );
+  }
   // The returned JSON is validated against the zod schema, so the
   // contract with consumers (the SPA) cannot silently drift.
-  return casResultSchema.parse(evaluateInner(input));
+  return casResultSchema.parse(result);
 }
 
 function evaluateInner(input: string): CasResult {
