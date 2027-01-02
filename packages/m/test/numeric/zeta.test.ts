@@ -86,7 +86,7 @@ describe("zeta in evaluate()", () => {
       "approx -1.46035450880959",
     );
     expect(pods("zeta(3)").find((p) => p.title === "Result")!.text).toContain(
-      "approx 1.20205690316",
+      "approx 1.20205690315959",
     );
   });
   test("zeta(1) is an explicit pole error", () => {
