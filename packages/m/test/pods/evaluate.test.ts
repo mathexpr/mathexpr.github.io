@@ -295,6 +295,8 @@ describe("evaluate pods: factorial and errors", () => {
     expect(result.noteTex![0]).toContain("9.95657\\times 10^{101}");
     expect(result.noteTex![1]).toContain("2.49999\\times 10^{99}");
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
+    const r1000 = evaluate("(10^1000)!");
+    expect(r1000.pods[1]!.text).toBe("210182699602167823907894527...47974400...0");
     for (const s of ["(10^100)!", "10!"]) {
       expect(ev(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
     }
