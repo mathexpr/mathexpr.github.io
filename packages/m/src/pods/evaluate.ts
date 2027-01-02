@@ -14,7 +14,7 @@ import {
 } from "../numeric/complex.ts";
 import { toPoly } from "../algebra/convert.ts";
 import { factorTex, findRationalRoot } from "../algebra/factor.ts";
-import { factorialDigits, factorialTail } from "../numeric/factorial.ts";
+import { factorialDigits, factorialTail, isFactorialPartialOnly } from "../numeric/factorial.ts";
 import { eigen, evalMatrixExpression, matrixDeterminant, parseMatrix } from "../matrix/matrix.ts";
 import { decimalToRat, parse } from "../language/parser.ts";
 import { containsTrigFunction, samplePlot } from "../numeric/plot.ts";
@@ -700,6 +700,7 @@ function evaluateInner(input: string): CasResult {
           base >= 2n &&
           exp !== null &&
           exp > 0n &&
+          isFactorialPartialOnly() &&
           Number(exp) * Math.log10(Number(base.toString().slice(0, 15))) > 300000
         ) {
           if (base !== 10n) {

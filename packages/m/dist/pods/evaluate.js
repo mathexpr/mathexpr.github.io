@@ -4,7 +4,7 @@ import { CasError, resetBudget, tick } from "../core/budget.js";
 import { complexValue, formatComplex, formatGaussian, gaussianDiv, gaussianValue, sqrtGaussianExact, sqrtRatParts, } from "../numeric/complex.js";
 import { toPoly } from "../algebra/convert.js";
 import { factorTex, findRationalRoot } from "../algebra/factor.js";
-import { factorialDigits, factorialTail } from "../numeric/factorial.js";
+import { factorialDigits, factorialTail, isFactorialPartialOnly } from "../numeric/factorial.js";
 import { eigen, evalMatrixExpression, matrixDeterminant, parseMatrix } from "../matrix/matrix.js";
 import { decimalToRat, parse } from "../language/parser.js";
 import { containsTrigFunction, samplePlot } from "../numeric/plot.js";
@@ -705,6 +705,7 @@ function evaluateInner(input) {
                     base >= 2n &&
                     exp !== null &&
                     exp > 0n &&
+                    isFactorialPartialOnly() &&
                     Number(exp) * Math.log10(Number(base.toString().slice(0, 15))) > 300000) {
                     if (base !== 10n) {
                         // General unexpandable (base^exp)!: log-domain partial.

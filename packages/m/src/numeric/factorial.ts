@@ -491,6 +491,9 @@ function factorialDigitsBS(
 // fractional part of log10(n!) survives multiplication by n even
 // for n = 10^1000 and beyond.
 let partialOnly = false;
+export function isFactorialPartialOnly(): boolean {
+  return partialOnly;
+}
 export function setFactorialPartialOnly(v: boolean): void {
   partialOnly = v;
 }
