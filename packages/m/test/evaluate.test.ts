@@ -69,6 +69,10 @@ describe("evaluate pods: numbers", () => {
     expect(titles("1+1")).not.toContain("Expanded form");
     // A trailing "=" is accepted wherever it makes sense.
     expect(pod("1+1=", "Result")!.text).toBe("2");
+    // Result identical to Input is omitted: sqrt(2) goes straight
+    // to Decimal approximation.
+    expect(titles("sqrt(2)")).toEqual(["Input", "Decimal approximation"]);
+    expect(pod("e", "Result")).toBeUndefined();
     expect(pod("sin(x)=", "Indefinite integral")!.text).toContain("-cos(x) + C");
     expect(pod("1, 1, 2, 3, 5, 8, ...=", "Sequence identification")!.text).toBe(
       "Fibonacci numbers",

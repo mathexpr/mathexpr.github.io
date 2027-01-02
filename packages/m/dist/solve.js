@@ -6,8 +6,8 @@
 // and radicals), however long that expression becomes. Numeric
 // coefficients get exact rational roots factored out first; a numeric
 // cubic with no rational root falls back to the same written-out
-// Cardano form. The quartic formula (Ferrari) is not
-// implemented; degree >= 5 has no general solution by radicals
+// Cardano form. The quartic formula (Ferrari) is likewise written
+// out in full; degree >= 5 has no general solution by radicals
 // (Abel-Ruffini). Both facts are stated in the result instead of
 // silently omitting it.
 import { formatGaussian, gaussianDiv, gaussianValue } from "./complex.js";
@@ -158,6 +158,96 @@ export function cubicRootExpressions(a, b, c, d) {
         `${shiftText}${omega2Text}*(${uText}) + ${omegaText}*(${wText})`,
     ]);
 }
+// Ferrari's formula for a x^4 + b x^3 + c x^2 + d x + e = 0,
+// written out in full in the coefficients: no auxiliary variables
+// are introduced in the output. Internally, with
+// P = 8ac - 3b^2, Q = b^3 - 4abc + 8a^2d,
+// R = -3b^4 + 16ab^2c - 64a^2bd + 256a^3e (all substituted),
+// the depressed quartic y^4 + py^2 + qy + r (y = x + b/(4a)) has
+// p = P/(8a^2), q = Q/(8a^3), r = R/(256a^4). The resolvent
+// cubic S^3 + 2P S^2 + (P^2 - R) S - 8Q^2 = 0 (S = 8a^2 s^2)
+// gives s, and the roots are -b/(4a) + (-/+ s +/- sqrt(...))/2.
+export function quarticRootExpressions(a, b, c, d, e) {
+    const P = a
+        .mul(c)
+        .scale(Rat.of(8))
+        .sub(b.mul(b).scale(Rat.of(3)));
+    const Q = b
+        .pow(3)
+        .sub(a.mul(b).mul(c).scale(Rat.of(4)))
+        .add(a.pow(2).mul(d).scale(Rat.of(8)));
+    const R = b
+        .pow(4)
+        .scale(Rat.of(-3))
+        .add(a.mul(b.pow(2)).mul(c).scale(Rat.of(16)))
+        .sub(a.pow(2).mul(b).mul(d).scale(Rat.of(64)))
+        .add(a.pow(3).mul(e).scale(Rat.of(256)));
+    const shiftTex = b.isZero() ? "" : `${ratioTex(b.neg(), a.scale(Rat.of(4)))} + `;
+    const shiftText = b.isZero() ? "" : `${ratioText(b.neg(), a.scale(Rat.of(4)))} + `;
+    if (Q.isZero()) {
+        // Biquadratic depressed quartic: y^2 = (-p +/- sqrt(p^2 - 4r))/2.
+        const pTex = ratioTex(P, a.pow(2).scale(Rat.of(8)));
+        const pText = ratioText(P, a.pow(2).scale(Rat.of(8)));
+        const discTex = `\\left(${pTex}\\right)^{2} - 4\\left(${ratioTex(R, a.pow(4).scale(Rat.of(256)))}\\right)`;
+        const discText = `(${pText})^2 - 4*(${ratioText(R, a.pow(4).scale(Rat.of(256)))})`;
+        const roots = [];
+        for (const sign of ["+", "-"]) {
+            const innerTex = `\\frac{-\\left(${pTex}\\right) ${sign} \\sqrt{${discTex}}}{2}`;
+            const innerText = `(-(${pText}) ${sign} sqrt(${discText}))/2`;
+            roots.push({
+                tex: `${shiftTex}\\sqrt{${innerTex}}`,
+                text: `${shiftText}sqrt(${innerText})`,
+                multiplicity: 1,
+            }, {
+                tex: `${shiftTex}-\\sqrt{${innerTex}}`,
+                text: `${shiftText}-sqrt(${innerText})`,
+                multiplicity: 1,
+            });
+        }
+        return roots;
+    }
+    const S = cubicRootExpressions(Poly.constant(Rat.of(1)), P.scale(Rat.of(2)), P.mul(P).sub(R), Q.mul(Q).scale(Rat.of(-8)))[0];
+    const aSqTex = a.tex() === "1" ? "" : `${factorTex(a)}^{2}`;
+    const aSqText = a.toString() === "1" ? "" : `(${a.toString()})^2`;
+    const sTex = `\\sqrt{\\frac{${S.tex}}{8${aSqTex}}}`;
+    const sText = `sqrt((${S.text})/(8${aSqText ? `*${aSqText}` : ""}))`;
+    const mTex = `\\frac{${S.tex} + ${P.tex()}}{16${aSqTex}}`;
+    const mText = `((${S.text}) + (${P.toString()}))/(16${aSqText ? `*${aSqText}` : ""})`;
+    // q/(2s), with q = Q/(8a^3).
+    const aCubeTex = a.tex() === "1" ? "" : `${factorTex(a)}^{3}`;
+    const aCubeText = a.toString() === "1" ? "" : `(${a.toString()})^3`;
+    const tTex = `\\frac{${Q.tex()}}{16${aCubeTex}\\left(${sTex}\\right)}`;
+    const tText = `(${Q.toString()})/(16${aCubeText ? `*${aCubeText}` : ""}*(${sText}))`;
+    const roots = [];
+    for (const sgn of [1, -1]) {
+        // y^2 + sgn*s*y + m - sgn*q/(2s) = 0
+        const discTex = `\\left(${sTex}\\right)^{2} - 4\\left(${mTex} ${sgn === 1 ? "-" : "+"} ${tTex}\\right)`;
+        const discText = `(${sText})^2 - 4*((${mText}) ${sgn === 1 ? "-" : "+"} (${tText}))`;
+        for (const pm of ["+", "-"]) {
+            roots.push({
+                tex: `${shiftTex}\\frac{${sgn === 1 ? "-" : ""}${sTex} ${pm} \\sqrt{${discTex}}}{2}`,
+                text: `${shiftText}(${sgn === 1 ? "-" : ""}(${sText}) ${pm} sqrt(${discText}))/2`,
+                multiplicity: 1,
+            });
+        }
+    }
+    return roots;
+}
+function ferrariExpanded(v, a, b, c, d, e) {
+    const ag = gaussianValue(a);
+    const note = ag !== null && (!ag.re.isZero() || !ag.im.isZero())
+        ? { tex: "", text: "" }
+        : {
+            tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
+            text: ` (assuming ${a.toString()} != 0)`,
+        };
+    const roots = quarticRootExpressions(a, b, c, d, e);
+    const texLines = roots.map((r) => `${v} = ${r.tex}`);
+    const textLines = roots.map((r) => `${v} = ${r.text}`);
+    texLines[texLines.length - 1] += note.tex;
+    textLines[textLines.length - 1] += note.text;
+    return solutionFromLines(texLines, textLines);
+}
 function cardanoExpanded(v, a, b, c, d) {
     const ag = gaussianValue(a);
     const note = ag !== null && (!ag.re.isZero() || !ag.im.isZero())
@@ -244,10 +334,22 @@ export function numericRoots(coeffsIn, v) {
         textLines.push(...cardano.text.split("\n"));
         return { ...solutionFromLines(texLines, textLines), complete: true };
     }
-    else if (remDeg >= 4) {
-        const note = remDeg === 4
-            ? "remaining quartic factor: solvable by radicals (Ferrari's method), formula not implemented"
-            : `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
+    else if (remDeg === 4) {
+        const [ne, nd, nc, nb, na] = coeffs;
+        const ferrari = ferrariExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd), Poly.constant(ne));
+        if (!texLines.length)
+            return { ...ferrari, complete: true };
+        const ferrariTexLines = ferrari.tex
+            .replace(/^\\begin\{aligned\}/, "")
+            .replace(/\\end\{aligned\}$/, "")
+            .split(" \\\\ ")
+            .map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+        texLines.push(...ferrariTexLines);
+        textLines.push(...ferrari.text.split("\n"));
+        return { ...solutionFromLines(texLines, textLines), complete: true };
+    }
+    else if (remDeg >= 5) {
+        const note = `remaining factor of degree ${remDeg}: no general solution by radicals (Abel-Ruffini)`;
         texLines.push(`\\text{${note}}`);
         textLines.push(note);
         return { ...solutionFromLines(texLines, textLines), complete: false };
@@ -348,9 +450,18 @@ export function symbolicSolve(diff) {
         }
         return cardanoExpanded(unknown, a, b, c, d);
     }
-    if (deg >= 4) {
+    if (deg === 4) {
+        const a = coeffIn(diff, unknown, 4), b = coeffIn(diff, unknown, 3), c = coeffIn(diff, unknown, 2), d = coeffIn(diff, unknown, 1), e = coeffIn(diff, unknown, 0);
+        const numeric = [a, b, c, d, e].map((p) => p.constantValue());
+        if (numeric.every((x) => x !== null)) {
+            const [na, nb, nc, nd, ne] = numeric;
+            return numericRoots([ne, nd, nc, nb, na], unknown);
+        }
+        return ferrariExpanded(unknown, a, b, c, d, e);
+    }
+    if (deg >= 5) {
         // Numeric coefficients: rational roots and a remaining quadratic
-        // are still exact; the rest is stated, not dropped.
+        // or quartic are still exact; the rest is stated, not dropped.
         const coeffs = [];
         let numeric = true;
         for (let e = 0; e <= deg; e++) {
@@ -363,9 +474,7 @@ export function symbolicSolve(diff) {
         }
         if (numeric)
             return numericRoots(coeffs, unknown);
-        const note = deg === 4
-            ? "quartic equation: solvable by radicals (Ferrari's method), formula not implemented"
-            : `degree ${deg} equation: no general solution by radicals (Abel-Ruffini)`;
+        const note = `degree ${deg} equation: no general solution by radicals (Abel-Ruffini)`;
         return { tex: `\\text{${note}}`, text: note };
     }
     return null;

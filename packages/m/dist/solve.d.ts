@@ -11,6 +11,7 @@ export interface RootExpression {
     multiplicity: number;
 }
 export declare function cubicRootExpressions(a: Poly, b: Poly, c: Poly, d: Poly): RootExpression[];
+export declare function quarticRootExpressions(a: Poly, b: Poly, c: Poly, d: Poly, e: Poly): RootExpression[];
 export declare function numericRoots(coeffsIn: Rat[], v: string): Solution & {
     complete: boolean;
 };
