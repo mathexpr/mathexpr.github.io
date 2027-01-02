@@ -70,7 +70,7 @@
     overflow-x: auto;
     /* overflow-x:auto clips vertically; pad so tall MathJax
        glyphs are not cut to their top half. */
-    padding-block: 0.1em;
+    padding-block: 0;
     text-align: left;
   }
   /* MathJax display equations are centered by default; results
@@ -78,6 +78,7 @@
   .pod-body mjx-container {
     max-width: 100%;
     overflow-x: auto;
+    margin-block: 0 !important;
   }
   .pod-body mjx-container,
   .pod-step mjx-container,
