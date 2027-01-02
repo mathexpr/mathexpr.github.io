@@ -37,7 +37,7 @@ test("integer pods are ordered with adjacent primes under Prime factorization", 
   await page.goto("/?i=12");
   const titles = page.locator(".pod h2");
   await expect(titles.first()).toHaveText("Input:");
-  await expect(titles.nth(1)).toHaveText("Prime factorization");
+  await expect(titles.nth(1)).toHaveText("Prime factorization:");
   await expect(titles.nth(2)).toHaveText("Divisors");
   await expect(titles.nth(3)).toHaveText("Previous prime");
   await expect(titles.nth(4)).toHaveText("Next prime");
