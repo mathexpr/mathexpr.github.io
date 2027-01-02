@@ -115,10 +115,10 @@ function evalRootText(text: string, vars: Record<string, number>): Cx {
   return expr();
 }
 
-// One root per line: "x = ..." lines, assumption on the last line.
+// One root per line: "x = ..." lines, assumption first.
 function rootTexts(text: string): string[] {
   return text
-    .replace(/ \(assuming [^)]*\)$/, "")
+    .replace(/^[^\n]* != 0,\n/, "")
     .split("\n")
     .map((part) => part.replace(/^x = /, "").replace(/ \((double|triple) root\)$/, ""));
 }
@@ -127,14 +127,14 @@ describe("symbolicSolve", () => {
   test("linear and quadratic, numeric and symbolic", () => {
     expect(solve("2x+4")!.text).toBe("x = -2");
     expect(solve("2x")!.text).toBe("x = 0");
-    expect(solve("ax+b")!.text).toContain("assuming a != 0");
+    expect(solve("ax+b")!.text).toContain("a != 0,\n");
     expect(solve("ax+b")!.tex).toContain("\\frac{-b}{a}");
     expect(solve("ax^2+bx+c")!.text).toBe(
-      "x = (-b + sqrt(b^2 - 4ac))/(2a)\nx = (-b - sqrt(b^2 - 4ac))/(2a) (assuming a != 0)",
+      "a != 0,\nx = (-b + sqrt(b^2 - 4ac))/(2a)\nx = (-b - sqrt(b^2 - 4ac))/(2a)",
     );
     expect(solve("ax^2+bx+c")!.tex).toContain("\\] \\[");
     expect(solve("ax^2+bx+c")!.tex).not.toContain("\\pm");
-    expect(solve("ax^2+bx+c")!.text).toContain("assuming a != 0");
+    expect(solve("ax^2+bx+c")!.text).toContain("a != 0,\n");
     expect(solve("x^2+2x+1")!.text).toBe("x = -1");
     expect(solve("x^2+4")!.text).toBe("x = 2i\nx = -2i");
     expect(solve("x^2-2")!.text).toBe("x = sqrt(2)\nx = -sqrt(2)");
@@ -147,14 +147,14 @@ describe("symbolicSolve", () => {
     expect(sym.tex).not.toMatch(/\\(alpha|beta|gamma|Delta|omega)\b/);
     expect(sym.text).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(sym.tex).not.toMatch(/(^|[^a-zA-Z])[pquv]([^a-zA-Z]|$)/);
-    expect(sym.text).toContain("assuming a != 0");
+    expect(sym.text).toContain("a != 0,\n");
     expect(sym.tex).toContain("\\left(a \\ne 0\\right)");
     expect(sym.text).toContain("sqrt(-3)");
     for (const letter of ["a", "b", "c", "d"]) expect(sym.text).toContain(letter);
     // Coefficient variables from the input may of course appear.
     const pqrs = solve("px^3+qx^2+rx+s")!;
     expect(rootTexts(pqrs.text)).toHaveLength(3);
-    expect(pqrs.text).toContain("assuming p != 0");
+    expect(pqrs.text).toContain("p != 0,\n");
     expect(pqrs.text).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(solve("x^3-6x^2+11x-6")!.text).toBe("x = 1\nx = 2\nx = 3");
     expect(solve("x^3-3x+2")!.text).toBe("x = 1 (double root)\nx = -2");
@@ -217,7 +217,7 @@ describe("symbolicSolve", () => {
   test("quartic by Ferrari, quintic status is stated", () => {
     expect(solve("x^4-16")!.text).toBe("x = 2\nx = -2\nx = 2i\nx = -2i");
     const quartic = solve("ax^4+bx^3+cx^2+dx+e")!.text;
-    expect(quartic.split("\n")).toHaveLength(4);
+    expect(quartic.split("\n")).toHaveLength(5);
     expect(quartic).toContain("cubert(");
     expect(quartic).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(solve("ax^5+bx^4+cx^3+dx^2+ex+f")!.text).toContain("Abel-Ruffini");

@@ -69,6 +69,23 @@ export function solutionFromLines(texLines, textLines) {
         text: textLines.join("\n"),
     };
 }
+// Symbolic leading coefficient assumption, as its own first
+// line: "a != 0," before the roots, never a trailing parenthesis.
+function assumption(a) {
+    const ag = gaussianValue(a);
+    if (ag !== null && (!ag.re.isZero() || !ag.im.isZero()))
+        return null;
+    return { tex: `${a.tex()} \\ne 0,`, text: `${a.toString()} != 0,` };
+}
+function withAssumption(a, sol) {
+    const note = assumption(a);
+    if (!note)
+        return sol;
+    return {
+        tex: `${note.tex}\\] \\[${sol.tex}`,
+        text: `${note.text}\n${sol.text}`,
+    };
+}
 // Coefficient of v^e in p, as a polynomial in the remaining variables.
 function coeffIn(p, v, e) {
     const out = new Poly();
@@ -276,36 +293,18 @@ function quarticRootExpressions(a, b, c, d, e) {
     return roots;
 }
 function ferrariExpanded(v, a, b, c, d, e) {
-    const ag = gaussianValue(a);
-    const note = ag !== null && (!ag.re.isZero() || !ag.im.isZero())
-        ? { tex: "", text: "" }
-        : {
-            tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
-            text: ` (assuming ${a.toString()} != 0)`,
-        };
     const roots = quarticRootExpressions(a, b, c, d, e);
     const texLines = roots.map((r) => `${v} = ${r.tex}`);
     const textLines = roots.map((r) => `${v} = ${r.text}`);
-    texLines[texLines.length - 1] += note.tex;
-    textLines[textLines.length - 1] += note.text;
-    return solutionFromLines(texLines, textLines);
+    return withAssumption(a, solutionFromLines(texLines, textLines));
 }
 function cardanoExpanded(v, a, b, c, d) {
-    const ag = gaussianValue(a);
-    const note = ag !== null && (!ag.re.isZero() || !ag.im.isZero())
-        ? { tex: "", text: "" }
-        : {
-            tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
-            text: ` (assuming ${a.toString()} != 0)`,
-        };
     const roots = cubicRootExpressions(a, b, c, d);
     const multTex = (m) => m === 2 ? " \\text{ (double root)}" : m === 3 ? " \\text{ (triple root)}" : "";
     const multText = (m) => m === 2 ? " (double root)" : m === 3 ? " (triple root)" : "";
     const texLines = roots.map((r) => `${v} = ${r.tex}${multTex(r.multiplicity)}`);
     const textLines = roots.map((r) => `${v} = ${r.text}${multText(r.multiplicity)}`);
-    texLines[texLines.length - 1] += note.tex;
-    textLines[textLines.length - 1] += note.text;
-    return solutionFromLines(texLines, textLines);
+    return withAssumption(a, solutionFromLines(texLines, textLines));
 }
 // Exact roots of a numeric-coefficient polynomial in v (ascending
 // coefficients): rational roots factored out, a remaining quadratic
@@ -410,22 +409,12 @@ export function symbolicSolve(diff) {
     if (unknown === null)
         return null;
     const deg = degreeIn(diff, unknown);
-    const assume = (a) => {
-        const ag = gaussianValue(a);
-        return ag !== null && (!ag.re.isZero() || !ag.im.isZero())
-            ? { tex: "", text: "" }
-            : {
-                tex: ` \\quad \\left(${a.tex()} \\ne 0\\right)`,
-                text: ` (assuming ${a.toString()} != 0)`,
-            };
-    };
     if (deg === 1) {
         const a = coeffIn(diff, unknown, 1), b = coeffIn(diff, unknown, 0);
-        const note = assume(a);
-        return {
-            tex: `${unknown} = ${ratioTex(b.neg(), a)}${note.tex}`,
-            text: `${unknown} = ${ratioText(b.neg(), a)}${note.text}`,
-        };
+        return withAssumption(a, {
+            tex: `${unknown} = ${ratioTex(b.neg(), a)}`,
+            text: `${unknown} = ${ratioText(b.neg(), a)}`,
+        });
     }
     if (deg === 2) {
         const a = coeffIn(diff, unknown, 2), b = coeffIn(diff, unknown, 1), c = coeffIn(diff, unknown, 0);
@@ -437,12 +426,11 @@ export function symbolicSolve(diff) {
         const negB = b.neg();
         const negBTex = negB.terms.size > 1 ? `\\left(${negB.tex()}\\right)` : negB.tex();
         const denom = a.scale(Rat.of(2)).tex();
-        const note = assume(a);
         if (disc.isZero()) {
-            return {
-                tex: `${unknown} = ${ratioTex(negB, a.scale(Rat.of(2)))}${note.tex}`,
-                text: `${unknown} = ${ratioText(negB, a.scale(Rat.of(2)))}${note.text}`,
-            };
+            return withAssumption(a, {
+                tex: `${unknown} = ${ratioTex(negB, a.scale(Rat.of(2)))}`,
+                text: `${unknown} = ${ratioText(negB, a.scale(Rat.of(2)))}`,
+            });
         }
         // Discriminant in the conventional order b^2 - 4ac, not the
         // polynomial sort order (-4ac + b^2).
@@ -459,20 +447,20 @@ export function symbolicSolve(diff) {
             ? `-4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`
             : `${factorText(b)}^2 - 4${a.toString() === "1" ? "" : factorText(a)}${c.toString() === "1" ? "" : factorText(c)}`;
         if (b.isZero())
-            return solutionFromLines([
+            return withAssumption(a, solutionFromLines([
                 `${unknown} = \\frac{\\sqrt{${discTex}}}{${denom}}`,
-                `${unknown} = -\\frac{\\sqrt{${discTex}}}{${denom}}${note.tex}`,
+                `${unknown} = -\\frac{\\sqrt{${discTex}}}{${denom}}`,
             ], [
                 `${unknown} = sqrt(${discText})/(${a.scale(Rat.of(2)).toString()})`,
-                `${unknown} = -sqrt(${discText})/(${a.scale(Rat.of(2)).toString()})${note.text}`,
-            ]);
-        return solutionFromLines([
+                `${unknown} = -sqrt(${discText})/(${a.scale(Rat.of(2)).toString()})`,
+            ]));
+        return withAssumption(a, solutionFromLines([
             `${unknown} = \\frac{${negBTex} + \\sqrt{${discTex}}}{${denom}}`,
-            `${unknown} = \\frac{${negBTex} - \\sqrt{${discTex}}}{${denom}}${note.tex}`,
+            `${unknown} = \\frac{${negBTex} - \\sqrt{${discTex}}}{${denom}}`,
         ], [
             `${unknown} = (${negB.toString()} + sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})`,
-            `${unknown} = (${negB.toString()} - sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})${note.text}`,
-        ]);
+            `${unknown} = (${negB.toString()} - sqrt(${discText}))/(${a.scale(Rat.of(2)).toString()})`,
+        ]));
     }
     if (deg === 3) {
         const a = coeffIn(diff, unknown, 3), b = coeffIn(diff, unknown, 2), c = coeffIn(diff, unknown, 1), d = coeffIn(diff, unknown, 0);

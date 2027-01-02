@@ -259,17 +259,17 @@ describe("evaluate pods: equations", () => {
   test("linear and quadratic, numeric and symbolic", () => {
     expect(pod("2x+4=0", "Solutions")!.text).toBe("x = -2");
     expect(pod("2x=0", "Solutions")!.text).toBe("x = 0");
-    expect(pod("ax+b=0", "Solutions")!.text).toContain("assuming a != 0");
+    expect(pod("ax+b=0", "Solutions")!.text).toContain("a != 0,\n");
     expect(pod("ax^2+bx+c=0", "Solutions")!.tex).toContain("\\sqrt{b^{2} - 4ac}");
     expect(pod("x^2+2x+1=0", "Solutions")!.text).toBe("x = -1");
     expect(pod("x^2-1=0", "Solutions")).toBeDefined();
   });
   test("cubic, quartic, quintic", () => {
     expect(pod("x^3-6x^2+11x-6=0", "Solutions")!.text).toBe("x = 1\nx = 2\nx = 3");
-    expect(pod("ax^3+bx^2+cx+d=0", "Solutions")!.text).toContain("assuming a != 0");
+    expect(pod("ax^3+bx^2+cx+d=0", "Solutions")!.text).toContain("a != 0,\n");
     const quartic = pod("ax^4+bx^3+cx^2+dx+e=0", "Solutions")!.text;
-    expect(quartic.split("\n")).toHaveLength(4);
-    expect(quartic).toContain("assuming a != 0");
+    expect(quartic.split("\n")).toHaveLength(5);
+    expect(quartic).toContain("a != 0,\n");
     expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Solutions")!.text).toContain("Abel-Ruffini");
     expect(pod("x^5-x=0", "Solutions")!.text).toContain("0");
   });
@@ -478,9 +478,10 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
   });
   test("cubic solutions are one per line", () => {
     const r = pod("ax^3+bx^2+cx+d=0", "Solutions")!;
-    expect(r.text.split("\n")).toHaveLength(3);
+    expect(r.text.split("\n")).toHaveLength(4);
+    expect(r.text.startsWith("a != 0,\n")).toBe(true);
     expect(r.tex).toContain("\\] \\[");
-    expect(r.tex.split("\\] \\[")).toHaveLength(3);
+    expect(r.tex.split("\\] \\[")).toHaveLength(4);
   });
   test("trig expressions get a Plots pod", () => {
     for (const s of ["sin(x)", "cos(x)", "sin(x)+cos(2x)", "tan(x)", "x*sin(x)"]) {
