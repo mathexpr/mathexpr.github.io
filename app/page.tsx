@@ -126,11 +126,25 @@ export default function Page() {
       };
       // Huge (10^e)!: generate the four independent atanh constant
       // parts in parallel Workers, then prime the evaluating Worker.
-      const pow10 = /^\(10\^(\d+)\)!$/.exec(query.trim());
-      const exponent = pow10 ? Number(pow10[1]) : 0;
-      if (exponent > 11070 && exponent <= 100000) {
-        const bits = Math.ceil(exponent * Math.log2(10)) + 300;
-        const partNames = ["u251", "u449", "u4801", "u8749"];
+      const pow = /^\((\d+)\^(\d+)\)!$/.exec(query.trim());
+      const baseDigits = pow ? pow[1]!.length : 0;
+      const exponent = pow ? Number(pow[2]) : 0;
+      const approxDigits =
+        exponent *
+        (baseDigits -
+          1 +
+          Math.log10(Number(pow?.[1]?.slice(0, 15) ?? 1)) -
+          (Math.min(baseDigits, 15) - 1));
+      if (approxDigits > 11070 && approxDigits <= 1000000) {
+        const L = Math.floor(approxDigits * Math.log2(10)) + 1;
+        const bits =
+          pow?.[1] === "10"
+            ? Math.ceil(exponent * Math.log2(10)) + 300
+            : L + Math.ceil(Math.log2(L + 300)) + 300;
+        const partNames =
+          pow?.[1] === "10"
+            ? ["u251", "u449", "u4801", "u8749"]
+            : ["u251", "u449", "u4801", "u8749", "pi"];
         const parts: Record<string, string> = {};
         let remaining = partNames.length;
         for (const part of partNames) {

@@ -55,7 +55,7 @@ export function intValue(a: Ast): bigint | null {
       if (x === 0n) return y === 0n ? 1n : 0n;
       if (x === 1n || x === -1n) return x ** y;
       const digits = Number(y) * Math.log10(Math.abs(Number(x)));
-      if (!Number.isFinite(digits) || digits > 100000) throw new CasError("power too large");
+      if (!Number.isFinite(digits) || digits > 1000000) throw new CasError("power too large");
       return x ** y;
     }
     case "fact": {

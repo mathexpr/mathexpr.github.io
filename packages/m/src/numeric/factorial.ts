@@ -284,9 +284,15 @@ function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
     const [Pr, Qr, Tr] = bsPi(m, r);
     return [Pl * Pr, Ql * Qr, Tl * Qr + Pl * Tr];
   };
+  const primedPi = primedParts.get(`${bits}:pi`);
   const terms = Math.ceil(bits / 47.1) + 2;
-  const [, Q, T] = bsPi(0, terms);
-  const pi = (426880n * fastIsqrt(10005n << BigInt(2 * bits)) * Q) / T;
+  const pi =
+    primedPi ??
+    (() => {
+      const [, Q, T] = bsPi(0, terms);
+      return (426880n * fastIsqrt(10005n << BigInt(2 * bits)) * Q) / T;
+    })();
+  primedParts.delete(`${bits}:pi`);
   const value = { ln2, ln10, pi };
   constCache.set(bits, value);
   for (const b of [251, 449, 4801, 8749]) primedParts.delete(`${bits}:u${b}`);
@@ -476,7 +482,7 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
   if (reliable < 27) {
     const digits = n.toString();
     if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1);
-    if (digitsOfN > 100000) throw new CasError("factorial argument too large for leading digits");
+    if (digitsOfN > 1000000) throw new CasError("factorial argument too large for leading digits");
     return factorialDigitsBS(n);
   }
   const scaleExp = Math.min(digitsOfN + 80, 11099);
