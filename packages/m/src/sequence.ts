@@ -150,6 +150,7 @@ export function identifySequence(terms: Rat[]): Identification | null {
     geometricSequence(terms) ??
     factorialSequence(terms) ??
     catalanSequence(terms) ??
+    derangementSequence(terms) ??
     linearRecurrenceSequence(terms)
   );
 }
@@ -329,6 +330,46 @@ function catalanSequence(terms: Rat[]): Identification | null {
     recurrenceText: `a_n = sum_{k=0}^{n-1} a_k*a_{n-1-k}, ${initialText(terms, 1)}`,
     next: [0, 1, 2].map((i) => scale.mul(catalan(terms.length + i))),
   };
+}
+
+// ---------- derangements (subfactorials), up to scale and shift ----------
+function derangementSequence(terms: Rat[]): Identification | null {
+  const subfactorial = (n: number): Rat => {
+    // !n = n * !(n-1) + (-1)^n, !0 = 1
+    let value = 1n;
+    for (let k = 1; k <= n; k++) value = BigInt(k) * value + (k % 2 ? -1n : 1n);
+    return new Rat(value);
+  };
+  for (let b = 0; b <= 3; b++) {
+    const firstNonZero = terms.findIndex((t) => !t.isZero());
+    if (firstNonZero < 0) return null;
+    const base = subfactorial(firstNonZero + b);
+    if (base.isZero()) continue;
+    const scale = terms[firstNonZero]!.div(base);
+    if (!terms.every((t, n) => t.sub(scale.mul(subfactorial(n + b))).isZero())) continue;
+    const shiftedTex = b === 0 ? "n" : `\\left(n + ${b}\\right)`;
+    const shiftedText = b === 0 ? "n" : `(n + ${b})`;
+    const sumTex = `\\sum_{k=0}^{${b === 0 ? "n" : `n + ${b}`}} \\frac{\\left(-1\\right)^{k}}{k!}`;
+    const sumText = `sum_{k=0}^{${b === 0 ? "n" : `n + ${b}`}} (-1)^k/k!`;
+    const bodyTex = `${shiftedTex}!\\left(${sumTex}\\right)`;
+    const bodyText = `${shiftedText}!*(${sumText})`;
+    const closed = joinTerms([coeffTerm(scale, bodyTex, bodyText)]);
+    const signTex = b % 2 ? "-\\left(-1\\right)^{n}" : "\\left(-1\\right)^{n}";
+    const signText = b % 2 ? "-(-1)^n" : "(-1)^n";
+    const recurrence = joinTerms([
+      [false, `${shiftedTex}${aTex("n-1")}`, `${shiftedText}*a_{n-1}`],
+      coeffTerm(scale, signTex, signText),
+    ]);
+    return {
+      name: scale.isOne() && b === 0 ? "Derangements (subfactorial numbers)" : undefined,
+      closedTex: `${aTex("n")} = ${closed.tex}`,
+      closedText: `a_n = ${closed.text}`,
+      recurrenceTex: `${aTex("n")} = ${recurrence.tex},\\quad ${initialTex(terms, 1)}`,
+      recurrenceText: `a_n = ${recurrence.text}, ${initialText(terms, 1)}`,
+      next: [0, 1, 2].map((i) => scale.mul(subfactorial(terms.length + i + b))),
+    };
+  }
+  return null;
 }
 
 // ---------- linear recurrences with constant coefficients ----------
