@@ -101,6 +101,11 @@ describe("evaluate pods: numbers", () => {
     expect(pod("binom(5,2)", "Result")!.text).toBe("10");
     expect(pod("sum(k, k, 1, 10)", "Result")!.text).toBe("55");
     expect(pod("(x+1)^2", "Expanded form")!.text).toBe("x^2 + 2x + 1");
+    // Already-expanded input gets no Expanded form restating it.
+    expect(pod("x^2-1=0", "Expanded form")).toBeUndefined();
+    expect(pod("(x+1)^2=0", "Expanded form")!.text).toBe("x^2 + 2x + 1 = 0");
+    expect(pod("x^2-1=1", "Expanded form")!.text).toBe("x^2 - 2 = 0");
+    expect(pod("sin(x)+x^2", "Expanded form")).toBeUndefined();
     expect(pod("limit(sin(x)/x, x, 0)", "Limit (approx.)")!.text).toBe("1");
     expect(ev("2pi").ok).toBe(true);
     expect(ev("5!").pods.some((p) => p.text === "120")).toBe(true);

@@ -91,10 +91,10 @@ test("sequence identification and huge factorial note", async ({ page }) => {
   await expect(page.locator("#pods")).not.toContainText("phi");
   await page.goto("/?i=%2810%5E100%29!");
   await expect(page.locator(".pod h2").nth(1)).toHaveText("Result");
-  await expect(page.locator("#pods")).toContainText("162940433245");
+  await expect(page.locator("#pods")).toContainText("162940433245933737341793465");
   const note = page.locator(".pod-note").first();
-  await expect(note).toContainText("decimal digits in total:");
-  await expect(note).toContainText("trailing zeroes:");
+  await expect(note).toContainText("9.95657×10^101 decimal digits");
+  await expect(note).toContainText("2.49999×10^99 trailing zeroes");
   const noteSize = await note.evaluate((el) => getComputedStyle(el).fontSize);
   const bodySize = await page
     .locator(".pod-body")
@@ -117,4 +117,17 @@ test("ODE step-by-step solution in a details disclosure", async ({ page }) => {
     .last()
     .evaluate((el) => el.getBoundingClientRect().width);
   expect(width).toBeGreaterThan(podWidth * 0.9);
+});
+
+test("results are a centered narrow column, left-aligned", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/?i=1%2B1");
+  await expect(page.locator(".pod h2").first()).toHaveText("Input");
+  const body = await page.locator("body").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { width: r.width, left: r.left, align: getComputedStyle(el).textAlign };
+  });
+  expect(body.width).toBeLessThanOrEqual(640);
+  expect(body.left).toBeGreaterThan(300);
+  expect(body.align).toBe("left");
 });

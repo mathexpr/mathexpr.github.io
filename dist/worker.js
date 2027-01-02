@@ -10792,6 +10792,30 @@ function conversionPod(ast, input) {
     text: simple ? `${text}!` : `(${text})!`
   };
 }
+function isExpandedAst(a) {
+  const terms = [];
+  const flatten = (x) => {
+    if (x.t === "add" || x.t === "sub") {
+      flatten(x.a);
+      flatten(x.b);
+    } else
+      terms.push(x);
+  };
+  flatten(a);
+  const isAtom = (x) => x.t === "num" || x.t === "var" || x.t === "call" || x.t === "fact" || x.t === "pow" && isAtom(x.a) && x.b.t === "num" || x.t === "neg" && isAtom(x.a);
+  const isMonomial = (x) => isAtom(x) || x.t === "mul" && isMonomial(x.a) && isMonomial(x.b) || x.t === "div" && isMonomial(x.a) && x.b.t === "num" || x.t === "neg" && isMonomial(x.a);
+  if (!terms.every(isMonomial))
+    return false;
+  try {
+    const keys = terms.map((term) => {
+      const poly = toPoly(term);
+      return poly.terms.size === 1 ? [...poly.terms.keys()][0] : null;
+    });
+    return keys.every((key) => key !== null) && new Set(keys).size === keys.length;
+  } catch {
+    return false;
+  }
+}
 function evaluate(input) {
   return casResultSchema.parse(evaluateInner(input));
 }
@@ -10959,11 +10983,14 @@ function evaluateInner(input) {
         pods.push({ title: "Result", tex: `\\text{${truth}}`, text: truth });
         return { ok: true, pods };
       }
-      pods.push({
-        title: "Expanded form",
-        tex: `${diff.tex()} = 0`,
-        text: `${diff.toString()} = 0`
-      });
+      const rhsZero = toPoly(rhs).isZero();
+      const lhsZero = toPoly(lhs).isZero();
+      if (!(rhsZero && isExpandedAst(lhs) || lhsZero && isExpandedAst(rhs)))
+        pods.push({
+          title: "Expanded form",
+          tex: `${diff.tex()} = 0`,
+          text: `${diff.toString()} = 0`
+        });
       const f = factorTex(diff);
       if (f)
         pods.push({ title: "Factored form", tex: `${f} = 0`, text: f });
@@ -11293,7 +11320,7 @@ function evaluateInner(input) {
         return c !== null && zetaExact(c) !== null && zetaExact(c) !== "pole";
       })();
       const exactGamma = (ast.t === "fact" || ast.t === "call" && ast.name === "gamma") && (poly.variables().length === 1 && poly.variables()[0] === "sqrt(pi)" || ast.t === "call" && poly.constantValue() !== null);
-      if (freeVariables(ast).size > 0 && expanded !== astTex(ast) && !singleAtom && (gaussian === null || gaussian.im.isZero() && !containsImaginaryUnit(ast)) && !exactGamma && !exactZeta)
+      if (freeVariables(ast).size > 0 && expanded !== astTex(ast) && !isExpandedAst(ast) && !singleAtom && (gaussian === null || gaussian.im.isZero() && !containsImaginaryUnit(ast)) && !exactGamma && !exactZeta)
         pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
       const factored = freeVariables(ast).size > 0 && !exactZeta && (gaussian === null || gaussian.im.isZero()) ? factorTex(poly) : null;
       if (factored !== null && factored !== expanded && !singleAtom)
