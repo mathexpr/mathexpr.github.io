@@ -2986,12 +2986,16 @@ var canonicalSearch = (i, l) => {
 var initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
   history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
-for (const a of document.querySelectorAll("a[href]")) {
+for (const a of document.querySelectorAll(".examples a[href]")) {
   const url = new URL(a.href, location.href);
-  const linkLang = a.id === "lang-ja" ? "ja" : a.id === "lang-en" ? "en" : lang;
-  const linkI = a.id === "lang-en" || a.id === "lang-ja" ? initialI : url.searchParams.get("input");
-  a.href = canonicalSearch(linkI, linkLang) || location.pathname;
+  a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
 }
+var languageSelect = document.querySelector("#language-select");
+languageSelect.value = lang;
+languageSelect.addEventListener("change", () => {
+  const next = languageSelect.value === "ja" ? "ja" : "en";
+  location.search = canonicalSearch(initialI, next);
+});
 var worker = null;
 var timer;
 function spawnWorker() {

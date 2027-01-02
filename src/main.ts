@@ -30,13 +30,18 @@ const canonicalSearch = (i: string | null, l: Lang): string => {
 const initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
   history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
-// Switcher and example links use the same canonical form.
-for (const a of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+// Example links use the same canonical form.
+for (const a of document.querySelectorAll<HTMLAnchorElement>(".examples a[href]")) {
   const url = new URL(a.href, location.href);
-  const linkLang: Lang = a.id === "lang-ja" ? "ja" : a.id === "lang-en" ? "en" : lang;
-  const linkI = a.id === "lang-en" || a.id === "lang-ja" ? initialI : url.searchParams.get("input");
-  a.href = canonicalSearch(linkI, linkLang) || location.pathname;
+  a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
 }
+// Language switcher: a dropdown at the bottom of the page.
+const languageSelect = document.querySelector<HTMLSelectElement>("#language-select")!;
+languageSelect.value = lang;
+languageSelect.addEventListener("change", () => {
+  const next: Lang = languageSelect.value === "ja" ? "ja" : "en";
+  location.search = canonicalSearch(initialI, next);
+});
 
 let worker: Worker | null = null;
 let timer: number | undefined;

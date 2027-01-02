@@ -46,9 +46,15 @@
       <a href="?input=y%27%27%20%3D%20-y">y'' = -y</a>
     </p>
     <main id="pods"></main>
-    <footer class="text-[#555] my-8 text-sm">
-      <span id="language-label">Language</span>: <a id="lang-en" href="?lang=en">English</a> |
-      <a id="lang-ja" href="?lang=ja">日本語</a>
+    <footer class="text-[#555] my-8 text-sm flex items-center gap-2">
+      <label id="language-label" for="language-select">Language</label>
+      <select
+        id="language-select"
+        class="font-[inherit] text-sm px-2 py-1 border border-neutral-400 rounded-md bg-white cursor-pointer"
+      >
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+      </select>
     </footer>
     <script type="module" src="dist/main.js"></script>
   </body>
