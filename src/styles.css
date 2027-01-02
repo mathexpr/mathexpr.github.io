@@ -17,10 +17,14 @@
 
 @layer components {
   .pod {
-    @apply border-t border-[#ccc] mt-[1.2rem] pt-[0.4rem];
+    /* Gray section, as wide as the input box: full viewport
+       width minus minimal margins, centered. */
+    @apply mt-[1.2rem] rounded-2xl bg-neutral-100 px-5 py-3 text-neutral-900;
+    width: calc(100vw - 2rem);
+    margin-inline: calc(50% - (100vw - 2rem) / 2);
   }
   .pod h2 {
-    @apply text-[0.95rem] text-[#555] font-normal my-[0.2rem];
+    @apply text-[0.95rem] text-neutral-600 font-normal my-[0.2rem];
   }
   .pod-body {
     overflow-x: auto;
