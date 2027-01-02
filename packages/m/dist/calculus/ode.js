@@ -606,7 +606,7 @@ function solveLinear(ode) {
         const once = astIntegral(f, v);
         const twice = once === null ? null : astIntegral(once, v);
         if (once !== null && twice !== null) {
-            steps.push(`\\text{Integrate both sides: } y' = ${texOf(once)} + C_2`, `\\text{Integrate again: } y = ${texOf(twice)} + C_2 ${v} + C_1`);
+            steps.push(`\\text{Integrate both sides: } y' = ${texOf(once)} + C_2`, `\\text{Integrate both sides again: } y = ${texOf(twice)} + C_2 ${v} + C_1`);
             return { classification, basis: [num(R1), vr(v)], particular: twice, steps };
         }
     }
@@ -621,7 +621,7 @@ function solveLinear(ode) {
                     ? pow(vr("e"), vr(v))
                     : pow(vr("e"), mul(num(rate), vr(v))),
         ];
-        steps.push(`\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`, `\\text{Integrating factor: } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`, `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`, `\\text{Integrate both sides and divide by } \\mu`);
+        steps.push(`\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`, `\\text{Integrating factor: } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`, `\\text{Multiply both sides by the integrating factor: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`, `\\text{Integrate both sides and divide by } \\mu`);
         let particular = num(R0);
         if (!homogeneous) {
             const inner = astIntegral(mul(call("exp", mul(num(a0.div(a1)), vr(v))), div(rhsAst, num(a1))), v);
@@ -636,7 +636,7 @@ function solveLinear(ode) {
     if (order === 2 && constantCoeffs.every((c) => c !== null)) {
         const [a0, a1, a2] = constantCoeffs;
         const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
-        steps.push(`\\text{Assume a solution of the form: } y = e^{r${v}}`, `\\text{Differentiate: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`, `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`, `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
+        steps.push(`\\text{Assume a solution of the form: } y = e^{r${v}}`, `\\text{Differentiate both sides with respect to ${v}: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`, `\\text{Substitute into the left-hand side: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`, `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
         let basis;
         if (disc.sign() > 0) {
             const root = sqrtRat(disc);

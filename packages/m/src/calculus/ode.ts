@@ -615,7 +615,7 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     if (once !== null && twice !== null) {
       steps.push(
         `\\text{Integrate both sides: } y' = ${texOf(once)} + C_2`,
-        `\\text{Integrate again: } y = ${texOf(twice)} + C_2 ${v} + C_1`,
+        `\\text{Integrate both sides again: } y = ${texOf(twice)} + C_2 ${v} + C_1`,
       );
       return { classification, basis: [num(R1), vr(v)], particular: twice, steps };
     }
@@ -635,7 +635,7 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     steps.push(
       `\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`,
       `\\text{Integrating factor: } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`,
-      `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`,
+      `\\text{Multiply both sides by the integrating factor: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`,
       `\\text{Integrate both sides and divide by } \\mu`,
     );
     let particular: Ast = num(R0);
@@ -657,8 +657,8 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
     steps.push(
       `\\text{Assume a solution of the form: } y = e^{r${v}}`,
-      `\\text{Differentiate: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`,
-      `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`,
+      `\\text{Differentiate both sides with respect to ${v}: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`,
+      `\\text{Substitute into the left-hand side: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`,
       `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`,
     );
     let basis: Ast[];
