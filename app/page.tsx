@@ -209,7 +209,7 @@ export default function Page() {
       <h1 className="text-center text-[2em] font-bold my-[0.67em]">Math</h1>
       <form
         id="form"
-        className="flex gap-2"
+        className="relative left-1/2 w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500 p-[2px]"
         onSubmit={(e) => {
           e.preventDefault();
           const q = input.trim();
@@ -218,7 +218,7 @@ export default function Page() {
       >
         <input
           id="input"
-          className="flex-1 text-[1.2rem] p-2 font-[inherit] border border-neutral-400 bg-white"
+          className="w-full rounded-full bg-white py-3 pr-16 pl-5 text-[1.2rem] font-[inherit] outline-none"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label={ui[lang].expression}
@@ -227,9 +227,13 @@ export default function Page() {
         <button
           id="compute"
           type="submit"
-          className="text-[1.2rem] px-4 font-[inherit] border border-neutral-400 bg-neutral-100 cursor-pointer"
+          aria-label={ui[lang].compute}
+          className="absolute top-1/2 right-2 flex h-10 w-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500"
         >
-          {ui[lang].compute}
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="2" y="6" width="16" height="3" rx="1.5" fill="white" />
+            <rect x="2" y="11" width="16" height="3" rx="1.5" fill="white" />
+          </svg>
         </button>
       </form>
       <p className="examples text-[#555] my-4">

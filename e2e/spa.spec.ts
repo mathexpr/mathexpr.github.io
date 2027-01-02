@@ -38,9 +38,9 @@ test("integer pods are ordered with adjacent primes under Prime factorization", 
   const titles = page.locator(".pod h2");
   await expect(titles.first()).toHaveText("Input:");
   await expect(titles.nth(1)).toHaveText("Prime factorization:");
-  await expect(titles.nth(2)).toHaveText("Divisors");
-  await expect(titles.nth(3)).toHaveText("Previous prime");
-  await expect(titles.nth(4)).toHaveText("Next prime");
+  await expect(titles.nth(2)).toHaveText("Divisors:");
+  await expect(titles.nth(3)).toHaveText("Previous prime:");
+  await expect(titles.nth(4)).toHaveText("Next prime:");
   await expect(page.locator("#pods")).toContainText("11");
   await expect(page.locator("#pods")).toContainText("13");
   await expect(page.locator("#pods")).not.toContainText("Decimal approximation");
@@ -159,14 +159,14 @@ test("long solutions wrap instead of overflowing", async ({ page }) => {
 test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ page }) => {
   await page.goto("/?i=42&l=ja");
   await expect(page).toHaveTitle(/Math/);
-  await expect(page.locator("#compute")).toHaveText("計算");
+  await expect(page.locator("#compute")).toHaveAttribute("aria-label", "計算");
   await expect(page.locator(".pod h2").first()).toHaveText("入力:");
   await expect(page.locator("#pods")).toContainText("素因数分解");
   await expect(page.locator("#language-select")).toHaveValue("ja");
   await page.selectOption("#language-select", "en");
   await expect(page).toHaveURL(/\?i=42&l=en$/);
   await page.goto("/");
-  await expect(page.locator("#compute")).toHaveText("Compute");
+  await expect(page.locator("#compute")).toHaveAttribute("aria-label", "Compute");
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/?i=42&l=ja");
   await expect(page).toHaveURL(/\?i=42&l=ja$/);
