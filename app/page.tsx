@@ -31,14 +31,14 @@ const EXAMPLES = [
 // OAuth-style percent-encoding: only RFC 3986 unreserved
 // characters (A-Z a-z 0-9 - . _ ~) stay literal; parentheses and
 // everything else are always percent-encoded. lang is always
-// last; the top page carries no lang=en.
+// last; the top page carries no l=en.
 const strictEncode = (value: string): string =>
   encodeURIComponent(value)
     .replaceAll("%20", "+")
     .replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 const canonicalSearch = (i: string | null, l: Lang): string => {
-  if (!i) return l === "ja" ? "?lang=ja" : "";
-  return `?input=${strictEncode(i)}&lang=${l}`;
+  if (!i) return l === "ja" ? "?l=ja" : "";
+  return `?i=${strictEncode(i)}&l=${l}`;
 };
 
 function Plot({ pod }: { pod: Pod }) {
@@ -147,14 +147,14 @@ export default function Page() {
   // Initial state from the URL; canonicalize the query in place.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const initialLang: Lang = params.get("lang") === "ja" ? "ja" : "en";
-    const initial = params.get("input");
+    const initialLang: Lang = params.get("l") === "ja" ? "ja" : "en";
+    const initial = params.get("i");
     if (location.search !== canonicalSearch(initial, initialLang))
       history.replaceState(null, "", canonicalSearch(initial, initialLang) || location.pathname);
     navigate(initial, initialLang, false);
     const onPop = () => {
       const p = new URLSearchParams(location.search);
-      navigate(p.get("input"), p.get("lang") === "ja" ? "ja" : "en", false);
+      navigate(p.get("i"), p.get("l") === "ja" ? "ja" : "en", false);
     };
     window.addEventListener("popstate", onPop);
     // Offline: cache the app shell and MathJax locally.
