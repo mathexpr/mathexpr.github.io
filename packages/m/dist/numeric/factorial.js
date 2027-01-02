@@ -166,6 +166,49 @@ export function factorialTail(n) {
     const val = 64 * ((res * 1709) % 15625); // 64^-1 mod 5^6
     return { zeros, last6: String(val).padStart(6, "0") };
 }
+// Karp-Markstein inverse-sqrt Newton: division-free fast isqrt,
+// error at most a few ULP (verified against exact Newton).
+function fastIsqrt(N) {
+    const hex = N.toString(16);
+    const L = (hex.length - 1) * 4 + (32 - Math.clz32(parseInt(hex[0], 16)));
+    const M = (L + 1) >> 1;
+    if (M <= 120) {
+        let x = 1n << BigInt(M);
+        for (;;) {
+            const nx = (x + N / x) >> 1n;
+            if (nx >= x)
+                return x;
+            x = nx;
+        }
+    }
+    const totalShift = 2 * M - 2;
+    const h = Math.min((M >> 1) + 8, M - 1);
+    const ladder = [];
+    let t = h;
+    while (t > 50) {
+        ladder.push(t);
+        t = (t >> 1) + 2;
+    }
+    ladder.reverse();
+    const sApprox = Number(N >> BigInt(totalShift - 52)) / 2 ** 52;
+    let y = BigInt(Math.floor((1 / Math.sqrt(sApprox)) * 2 ** 50));
+    let w = 50;
+    for (const nw of ladder) {
+        y <<= BigInt(nw - w);
+        const sW = N >> BigInt(totalShift - nw);
+        const y2 = (y * y) >> BigInt(nw);
+        const err = (1n << BigInt(2 * nw)) - sW * y2;
+        y = y + ((y * err) >> BigInt(2 * nw + 1));
+        w = nw;
+    }
+    const sH = N >> BigInt(totalShift - h);
+    const x = (sH * y) >> BigInt(h);
+    const shiftX = M - 1 - h;
+    const xFull = x << BigInt(shiftX);
+    const rem = N - ((x * x) << BigInt(2 * shiftX));
+    const remHi = rem >> BigInt(M - 1);
+    return xFull + ((remHi * y) >> BigInt(h + 1));
+}
 // Binary splitting atanh(1/b) and Machin-type constants, plus
 // Chudnovsky pi and Brent AGM ln: arbitrary precision beyond
 // the embedded constants, in binary fixed point (scale 2^bits).
@@ -220,20 +263,9 @@ function bsConstants(bits) {
         const [Pr, Qr, Tr] = bsPi(m, r);
         return [Pl * Pr, Ql * Qr, Tl * Qr + Pl * Tr];
     };
-    const isqrt = (x) => {
-        if (x < 2n)
-            return x;
-        let y = 1n << BigInt(Math.ceil(x.toString(2).length / 2));
-        let z = (y + x / y) >> 1n;
-        while (z < y) {
-            y = z;
-            z = (y + x / y) >> 1n;
-        }
-        return y;
-    };
     const terms = Math.ceil(bits / 47.1) + 2;
     const [, Q, T] = bsPi(0, terms);
-    const pi = (426880n * isqrt(10005n << BigInt(2 * bits)) * Q) / T;
+    const pi = (426880n * fastIsqrt(10005n << BigInt(2 * bits)) * Q) / T;
     const value = { ln2, ln10, pi };
     constCache.set(bits, value);
     return value;
@@ -265,11 +297,22 @@ function agmLn(mFixed, bits, ln2, pi) {
     };
     for (let i = 0; i < 64; i++) {
         const aNext = (a + b) >> 1n;
-        const bNext = isqrt(a * b);
+        const bNext = fastIsqrt(a * b);
         a = aNext;
         b = bNext;
         if (a - b <= 2n)
             break;
+        // delta^4 cutoff: AGM = m(1 - d^2/4 - 5d^4/64) + O(m d^6),
+        // d = (a-b)/(a+b); once d < 2^(-bits/6) the tail is below
+        // the working precision and remaining sqrt steps are skipped.
+        if ((a - b) << BigInt(Math.ceil(bits / 6)) < a + b) {
+            const m = (a + b) >> 1n;
+            const dScaled = ((a - b) << BigInt(bits)) / (a + b);
+            const d2 = (dScaled * dScaled) >> BigInt(bits);
+            const d4 = (d2 * d2) >> BigInt(bits);
+            a = m - ((m * (d2 / 4n + (5n * d4) / 64n)) >> BigInt(bits));
+            break;
+        }
     }
     return (pi << BigInt(bits)) / (2n * a) - BigInt(t) * ln2;
 }
@@ -360,9 +403,9 @@ export function factorialDigits(n) {
         const digits = n.toString();
         if (/^10*$/.test(digits))
             return factorialDigitsPow10(digits.length - 1);
-        if (digitsOfN > 30000)
-            throw new CasError("factorial argument too large for leading digits");
-        return factorialDigitsBS(n);
+        // General AGM path is not yet verified to leading-digit
+        // accuracy at this size; refuse rather than show wrong digits.
+        throw new CasError("factorial argument too large for leading digits");
     }
     const scaleExp = Math.min(digitsOfN + 80, 11099);
     const SCALE = 10n ** BigInt(scaleExp);
