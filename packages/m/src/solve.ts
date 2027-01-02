@@ -193,13 +193,7 @@ export function cubicRootExpressions(a: Poly, b: Poly, c: Poly, d: Poly): RootEx
 // p = P/(8a^2), q = Q/(8a^3), r = R/(256a^4). The resolvent
 // cubic S^3 + 2P S^2 + (P^2 - R) S - 8Q^2 = 0 (S = 8a^2 s^2)
 // gives s, and the roots are -b/(4a) + (-/+ s +/- sqrt(...))/2.
-export function quarticRootExpressions(
-  a: Poly,
-  b: Poly,
-  c: Poly,
-  d: Poly,
-  e: Poly,
-): RootExpression[] {
+function quarticRootExpressions(a: Poly, b: Poly, c: Poly, d: Poly, e: Poly): RootExpression[] {
   const P = a
     .mul(c)
     .scale(Rat.of(8))
