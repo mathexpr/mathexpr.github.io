@@ -180,11 +180,14 @@ export function factorialTail(n: bigint): { zeros: bigint; last6: string } {
 // fractional part of log10(n!) survives multiplication by n even
 // for n = 10^1000 and beyond.
 export function factorialDigits(n: bigint): { firstDigits: string; numberLength: bigint } {
-  // Embedded constants carry 11099 digits; beyond that the
-  // leading digits would silently lose accuracy, so refuse.
-  if (n.toString().length > 11019)
-    throw new CasError("factorial argument too large for leading digits");
-  const scaleExp = n.toString().length + 80;
+  // Embedded constants carry 11099 digits. Multiplying by n
+  // (D digits) leaves about 11099 - D reliable fractional
+  // digits; show as many leading digits as that supports
+  // (at least 3), and refuse only below that.
+  const digitsOfN = n.toString().length;
+  const reliable = 11099 - digitsOfN - 2;
+  if (reliable < 3) throw new CasError("factorial argument too large for leading digits");
+  const scaleExp = Math.min(digitsOfN + 80, 11099);
   const SCALE = 10n ** BigInt(scaleExp);
   const div = (a: bigint, b: bigint): bigint => (a * SCALE) / b; // fixed-point a/b, a,b scaled or plain? see uses
   // atanh(x) for fixed-point x in (0,1), returns fixed-point
@@ -254,6 +257,6 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
     expTerm = (expTerm * x) / S90 / i;
     expSum += expTerm;
   }
-  const firstDigits = expSum.toString().padStart(91, "0").slice(0, 30);
+  const firstDigits = expSum.toString().padStart(91, "0").slice(0, Math.min(30, reliable));
   return { firstDigits, numberLength: intPart + 1n };
 }
