@@ -5,7 +5,17 @@ const FUNCTIONS = new Set([
     "sin",
     "cos",
     "tan",
+    "csc",
+    "sec",
+    "cot",
+    "sinh",
+    "cosh",
+    "tanh",
+    "csch",
+    "sech",
+    "coth",
     "arctan",
+    "arccos",
     "arcsin",
     "exp",
     "log",
@@ -35,6 +45,7 @@ export function parse(input) {
         throw new CasError("non-ASCII input is not part of the M language");
     const s = input.replaceAll("{", "(").replaceAll("}", ")");
     let pos = 0;
+    let absDepth = 0;
     const peek = () => s[pos] ?? "";
     const skip = () => {
         while (peek() === " " || peek() === "\t")
@@ -71,7 +82,7 @@ export function parse(input) {
                 pos++;
                 a = { t: "div", a, b: factor(depth) };
             }
-            else if (c === "(" || /[0-9a-zA-Z]/.test(c))
+            else if (c === "(" || (c === "|" && absDepth === 0) || /[0-9a-zA-Z]/.test(c))
                 a = { t: "mul", a, b: factor(depth) }; // implicit
             else
                 return a;
@@ -119,6 +130,17 @@ export function parse(input) {
             pos++;
             return a;
         }
+        if (c === "|") {
+            pos++;
+            absDepth++;
+            const a = expr(depth + 1);
+            absDepth--;
+            skip();
+            if (peek() !== "|")
+                throw new CasError("missing closing |");
+            pos++;
+            return { t: "call", name: "abs", a };
+        }
         if (/[0-9.]/.test(c)) {
             const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(pos));
             if (!m)
@@ -135,7 +157,7 @@ export function parse(input) {
                 throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
             }
             const fname = name === "Gamma" ? "gamma" : name;
-            if (name === "pi" || name === "tau" || FUNCTIONS.has(fname)) {
+            if (name === "pi" || name === "tau" || name === "phi" || FUNCTIONS.has(fname)) {
                 pos += name.length;
                 if (FUNCTIONS.has(fname)) {
                     skip();

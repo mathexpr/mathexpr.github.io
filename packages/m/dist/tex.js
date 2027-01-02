@@ -4,6 +4,8 @@ export function texAtom(v) {
         return "\\pi";
     if (v === "tau")
         return "\\tau";
+    if (v === "phi")
+        return "\\phi";
     if (v === "lambda")
         return "\\lambda";
     if (/^[a-zA-Z]$/.test(v))

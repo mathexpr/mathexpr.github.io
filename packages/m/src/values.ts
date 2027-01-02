@@ -80,9 +80,11 @@ export function approxValue(a: Ast, env?: ReadonlyMap<string, number>): number |
         ? Math.PI
         : a.name === "tau"
           ? 2 * Math.PI
-          : a.name === "e"
-            ? Math.E
-            : (env?.get(a.name) ?? null);
+          : a.name === "phi"
+            ? (1 + Math.sqrt(5)) / 2
+            : a.name === "e"
+              ? Math.E
+              : (env?.get(a.name) ?? null);
     case "neg": {
       const v = approxValue(a.a, env);
       return v === null ? null : -v;
@@ -108,8 +110,19 @@ export function approxValue(a: Ast, env?: ReadonlyMap<string, number>): number |
         tan: Math.tan,
         arctan: Math.atan,
         arcsin: Math.asin,
+        arccos: Math.acos,
+        csc: (x: number) => 1 / Math.sin(x),
+        sec: (x: number) => 1 / Math.cos(x),
+        cot: (x: number) => 1 / Math.tan(x),
+        sinh: Math.sinh,
+        cosh: Math.cosh,
+        tanh: Math.tanh,
+        csch: (x: number) => 1 / Math.sinh(x),
+        sech: (x: number) => 1 / Math.cosh(x),
+        coth: (x: number) => 1 / Math.tanh(x),
         exp: Math.exp,
-        log: Math.log10,
+        // log and ln are both the natural logarithm.
+        log: Math.log,
         ln: Math.log,
         abs: Math.abs,
       }[a.name];

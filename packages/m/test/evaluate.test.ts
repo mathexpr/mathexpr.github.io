@@ -313,6 +313,21 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("tau/2", "Result")!.text).toBe("pi");
     expect(pod("exp(i*tau)", "Result")!.text).toBe("1");
   });
+  test("phi, abs bars, csc/sinh, log base e, undefined, Euler identity", () => {
+    expect(pod("phi", "Definition")!.text).toContain("golden ratio");
+    expect(pod("phi", "Decimal approximation")!.text).toContain("1.6180339887");
+    expect(pod("0/0", "Result")!.text).toBe("(undefined)");
+    expect(pod("1/0", "Result")!.text).toBe("(undefined)");
+    expect(pod("0/0", "Note")).toBeUndefined();
+    expect(titles("|x|")).toContain("Input");
+    expect(pod("|-3|", "Decimal approximation")!.text).toBe("3");
+    expect(pod("e^(i pi)", "Result")!.text).toBe("-1");
+    expect(pod("e^(i pi)", "Decimal approximation")).toBeUndefined();
+    expect(pod("csc(x)", "Derivative")!.text).toContain("csc(x)*cot(x)");
+    expect(pod("sinh(x)", "Derivative")!.text).toContain("cosh(x)");
+    expect(pod("log(e)", "Decimal approximation")!.text).toBe("1");
+    expect(pod("ln(e)", "Decimal approximation")!.text).toBe("1");
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

@@ -104,7 +104,17 @@ var FUNCTIONS = new Set([
   "sin",
   "cos",
   "tan",
+  "csc",
+  "sec",
+  "cot",
+  "sinh",
+  "cosh",
+  "tanh",
+  "csch",
+  "sech",
+  "coth",
   "arctan",
+  "arccos",
   "arcsin",
   "exp",
   "log",
@@ -132,6 +142,7 @@ function parse(input) {
     throw new CasError("non-ASCII input is not part of the M language");
   const s = input.replaceAll("{", "(").replaceAll("}", ")");
   let pos = 0;
+  let absDepth = 0;
   const peek = () => s[pos] ?? "";
   const skip = () => {
     while (peek() === " " || peek() === "\t")
@@ -164,7 +175,7 @@ function parse(input) {
       } else if (c === "/") {
         pos++;
         a = { t: "div", a, b: factor(depth) };
-      } else if (c === "(" || /[0-9a-zA-Z]/.test(c))
+      } else if (c === "(" || c === "|" && absDepth === 0 || /[0-9a-zA-Z]/.test(c))
         a = { t: "mul", a, b: factor(depth) };
       else
         return a;
@@ -211,6 +222,17 @@ function parse(input) {
       pos++;
       return a;
     }
+    if (c === "|") {
+      pos++;
+      absDepth++;
+      const a = expr(depth + 1);
+      absDepth--;
+      skip();
+      if (peek() !== "|")
+        throw new CasError("missing closing |");
+      pos++;
+      return { t: "call", name: "abs", a };
+    }
     if (/[0-9.]/.test(c)) {
       const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(pos));
       if (!m)
@@ -225,7 +247,7 @@ function parse(input) {
         throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
       }
       const fname = name === "Gamma" ? "gamma" : name;
-      if (name === "pi" || name === "tau" || FUNCTIONS.has(fname)) {
+      if (name === "pi" || name === "tau" || name === "phi" || FUNCTIONS.has(fname)) {
         pos += name.length;
         if (FUNCTIONS.has(fname)) {
           skip();
@@ -278,6 +300,8 @@ function texAtom(v) {
     return "\\pi";
   if (v === "tau")
     return "\\tau";
+  if (v === "phi")
+    return "\\phi";
   if (v === "lambda")
     return "\\lambda";
   if (/^[a-zA-Z]$/.test(v))
@@ -772,7 +796,7 @@ function approxValue(a, env) {
     case "num":
       return a.v.toNumber();
     case "var":
-      return a.name === "pi" ? Math.PI : a.name === "tau" ? 2 * Math.PI : a.name === "e" ? Math.E : env?.get(a.name) ?? null;
+      return a.name === "pi" ? Math.PI : a.name === "tau" ? 2 * Math.PI : a.name === "phi" ? (1 + Math.sqrt(5)) / 2 : a.name === "e" ? Math.E : env?.get(a.name) ?? null;
     case "neg": {
       const v = approxValue(a.a, env);
       return v === null ? null : -v;
@@ -801,8 +825,18 @@ function approxValue(a, env) {
         tan: Math.tan,
         arctan: Math.atan,
         arcsin: Math.asin,
+        arccos: Math.acos,
+        csc: (x) => 1 / Math.sin(x),
+        sec: (x) => 1 / Math.cos(x),
+        cot: (x) => 1 / Math.tan(x),
+        sinh: Math.sinh,
+        cosh: Math.cosh,
+        tanh: Math.tanh,
+        csch: (x) => 1 / Math.sinh(x),
+        sech: (x) => 1 / Math.cosh(x),
+        coth: (x) => 1 / Math.tanh(x),
         exp: Math.exp,
-        log: Math.log10,
+        log: Math.log,
         ln: Math.log,
         abs: Math.abs
       }[a.name];
@@ -882,7 +916,7 @@ function complexValue(a, env) {
     case "num":
       return cx2(a.v.toNumber());
     case "var":
-      return a.name === "pi" ? cx2(Math.PI) : a.name === "tau" ? cx2(2 * Math.PI) : a.name === "e" ? cx2(Math.E) : a.name === "i" ? cx2(0, 1) : env?.has(a.name) ? cx2(env.get(a.name)) : null;
+      return a.name === "pi" ? cx2(Math.PI) : a.name === "tau" ? cx2(2 * Math.PI) : a.name === "phi" ? cx2((1 + Math.sqrt(5)) / 2) : a.name === "e" ? cx2(Math.E) : a.name === "i" ? cx2(0, 1) : env?.has(a.name) ? cx2(env.get(a.name)) : null;
     case "neg": {
       const v = complexValue(a.a, env);
       return v === null ? null : cx2(-v.re, -v.im);
@@ -904,12 +938,34 @@ function complexValue(a, env) {
           return done(cxCos(v));
         case "tan":
           return done(cxDiv2(cxSin(v), cxCos(v)));
+        case "csc":
+          return done(cxDiv2(cx2(1), cxSin(v)));
+        case "sec":
+          return done(cxDiv2(cx2(1), cxCos(v)));
+        case "cot":
+          return done(cxDiv2(cxCos(v), cxSin(v)));
+        case "sinh":
+          return done(cxDiv2(cxSub(cxExp(v), cxExp(cx2(-v.re, -v.im))), cx2(2)));
+        case "cosh":
+          return done(cxDiv2(cxAdd2(cxExp(v), cxExp(cx2(-v.re, -v.im))), cx2(2)));
+        case "tanh": {
+          const e2 = cxExp(cx2(2 * v.re, 2 * v.im));
+          return done(cxDiv2(cxSub(e2, cx2(1)), cxAdd2(e2, cx2(1))));
+        }
+        case "csch":
+          return done(cxDiv2(cx2(2), cxSub(cxExp(v), cxExp(cx2(-v.re, -v.im)))));
+        case "sech":
+          return done(cxDiv2(cx2(2), cxAdd2(cxExp(v), cxExp(cx2(-v.re, -v.im)))));
+        case "coth": {
+          const e2 = cxExp(cx2(2 * v.re, 2 * v.im));
+          return done(cxDiv2(cxAdd2(e2, cx2(1)), cxSub(e2, cx2(1))));
+        }
         case "exp":
           return done(cxExp(v));
         case "ln":
           return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "log":
-          return v.re === 0 && v.im === 0 ? null : done(cxDiv2(cxLog(v), cx2(Math.LN10)));
+          return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "abs":
           return cx2(Math.hypot(v.re, v.im));
         case "gamma":
@@ -1856,7 +1912,7 @@ function astDerivative(a, v) {
     case "num":
       return num(0);
     case "var":
-      return num(a.name === v ? 1 : a.name === "pi" || a.name === "tau" || a.name === "e" ? 0 : 0);
+      return num(a.name === v ? 1 : a.name === "pi" || a.name === "tau" || a.name === "phi" || a.name === "e" ? 0 : 0);
     case "neg":
       return { t: "neg", a: astDerivative(a.a, v) };
     case "add":
@@ -1913,11 +1969,7 @@ function astDerivative(a, v) {
           return chain(a);
         case "ln":
         case "log":
-          return {
-            t: "div",
-            a: d,
-            b: a.name === "ln" ? a.a : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } }
-          };
+          return { t: "div", a: d, b: a.a };
         case "sqrt":
           return { t: "div", a: d, b: { t: "mul", a: num(2), b: a } };
         case "tan":
@@ -1925,6 +1977,72 @@ function astDerivative(a, v) {
             t: "div",
             a: d,
             b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) }
+          };
+        case "csc":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "csc", a: a.a },
+              b: { t: "call", name: "cot", a: a.a }
+            }
+          });
+        case "sec":
+          return chain({
+            t: "mul",
+            a: { t: "call", name: "sec", a: a.a },
+            b: { t: "call", name: "tan", a: a.a }
+          });
+        case "cot":
+          return chain({
+            t: "neg",
+            a: { t: "pow", a: { t: "call", name: "csc", a: a.a }, b: num(2) }
+          });
+        case "sinh":
+          return chain({ t: "call", name: "cosh", a: a.a });
+        case "cosh":
+          return chain({ t: "call", name: "sinh", a: a.a });
+        case "tanh":
+          return {
+            t: "div",
+            a: d,
+            b: { t: "pow", a: { t: "call", name: "cosh", a: a.a }, b: num(2) }
+          };
+        case "csch":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "csch", a: a.a },
+              b: { t: "call", name: "coth", a: a.a }
+            }
+          });
+        case "sech":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "sech", a: a.a },
+              b: { t: "call", name: "tanh", a: a.a }
+            }
+          });
+        case "coth":
+          return chain({
+            t: "neg",
+            a: { t: "pow", a: { t: "call", name: "csch", a: a.a }, b: num(2) }
+          });
+        case "arccos":
+          return {
+            t: "neg",
+            a: {
+              t: "div",
+              a: d,
+              b: {
+                t: "call",
+                name: "sqrt",
+                a: { t: "sub", a: num(1), b: { t: "pow", a: a.a, b: num(2) } }
+              }
+            }
           };
         case "arctan":
           return {
@@ -1964,8 +2082,10 @@ function simplifyAst(a) {
       return { t: "fact", a: simplifyAst(a.a) };
     case "call": {
       const x = simplifyAst(a.a);
-      if (a.name === "ln" && x.t === "var" && x.name === "e")
+      if ((a.name === "ln" || a.name === "log") && x.t === "var" && x.name === "e")
         return { t: "num", v: R1 };
+      if (a.name === "abs" && x.t === "num")
+        return { t: "num", v: x.v.sign() < 0 ? x.v.neg() : x.v };
       return { ...a, a: x, args: a.args?.map(simplifyAst) };
     }
     default: {
@@ -2200,10 +2320,16 @@ function integCall(a, v, depth) {
       return over(negAst(callAst("ln", callAst("abs", callAst("cos", a.a)))));
     case "exp":
       return over(callAst("exp", a.a));
+    case "sinh":
+      return over(callAst("cosh", a.a));
+    case "cosh":
+      return over(callAst("sinh", a.a));
+    case "tanh":
+      return over(callAst("ln", callAst("cosh", a.a)));
     case "ln":
       return over(subAst(mulAst(a.a, callAst("ln", a.a)), a.a));
     case "log":
-      return divAst(subAst(mulAst(a.a, callAst("ln", a.a)), a.a), mulAst(numAst(k), callAst("ln", numAst(Rat.of(10)))));
+      return over(subAst(mulAst(a.a, callAst("log", a.a)), a.a));
     case "sqrt":
       return mulAst(divAst(numAst(Rat.of(2)), numAst(k.mul(Rat.of(3)))), {
         t: "pow",
@@ -3517,7 +3643,7 @@ function integralPod(v, exprTex, exprText, resultTex, resultText) {
 }
 function freeVariables(a, out = new Set) {
   if (a.t === "var") {
-    if (a.name !== "pi" && a.name !== "tau" && a.name !== "e" && a.name !== "i")
+    if (a.name !== "pi" && a.name !== "tau" && a.name !== "phi" && a.name !== "e" && a.name !== "i")
       out.add(a.name);
   } else if (a.t === "call") {
     if ((a.name === "sum" || a.name === "product" || a.name === "limit") && a.args?.length) {
@@ -10918,6 +11044,8 @@ function exactComplexForm(ast) {
     } catch {}
     return null;
   }
+  if (ast.t === "pow" && ast.a.t === "var" && ast.a.name === "e")
+    return exactComplexForm({ t: "call", name: "exp", a: ast.b });
   if (ast.t !== "call")
     return null;
   let arg;
@@ -11043,6 +11171,10 @@ function evaluate(input) {
   const inputPod = result.pods.find((pod) => pod.title === "Input");
   if (inputPod) {
     result.pods = result.pods.filter((pod) => !(pod.title === "Result" && pod.tex === inputPod.tex && pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", "")));
+  }
+  const resultPod = result.pods.find((pod) => pod.title === "Result");
+  if (resultPod && /^-?\d+(\.\d+)?$/.test(resultPod.text.trim())) {
+    result.pods = result.pods.filter((pod) => !(pod.title === "Decimal approximation" && pod.text.trim() === resultPod.text.trim()));
   }
   return casResultSchema.parse(result);
 }
@@ -11514,6 +11646,30 @@ function evaluateInner(input) {
         ]
       };
     }
+    if (ast.t === "var" && ast.name === "phi") {
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: "\\phi", text: "phi" },
+          {
+            title: "Decimal approximation",
+            tex: "1.61803398874989484820\\ldots",
+            text: "1.61803398874989484820..."
+          },
+          { title: "Symbol", tex: "\\phi", text: "phi" },
+          {
+            title: "Definition",
+            tex: "\\phi = \\frac{1 + \\sqrt{5}}{2}\\text{, the golden ratio}",
+            text: "phi = (1 + sqrt(5))/2, the golden ratio"
+          },
+          {
+            title: "Continued fraction",
+            tex: "[1; 1, 1, 1, 1, 1, 1, 1, \\ldots]",
+            text: "[1; 1, 1, 1, ...]"
+          }
+        ]
+      };
+    }
     const exactInt = (() => {
       try {
         return intValue(ast);
@@ -11558,6 +11714,15 @@ function evaluateInner(input) {
     } catch (e) {
       if (!(e instanceof CasError))
         throw e;
+      if (e.message === "division by zero") {
+        return {
+          ok: true,
+          pods: [
+            { title: "Input", tex: astTex(ast), text: input.trim() },
+            { title: "Result", tex: "\\text{(undefined)}", text: "(undefined)" }
+          ]
+        };
+      }
       if (!e.message.startsWith("not a polynomial"))
         pods.push({ title: "Note", tex: `\\text{${e.message}}`, text: e.message });
     }

@@ -97,13 +97,15 @@ export function complexValue(a: Ast, env?: ReadonlyMap<string, number>): Complex
         ? cx(Math.PI)
         : a.name === "tau"
           ? cx(2 * Math.PI)
-          : a.name === "e"
-            ? cx(Math.E)
-            : a.name === "i"
-              ? cx(0, 1)
-              : env?.has(a.name)
-                ? cx(env.get(a.name)!)
-                : null;
+          : a.name === "phi"
+            ? cx((1 + Math.sqrt(5)) / 2)
+            : a.name === "e"
+              ? cx(Math.E)
+              : a.name === "i"
+                ? cx(0, 1)
+                : env?.has(a.name)
+                  ? cx(env.get(a.name)!)
+                  : null;
     case "neg": {
       const v = complexValue(a.a, env);
       return v === null ? null : cx(-v.re, -v.im);
@@ -124,12 +126,35 @@ export function complexValue(a: Ast, env?: ReadonlyMap<string, number>): Complex
           return done(cxCos(v));
         case "tan":
           return done(cxDiv(cxSin(v), cxCos(v)));
+        case "csc":
+          return done(cxDiv(cx(1), cxSin(v)));
+        case "sec":
+          return done(cxDiv(cx(1), cxCos(v)));
+        case "cot":
+          return done(cxDiv(cxCos(v), cxSin(v)));
+        case "sinh":
+          return done(cxDiv(cxSub(cxExp(v), cxExp(cx(-v.re, -v.im))), cx(2)));
+        case "cosh":
+          return done(cxDiv(cxAdd(cxExp(v), cxExp(cx(-v.re, -v.im))), cx(2)));
+        case "tanh": {
+          const e2 = cxExp(cx(2 * v.re, 2 * v.im));
+          return done(cxDiv(cxSub(e2, cx(1)), cxAdd(e2, cx(1))));
+        }
+        case "csch":
+          return done(cxDiv(cx(2), cxSub(cxExp(v), cxExp(cx(-v.re, -v.im)))));
+        case "sech":
+          return done(cxDiv(cx(2), cxAdd(cxExp(v), cxExp(cx(-v.re, -v.im)))));
+        case "coth": {
+          const e2 = cxExp(cx(2 * v.re, 2 * v.im));
+          return done(cxDiv(cxAdd(e2, cx(1)), cxSub(e2, cx(1))));
+        }
         case "exp":
           return done(cxExp(v));
         case "ln":
           return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "log":
-          return v.re === 0 && v.im === 0 ? null : done(cxDiv(cxLog(v), cx(Math.LN10)));
+          // log and ln are both the natural logarithm.
+          return v.re === 0 && v.im === 0 ? null : done(cxLog(v));
         case "abs":
           return cx(Math.hypot(v.re, v.im));
         case "gamma":

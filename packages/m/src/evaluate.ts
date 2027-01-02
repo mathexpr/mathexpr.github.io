@@ -120,6 +120,9 @@ function exactComplexForm(ast: Ast): { tex: string; text: string } | null {
     }
     return null;
   }
+  // e^z is exp(z): e^(i pi) = -1 exactly.
+  if (ast.t === "pow" && ast.a.t === "var" && ast.a.name === "e")
+    return exactComplexForm({ t: "call", name: "exp", a: ast.b });
   if (ast.t !== "call") return null;
   let arg: Poly;
   try {
@@ -276,6 +279,15 @@ export function evaluate(input: string): CasResult {
   }
   // The returned JSON is validated against the zod schema, so the
   // contract with consumers (the SPA) cannot silently drift.
+  // No Decimal approximation restating an exact Result:
+  // e^(i pi) is -1, with no decimal pod.
+  const resultPod = result.pods.find((pod) => pod.title === "Result");
+  if (resultPod && /^-?\d+(\.\d+)?$/.test(resultPod.text.trim())) {
+    result.pods = result.pods.filter(
+      (pod) =>
+        !(pod.title === "Decimal approximation" && pod.text.trim() === resultPod.text.trim()),
+    );
+  }
   return casResultSchema.parse(result);
 }
 
@@ -805,6 +817,30 @@ function evaluateInner(input: string): CasResult {
         ],
       };
     }
+    if (ast.t === "var" && ast.name === "phi") {
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: "\\phi", text: "phi" },
+          {
+            title: "Decimal approximation",
+            tex: "1.61803398874989484820\\ldots",
+            text: "1.61803398874989484820...",
+          },
+          { title: "Symbol", tex: "\\phi", text: "phi" },
+          {
+            title: "Definition",
+            tex: "\\phi = \\frac{1 + \\sqrt{5}}{2}\\text{, the golden ratio}",
+            text: "phi = (1 + sqrt(5))/2, the golden ratio",
+          },
+          {
+            title: "Continued fraction",
+            tex: "[1; 1, 1, 1, 1, 1, 1, 1, \\ldots]",
+            text: "[1; 1, 1, 1, ...]",
+          },
+        ],
+      };
+    }
     const exactInt = (() => {
       try {
         return intValue(ast);
@@ -858,6 +894,15 @@ function evaluateInner(input: string): CasResult {
       // "not a polynomial" is an internal limitation, not a fact
       // about the input; calculus pods below cover 1/x and friends.
       // Genuine notes (division by zero, exponent too large) stay.
+      if (e.message === "division by zero") {
+        return {
+          ok: true,
+          pods: [
+            { title: "Input", tex: astTex(ast), text: input.trim() },
+            { title: "Result", tex: "\\text{(undefined)}", text: "(undefined)" },
+          ],
+        };
+      }
       if (!e.message.startsWith("not a polynomial"))
         pods.push({ title: "Note", tex: `\\text{${e.message}}`, text: e.message });
     }

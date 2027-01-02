@@ -125,7 +125,13 @@ export function astDerivative(a: Ast, v: string): Ast {
     case "num":
       return num(0);
     case "var":
-      return num(a.name === v ? 1 : a.name === "pi" || a.name === "tau" || a.name === "e" ? 0 : 0);
+      return num(
+        a.name === v
+          ? 1
+          : a.name === "pi" || a.name === "tau" || a.name === "phi" || a.name === "e"
+            ? 0
+            : 0,
+      );
     case "neg":
       return { t: "neg", a: astDerivative(a.a, v) };
     case "add":
@@ -183,14 +189,8 @@ export function astDerivative(a: Ast, v: string): Ast {
           return chain(a);
         case "ln":
         case "log":
-          return {
-            t: "div",
-            a: d,
-            b:
-              a.name === "ln"
-                ? a.a
-                : { t: "mul", a: a.a, b: { t: "call", name: "ln", a: num(10) } },
-          };
+          // log and ln are both the natural logarithm.
+          return { t: "div", a: d, b: a.a };
         case "sqrt":
           return { t: "div", a: d, b: { t: "mul", a: num(2), b: a } };
         case "tan":
@@ -198,6 +198,72 @@ export function astDerivative(a: Ast, v: string): Ast {
             t: "div",
             a: d,
             b: { t: "pow", a: { t: "call", name: "cos", a: a.a }, b: num(2) },
+          };
+        case "csc":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "csc", a: a.a },
+              b: { t: "call", name: "cot", a: a.a },
+            },
+          });
+        case "sec":
+          return chain({
+            t: "mul",
+            a: { t: "call", name: "sec", a: a.a },
+            b: { t: "call", name: "tan", a: a.a },
+          });
+        case "cot":
+          return chain({
+            t: "neg",
+            a: { t: "pow", a: { t: "call", name: "csc", a: a.a }, b: num(2) },
+          });
+        case "sinh":
+          return chain({ t: "call", name: "cosh", a: a.a });
+        case "cosh":
+          return chain({ t: "call", name: "sinh", a: a.a });
+        case "tanh":
+          return {
+            t: "div",
+            a: d,
+            b: { t: "pow", a: { t: "call", name: "cosh", a: a.a }, b: num(2) },
+          };
+        case "csch":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "csch", a: a.a },
+              b: { t: "call", name: "coth", a: a.a },
+            },
+          });
+        case "sech":
+          return chain({
+            t: "neg",
+            a: {
+              t: "mul",
+              a: { t: "call", name: "sech", a: a.a },
+              b: { t: "call", name: "tanh", a: a.a },
+            },
+          });
+        case "coth":
+          return chain({
+            t: "neg",
+            a: { t: "pow", a: { t: "call", name: "csch", a: a.a }, b: num(2) },
+          });
+        case "arccos":
+          return {
+            t: "neg",
+            a: {
+              t: "div",
+              a: d,
+              b: {
+                t: "call",
+                name: "sqrt",
+                a: { t: "sub", a: num(1), b: { t: "pow", a: a.a, b: num(2) } },
+              },
+            },
           };
         case "arctan":
           return {
@@ -239,7 +305,10 @@ export function simplifyAst(a: Ast): Ast {
       return { t: "fact", a: simplifyAst(a.a) };
     case "call": {
       const x = simplifyAst(a.a);
-      if (a.name === "ln" && x.t === "var" && x.name === "e") return { t: "num", v: R1 };
+      if ((a.name === "ln" || a.name === "log") && x.t === "var" && x.name === "e")
+        return { t: "num", v: R1 };
+      if (a.name === "abs" && x.t === "num")
+        return { t: "num", v: x.v.sign() < 0 ? x.v.neg() : x.v };
       return { ...a, a: x, args: a.args?.map(simplifyAst) };
     }
     default: {
@@ -492,14 +561,18 @@ function integCall(a: Extract<Ast, { t: "call" }>, v: string, depth: number): As
       return over(negAst(callAst("ln", callAst("abs", callAst("cos", a.a)))));
     case "exp":
       return over(callAst("exp", a.a));
+    case "sinh":
+      return over(callAst("cosh", a.a));
+    case "cosh":
+      return over(callAst("sinh", a.a));
+    case "tanh":
+      return over(callAst("ln", callAst("cosh", a.a)));
     case "ln":
       // integral ln(u) dx = (u ln u - u)/k for u = k*x + b
       return over(subAst(mulAst(a.a, callAst("ln", a.a)), a.a));
     case "log":
-      return divAst(
-        subAst(mulAst(a.a, callAst("ln", a.a)), a.a),
-        mulAst(numAst(k), callAst("ln", numAst(Rat.of(10)))),
-      );
+      // log and ln are both the natural logarithm.
+      return over(subAst(mulAst(a.a, callAst("log", a.a)), a.a));
     case "sqrt":
       // integral sqrt(u) dx = (2/(3k)) u^(3/2)
       return mulAst(divAst(numAst(Rat.of(2)), numAst(k.mul(Rat.of(3)))), {

@@ -84,9 +84,11 @@ export function approxValue(a, env) {
                 ? Math.PI
                 : a.name === "tau"
                     ? 2 * Math.PI
-                    : a.name === "e"
-                        ? Math.E
-                        : (env?.get(a.name) ?? null);
+                    : a.name === "phi"
+                        ? (1 + Math.sqrt(5)) / 2
+                        : a.name === "e"
+                            ? Math.E
+                            : (env?.get(a.name) ?? null);
         case "neg": {
             const v = approxValue(a.a, env);
             return v === null ? null : -v;
@@ -115,8 +117,19 @@ export function approxValue(a, env) {
                 tan: Math.tan,
                 arctan: Math.atan,
                 arcsin: Math.asin,
+                arccos: Math.acos,
+                csc: (x) => 1 / Math.sin(x),
+                sec: (x) => 1 / Math.cos(x),
+                cot: (x) => 1 / Math.tan(x),
+                sinh: Math.sinh,
+                cosh: Math.cosh,
+                tanh: Math.tanh,
+                csch: (x) => 1 / Math.sinh(x),
+                sech: (x) => 1 / Math.cosh(x),
+                coth: (x) => 1 / Math.tanh(x),
                 exp: Math.exp,
-                log: Math.log10,
+                // log and ln are both the natural logarithm.
+                log: Math.log,
                 ln: Math.log,
                 abs: Math.abs,
             }[a.name];

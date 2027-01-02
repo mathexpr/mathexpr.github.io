@@ -6,6 +6,7 @@ import { parse } from "./parser.ts";
 export function texAtom(v: string): string {
   if (v === "pi") return "\\pi";
   if (v === "tau") return "\\tau";
+  if (v === "phi") return "\\phi";
   if (v === "lambda") return "\\lambda";
   if (/^[a-zA-Z]$/.test(v)) return v;
   const subscript = v.match(/^([a-zA-Z])_(\d+)$/);

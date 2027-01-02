@@ -17,7 +17,7 @@ export function integralPod(v, exprTex, exprText, resultTex, resultText) {
 export function freeVariables(a, out = new Set()) {
     if (a.t === "var") {
         // pi, e, and the imaginary unit i are constants, not variables.
-        if (a.name !== "pi" && a.name !== "tau" && a.name !== "e" && a.name !== "i")
+        if (a.name !== "pi" && a.name !== "tau" && a.name !== "phi" && a.name !== "e" && a.name !== "i")
             out.add(a.name);
     }
     else if (a.t === "call") {
