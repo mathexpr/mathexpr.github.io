@@ -8,7 +8,7 @@
   :root {
     /* One app width for everything: input box and sections. */
     --app-max-width: 40rem;
-    --app-width: min(calc(100vw - 2rem), var(--app-max-width));
+    --app-width: min(calc(100vw - 1rem), var(--app-max-width));
   }
   body {
     /* Centered column, left-aligned contents, app-like width. */
