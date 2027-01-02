@@ -177,17 +177,24 @@ export function factorialTail(n: bigint): { zeros: bigint; last6: string } {
 // Binary splitting atanh(1/b) and Machin-type constants, plus
 // Chudnovsky pi and Brent AGM ln: arbitrary precision beyond
 // the embedded constants, in binary fixed point (scale 2^bits).
-function bsAtanh(l: number, r: number, b2: bigint): [bigint, bigint, bigint] {
-  if (r - l === 1) return [1n, BigInt(2 * l + 1), b2];
+function bsAtanh(l: number, r: number, b2: bigint, bMemo: Map<number, bigint>): [bigint, bigint] {
+  if (r - l === 1) return [1n, BigInt(2 * l + 1)];
   const m = (l + r) >>> 1;
-  const [tL, dL, bL] = bsAtanh(l, m, b2);
-  const [tR, dR, bR] = bsAtanh(m, r, b2);
-  return [tL * dR * bR + tR * dL, dL * dR, bL * bR];
+  const [tL, dL] = bsAtanh(l, m, b2, bMemo);
+  const [tR, dR] = bsAtanh(m, r, b2, bMemo);
+  const lenR = r - m;
+  let bR = bMemo.get(lenR);
+  if (bR === undefined) {
+    bR = b2 ** BigInt(lenR);
+    bMemo.set(lenR, bR);
+  }
+  return [tL * dR * bR + tR * dL, dL * dR];
 }
 function atanhRecipFixed(b: number, bits: number): bigint {
   const terms = Math.ceil((bits + 1) / (2 * Math.log2(b)));
-  const [T, D, B] = bsAtanh(0, terms, BigInt(b) * BigInt(b));
-  return ((T * BigInt(b)) << BigInt(bits)) / (D * B);
+  const b2 = BigInt(b) * BigInt(b);
+  const [T, D] = bsAtanh(0, terms, b2, new Map());
+  return ((T * BigInt(b)) << BigInt(bits)) / (D * b2 ** BigInt(terms));
 }
 const constCache = new Map<number, { ln2: bigint; ln10: bigint; pi: bigint }>();
 function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
@@ -269,6 +276,51 @@ function agmLn(mFixed: bigint, bits: number, ln2: bigint, pi: bigint): bigint {
   }
   return (pi << BigInt(bits)) / (2n * a) - BigInt(t) * ln2;
 }
+
+// (10^e)! leading digits: ln10 only, no pi/ln2/AGM/sqrt.
+// frac(log10(n!)) = 0.5(e mod 2) - frac(10^e/ln10) + log10(2pi)/2.
+function factorialDigitsPow10(e: number): { firstDigits: string; numberLength: bigint } {
+  const B = Math.ceil(e * Math.log2(10)) + 300;
+  const { ln10 } = bsConstants(B);
+  const scaled = (5n ** BigInt(e)) << BigInt(B + e);
+  const q = scaled / ln10;
+  const r = scaled % ln10;
+  const fracScaled = (r << 300n) / ln10; // frac(10^e/ln10) * 2^300
+  const halfLog =
+    (BigInt(
+      "3990899341790575247825035915076959502099341029212754937222404805260276506819885920712373",
+    ) <<
+      300n) /
+    10n ** 88n;
+  let logFracScaled = (e % 2 ? 1n << 299n : 0n) + halfLog - fracScaled;
+  let carry = 0n;
+  if (logFracScaled < 0n) {
+    logFracScaled += 1n << 300n;
+    carry = -1n;
+  }
+  const n = 10n ** BigInt(e);
+  const intPart = BigInt(e) * n - q + BigInt(e >> 1) + carry;
+  const fracTop = (logFracScaled * 10n ** 90n) >> 300n;
+  const S90 = 10n ** 90n;
+  const ln10Top = BigInt(
+    "2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(
+      0,
+      91,
+    ),
+  );
+  const x = (fracTop * ln10Top) / S90;
+  let expSum = S90,
+    expTerm = S90;
+  for (let i = 1n; expTerm > 0n; i++) {
+    expTerm = (expTerm * x) / S90 / i;
+    expSum += expTerm;
+  }
+  return {
+    firstDigits: expSum.toString().padStart(91, "0").slice(0, 30),
+    numberLength: intPart + 1n,
+  };
+}
+
 // Leading digits via binary splitting + AGM, any size.
 function factorialDigitsBS(n: bigint): { firstDigits: string; numberLength: bigint } {
   const digits = n.toString();
@@ -329,6 +381,8 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
   const digitsOfN = n.toString().length;
   const reliable = 11099 - digitsOfN - 2;
   if (reliable < 27) {
+    const digits = n.toString();
+    if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1);
     if (digitsOfN > 30000) throw new CasError("factorial argument too large for leading digits");
     return factorialDigitsBS(n);
   }
