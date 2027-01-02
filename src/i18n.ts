@@ -22,7 +22,7 @@ export const ui = {
 // Pod titles from m.evaluate, translated for display.
 const podTitlesJa: Record<string, string> = {
   "Alternate form": "別の形",
-  "Binary form": "2進数表示",
+  "Base conversions": "進数変換",
   "Characteristic polynomial": "特性多項式",
   "Closed form": "閉形式",
   Continuation: "続き",
@@ -100,6 +100,9 @@ const phrasesJa: [RegExp, string][] = [
   [/Catalan numbers/g, "カタラン数"],
   [/Derangements \(subfactorial numbers\)/g, "撹乱順列（完全順列数）"],
   [/first-order separable/g, "1階変数分離型"],
+  [/binary/g, "2進数"],
+  [/octal/g, "8進数"],
+  [/hexadecimal/g, "16進数"],
   // ODE classification.
   [/first-order/g, "1階"],
   [/second-order/g, "2階"],

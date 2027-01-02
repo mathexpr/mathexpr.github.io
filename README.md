@@ -139,7 +139,7 @@ The Riemann zeta function is recognized as `zeta(s)`:
 
 ### Integers and primes
 
-- Integer pods, in order: Prime factorization, Divisors (with the count in parentheses, e.g. `1, 2, 3, 6, 7, 14, 21, 42 (8 divisors)`), Previous prime, Next prime, Roman numerals, Binary form.
+- Integer pods, in order: Prime factorization, Divisors (with the count in parentheses, e.g. `1, 2, 3, 6, 7, 14, 21, 42 (8 divisors)`), Previous prime, Next prime, Base conversions (binary, octal, and hexadecimal in a table), and Roman numerals last (only up to 9999).
 - Positive integer inputs get Previous prime and Next prime pods (the neighbouring primes, not the input itself when it is prime; when no adjacent prime exists, as for the previous prime of n <= 2, the pod is simply omitted, never shown as `none`; up to 300 digits, above 2^64 labelled Baillie-PSW probable prime).
 - Integer inputs up to 100 digits always get a Prime factorization pod: primality is proven below 2^64 by deterministic Miller-Rabin (Sinclair's seven bases), tested above that by Baillie-PSW plus extra Miller-Rabin bases and reported as probable prime (no counterexample is known), and composites are split by Pollard-Brent rho under an iteration budget; when the budget runs out on a hard composite the pod states that the factorization is incomplete and shows the unfactored composite remainder, rather than omitting it or calling it prime.
 - Small primes up to 10^7 are stored in a mod-210 wheel bitmap (only the 48 residues coprime to 2*3*5*7, one bit each, 285,720 bytes), sieved lazily on first use (~20 ms once) instead of embedded in the bundle; it serves trial division, small primality, pi(x), and adjacent-prime search (bitmap scan up to 10^7, segmented sieve with bitmap filter primes beyond).

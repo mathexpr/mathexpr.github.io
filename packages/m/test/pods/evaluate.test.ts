@@ -22,8 +22,8 @@ describe("evaluate pods: numbers", () => {
       "Divisors",
       "Previous prime",
       "Next prime",
+      "Base conversions",
       "Roman numerals",
-      "Binary form",
     ]);
     expect(pod("12", "Previous prime")!.text).toBe("11");
     expect(pod("12", "Next prime")!.text).toBe("13");
@@ -371,6 +371,12 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("[[1,2],[3,4]]^-1", "Result")!.text).toBe("[[-2,1],[3/2,-1/2]]");
     expect(pod("[[1,2],[3,4]]^0", "Result")!.text).toBe("[[1,0],[0,1]]");
     expect(pod("[[1,2,3]]*[[1],[2],[3]]", "Result")!.text).toBe("[[14]]");
+  });
+  test("base conversions table; roman numerals last, capped at 9999", () => {
+    expect(pod("255", "Base conversions")!.text).toBe("binary 11111111, octal 377, hexadecimal FF");
+    expect(titles("255").at(-1)).toBe("Roman numerals");
+    expect(pod("10000", "Roman numerals")).toBeUndefined();
+    expect(pod("9999", "Roman numerals")!.text).toBe("MMMMMMMMMCMXCIX");
   });
   test("long solutions break within each root at top-level terms", () => {
     const tex = pod("ax^3+bx^2+cx+d=0", "Solutions")!.tex;

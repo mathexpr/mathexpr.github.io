@@ -1375,13 +1375,18 @@ function evaluateInner(input: string): CasResult {
               if (d * d !== iv) divs.push(iv / d);
             }
           divs.sort((a, b) => (a < b ? -1 : 1));
-          pods.push(
-            {
+          if (iv <= 9999n)
+            pods.push({
               title: "Roman numerals",
               tex: `\\mathrm{${roman(Number(iv))}}`,
               text: roman(Number(iv)),
+            });
+          pods.push(
+            {
+              title: "Base conversions",
+              tex: `\\begin{array}{ll} \\text{binary} & ${iv.toString(2)}_{2} \\\\ \\text{octal} & ${iv.toString(8)}_{8} \\\\ \\text{hexadecimal} & \\mathrm{${iv.toString(16).toUpperCase()}}_{16} \\end{array}`,
+              text: `binary ${iv.toString(2)}, octal ${iv.toString(8)}, hexadecimal ${iv.toString(16).toUpperCase()}`,
             },
-            { title: "Binary form", tex: `${iv.toString(2)}_{2}`, text: iv.toString(2) },
             {
               title: "Divisors",
               tex: `${divs.join(", ")} \\text{ (${divs.length} divisor${divs.length === 1 ? "" : "s"})}`,
@@ -1492,8 +1497,8 @@ function evaluateInner(input: string): CasResult {
       if (title === "Divisors") return 12;
       if (title === "Previous prime") return 13;
       if (title === "Next prime") return 14;
-      if (title === "Roman numerals") return 15;
-      if (title === "Binary form") return 16;
+      if (title === "Base conversions") return 15;
+      if (title === "Roman numerals") return 98;
       if (title === "Decimal approximation") return 17;
       return 99;
     };

@@ -41,8 +41,8 @@ describe("m.evaluate", () => {
       "Divisors",
       "Previous prime",
       "Next prime",
+      "Base conversions",
       "Roman numerals",
-      "Binary form",
     ]);
     // the result is plain JSON, exactly what the SPA renders
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);
