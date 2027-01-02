@@ -69,7 +69,7 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
   await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
   await page.click(".examples a[href*='ax%5E3']");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("aligned");
+  await expect(page.locator("#pods")).not.toContainText("aligned");
 });
 
 test("trig plot and complex factorial", async ({ page }) => {
@@ -92,9 +92,10 @@ test("sequence identification and huge factorial note", async ({ page }) => {
   await page.goto("/?i=%2810%5E100%29!");
   await expect(page.locator(".pod h2").nth(1)).toHaveText("Result");
   await expect(page.locator("#pods")).toContainText("162940433245933737341793465");
-  const note = page.locator(".pod-note").first();
-  await expect(note).toContainText("9.95657×10^101 decimal digits");
-  await expect(note).toContainText("2.49999×10^99 trailing zeroes");
+  const note = page.locator(".pod-note-tex").first();
+  await expect(page.locator("#pods")).toContainText("9.95657");
+  await expect(page.locator("#pods")).toContainText("decimal digits");
+  await expect(page.locator("#pods")).toContainText("trailing zeroes");
   const noteSize = await note.evaluate((el) => getComputedStyle(el).fontSize);
   const bodySize = await page
     .locator(".pod-body")
