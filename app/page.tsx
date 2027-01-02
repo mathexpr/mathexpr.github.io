@@ -347,7 +347,10 @@ export default function Page() {
         ))}
       </p>
       <main id="pods" ref={podsRef} className={loading && animating ? "loading-anim" : ""}>
-        {result?.pods.map((pod, i) => (
+        {(loading && result && result.pods.length > 1 && result.pods[1]?.title !== ""
+          ? [...result.pods, { title: "", tex: "", text: "" }, { title: "", tex: "", text: "" }]
+          : (result?.pods ?? [])
+        ).map((pod, i) => (
           <section key={`${shown}-${lang}-${pod.title}-${i}`} className="pod">
             <h2>{pod.title ? `${podTitle(pod.title, lang)}:` : "\u00a0"}</h2>
             <div className="pod-body">
