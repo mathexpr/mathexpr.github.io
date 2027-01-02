@@ -350,6 +350,11 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("asin(1)", "Decimal approximation")!.text).toContain("1.570796326794");
     expect(pod("acot(1)", "Decimal approximation")!.text).toContain("0.785398163397");
   });
+  test("Divisors directly below Prime factorization, above Previous prime", () => {
+    const t = titles("42");
+    expect(t.indexOf("Divisors")).toBe(t.indexOf("Prime factorization") + 1);
+    expect(t.indexOf("Previous prime")).toBe(t.indexOf("Divisors") + 1);
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

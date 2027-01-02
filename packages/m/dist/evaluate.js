@@ -1417,11 +1417,11 @@ function evaluateInner(input) {
                 return 10;
             if (title === "Prime factorization")
                 return 11;
-            if (title === "Previous prime")
-                return 12;
-            if (title === "Next prime")
-                return 13;
             if (title === "Divisors")
+                return 12;
+            if (title === "Previous prime")
+                return 13;
+            if (title === "Next prime")
                 return 14;
             if (title === "Roman numerals")
                 return 15;

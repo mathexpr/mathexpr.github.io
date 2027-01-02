@@ -1421,9 +1421,9 @@ function evaluateInner(input: string): CasResult {
       if (title.startsWith("Derivative") || title.startsWith("Indefinite integral")) return 9;
       if (title === "Taylor series") return 10;
       if (title === "Prime factorization") return 11;
-      if (title === "Previous prime") return 12;
-      if (title === "Next prime") return 13;
-      if (title === "Divisors") return 14;
+      if (title === "Divisors") return 12;
+      if (title === "Previous prime") return 13;
+      if (title === "Next prime") return 14;
       if (title === "Roman numerals") return 15;
       if (title === "Binary form") return 16;
       if (title === "Decimal approximation") return 17;
