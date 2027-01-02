@@ -5,8 +5,6 @@ import { factorialBig } from "./values.js";
 export function factorialInfo(n) {
     if (n < 0n)
         throw new CasError("factorial of a negative integer");
-    if (n.toString().length > 20000)
-        throw new CasError("factorial argument too large for digit analysis");
     let zeros = 0n;
     for (let x = n / 5n; x > 0n; x /= 5n)
         zeros += x;

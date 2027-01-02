@@ -1,4 +1,4 @@
-import { CasError, tick } from "../core/budget.js";
+import { tick } from "../core/budget.js";
 import { zetaComplex } from "./zeta.js";
 export function isqrt(n) {
     if (n < 0n)
@@ -36,10 +36,7 @@ export function intValue(a) {
             const x = intValue(a.a), y = intValue(a.b);
             if (x === null || y === null)
                 return null;
-            const r = a.t === "add" ? x + y : a.t === "sub" ? x - y : x * y;
-            if (r.toString().length > 100000)
-                throw new CasError("integer too large");
-            return r;
+            return a.t === "add" ? x + y : a.t === "sub" ? x - y : x * y;
         }
         case "div": {
             const x = intValue(a.a), y = intValue(a.b);
@@ -55,17 +52,12 @@ export function intValue(a) {
                 return y === 0n ? 1n : 0n;
             if (x === 1n || x === -1n)
                 return x ** y;
-            const digits = Number(y) * Math.log10(Math.abs(Number(x)));
-            if (!Number.isFinite(digits) || digits > 30000000)
-                throw new CasError("power too large");
             return x ** y;
         }
         case "fact": {
             const v = intValue(a.a);
             if (v === null || v < 0n)
                 return null;
-            if (v > 5000n)
-                throw new CasError("factorial too large for exact value");
             return factorialBig(v);
         }
         default:
