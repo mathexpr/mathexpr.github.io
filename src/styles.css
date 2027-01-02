@@ -29,7 +29,8 @@
   /* MathJax display equations are centered by default; results
      are left-aligned inside the centered column. */
   .pod-body mjx-container,
-  .pod-step mjx-container {
+  .pod-step mjx-container,
+  .pod-note mjx-container {
     max-width: 100%;
     text-align: left !important;
     margin-left: 0 !important;
@@ -49,6 +50,7 @@
   }
   .pod-note {
     @apply text-[0.85em] text-[#555];
+    text-align: left;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
