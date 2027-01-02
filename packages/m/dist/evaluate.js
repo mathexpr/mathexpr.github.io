@@ -274,8 +274,8 @@ export function evaluate(input) {
     const inputPod = result.pods.find((pod) => pod.title === "Input");
     if (inputPod) {
         result.pods = result.pods.filter((pod) => !(pod.title === "Result" &&
-            (pod.tex === inputPod.tex ||
-                pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", ""))));
+            pod.tex === inputPod.tex &&
+            pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", "")));
     }
     // The returned JSON is validated against the zod schema, so the
     // contract with consumers (the SPA) cannot silently drift.

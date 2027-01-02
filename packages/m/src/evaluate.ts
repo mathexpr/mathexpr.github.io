@@ -269,8 +269,8 @@ export function evaluate(input: string): CasResult {
       (pod) =>
         !(
           pod.title === "Result" &&
-          (pod.tex === inputPod.tex ||
-            pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", ""))
+          pod.tex === inputPod.tex &&
+          pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", "")
         ),
     );
   }

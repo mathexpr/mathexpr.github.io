@@ -11010,7 +11010,7 @@ function evaluate(input) {
   const result = evaluateInner(input);
   const inputPod = result.pods.find((pod) => pod.title === "Input");
   if (inputPod) {
-    result.pods = result.pods.filter((pod) => !(pod.title === "Result" && (pod.tex === inputPod.tex || pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", ""))));
+    result.pods = result.pods.filter((pod) => !(pod.title === "Result" && pod.tex === inputPod.tex && pod.text.replaceAll(" ", "") === input.trim().replaceAll(" ", "")));
   }
   return casResultSchema.parse(result);
 }
