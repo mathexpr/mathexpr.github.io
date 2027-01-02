@@ -75,6 +75,10 @@
   }
   /* MathJax display equations are centered by default; results
      are left-aligned inside the centered column. */
+  .pod-body mjx-container {
+    max-width: 100%;
+    overflow-x: auto;
+  }
   .pod-body mjx-container,
   .pod-step mjx-container,
   .pod-note mjx-container {
