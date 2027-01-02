@@ -180,18 +180,13 @@ export function sequencePods(input: string, terms: Rat[]): Pod[] {
       text: id.name,
     });
   pods.push(
+    { title: "Closed form", tex: id.closedTex, text: id.closedText },
     {
-      title: "Closed form",
-      tex: id.closedTex,
-      text: id.closedText,
-      note: `a_0 is the first given term; identified from ${terms.length} given terms (a finite list does not determine a unique sequence)`,
+      title: "Continuation",
+      tex: `${id.next.map(ratTex).join(", ")}, \\ldots`,
+      text: `${id.next.map((t) => `${t}`).join(", ")}, ...`,
     },
     { title: "Recurrence relation", tex: id.recurrenceTex, text: id.recurrenceText },
-    {
-      title: "Next terms",
-      tex: id.next.map(ratTex).join(", "),
-      text: id.next.map((t) => `${t}`).join(", "),
-    },
   );
   return pods;
 }
@@ -251,7 +246,7 @@ function polynomialSequence(terms: Rat[]): Identification | null {
         closedText: `a_n = ${closed.text}`,
         recurrenceTex,
         recurrenceText,
-        next: [0, 1, 2].map((i) => valueAt(terms.length + i)),
+        next: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => valueAt(terms.length + i)),
       };
     }
     if (diffs.length < 3) return null;
@@ -275,7 +270,7 @@ function geometricSequence(terms: Rat[]): Identification | null {
     closedText: `a_n = ${closedJoined.text}`,
     recurrenceTex: `${aTex("n")} = ${rhs.tex},\\quad ${initialTex(terms, 1)}`,
     recurrenceText: `a_n = ${rhs.text}, ${initialText(terms, 1)}`,
-    next: [0, 1, 2].map((i) => terms[0]!.mul(r.pow(terms.length + i))),
+    next: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => terms[0]!.mul(r.pow(terms.length + i))),
   };
 }
 
@@ -296,7 +291,7 @@ function factorialSequence(terms: Rat[]): Identification | null {
   const closed = joinTerms([coeffTerm(coeff, factTex, factText)]);
   const next: Rat[] = [];
   let last = terms.at(-1)!;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 8; i++) {
     last = last.mul(Rat.of(terms.length + i + b));
     next.push(last);
   }
@@ -328,7 +323,7 @@ function catalanSequence(terms: Rat[]): Identification | null {
     closedText: `a_n = ${closed.text}`,
     recurrenceTex: `${aTex("n")} = \\sum_{k=0}^{n-1} ${aTex("k")}${aTex("n-1-k")},\\quad ${initialTex(terms, 1)}`,
     recurrenceText: `a_n = sum_{k=0}^{n-1} a_k*a_{n-1-k}, ${initialText(terms, 1)}`,
-    next: [0, 1, 2].map((i) => scale.mul(catalan(terms.length + i))),
+    next: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => scale.mul(catalan(terms.length + i))),
   };
 }
 
@@ -366,7 +361,7 @@ function derangementSequence(terms: Rat[]): Identification | null {
       closedText: `a_n = ${closed.text}`,
       recurrenceTex: `${aTex("n")} = ${recurrence.tex},\\quad ${initialTex(terms, 1)}`,
       recurrenceText: `a_n = ${recurrence.text}, ${initialText(terms, 1)}`,
-      next: [0, 1, 2].map((i) => scale.mul(subfactorial(terms.length + i + b))),
+      next: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => scale.mul(subfactorial(terms.length + i + b))),
     };
   }
   return null;
@@ -389,7 +384,7 @@ function linearRecurrenceSequence(terms: Rat[]): Identification | null {
     if (!terms.every((t, n) => n < order || valueAt(terms, n).sub(t).isZero())) continue;
     const seq = [...terms];
     const next: Rat[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 8; i++) {
       const value = valueAt(seq, seq.length);
       seq.push(value);
       next.push(value);

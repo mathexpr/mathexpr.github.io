@@ -12,8 +12,8 @@ describe("sequence identification", () => {
       "Input",
       "Sequence identification",
       "Closed form",
+      "Continuation",
       "Recurrence relation",
-      "Next terms",
     ]);
     expect(pod(input, "Sequence identification")!.text).toBe("Fibonacci numbers");
     const closed = pod(input, "Closed form")!;
@@ -22,11 +22,11 @@ describe("sequence identification", () => {
     );
     expect(closed.text).not.toContain("phi");
     expect(closed.tex).toContain("\\sqrt{5}");
-    expect(closed.note).toContain("a_0 is the first given term");
+    expect(closed.note).toBeUndefined();
     expect(pod(input, "Recurrence relation")!.text).toBe(
       "a_n = a_{n-1} + a_{n-2}, a_0 = 1, a_1 = 1",
     );
-    expect(pod(input, "Next terms")!.text).toBe("13, 21, 34");
+    expect(pod(input, "Continuation")!.text).toContain("13, 21, 34, 55");
   });
   test("standard Fibonacci and Lucas initial values", () => {
     expect(pod("0, 1, 1, 2, 3, 5, 8", "Closed form")!.text).toContain("^(n)");
@@ -38,7 +38,7 @@ describe("sequence identification", () => {
   });
   test("polynomial, geometric, factorial, Catalan", () => {
     expect(pod("1, 4, 9, 16, 25, 36", "Closed form")!.text).toBe("a_n = n^2 + 2*n + 1");
-    expect(pod("1, 4, 9, 16, 25, 36", "Next terms")!.text).toBe("49, 64, 81");
+    expect(pod("1, 4, 9, 16, 25, 36", "Continuation")!.text).toBe("49, 64, 81");
     expect(pod("3, 6, 12, 24, 48", "Closed form")!.text).toBe("a_n = 3*2^n");
     expect(pod("3, 6, 12, 24, 48", "Recurrence relation")!.text).toContain("a_n = 2*a_{n-1}");
     expect(pod("1, 1, 2, 6, 24, 120", "Closed form")!.text).toBe("a_n = n!");
@@ -50,14 +50,14 @@ describe("sequence identification", () => {
     const input = "1, 1, 2, 4, 7, 13, 24, 44";
     expect(pod(input, "Recurrence relation")!.text).toContain("a_n = a_{n-1} + a_{n-2} + a_{n-3}");
     expect(pod(input, "Closed form")!.text).toContain("[x^n]");
-    expect(pod(input, "Next terms")!.text).toBe("81, 149, 274");
+    expect(pod(input, "Continuation")!.text).toBe("81, 149, 274");
   });
   test("derangements", () => {
     const input = "1, 0, 1, 2, 9, 44, 265, ...";
     expect(pod(input, "Sequence identification")!.text).toBe("Derangements (subfactorial numbers)");
     expect(pod(input, "Closed form")!.text).toContain("sum_{k=0}^{n}");
     expect(pod(input, "Recurrence relation")!.text).toContain("a_n = n*a_{n-1} + (-1)^n");
-    expect(pod(input, "Next terms")!.text).toBe("1854, 14833, 133496");
+    expect(pod(input, "Continuation")!.text).toContain("1854, 14833, 133496");
   });
   test("unidentified sequence says so", () => {
     const input = "2, 3, 5, 7, 11, 13";
