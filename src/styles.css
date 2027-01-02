@@ -25,12 +25,31 @@
   #form {
     width: var(--app-width);
   }
+  /* Wide screens: the whole result block gets a thin light
+     rounded border and a shadow. */
+  @media (min-width: 48rem) {
+    #pods {
+      border: 1px solid #f5f5f5;
+      border-radius: 1rem;
+      box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
+      overflow: hidden;
+      margin-top: 1.2rem;
+    }
+    #pods .pod {
+      margin-top: 0;
+    }
+  }
   .pod {
     /* Gray section, as wide as the input box: full viewport
        width minus minimal margins, centered. */
     @apply mt-[1.2rem] bg-white px-5 py-3 text-neutral-900;
     width: var(--app-width);
     margin-inline: calc(50% - var(--app-width) / 2);
+    /* Narrow screens: section headers run edge to edge. */
+    @media (max-width: 47.99rem) {
+      width: 100vw;
+      margin-inline: calc(50% - 50vw);
+    }
   }
   .pod h2 {
     /* Only the section header is gray; content stays white. */
