@@ -160,7 +160,9 @@ test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ pag
   await expect(page.locator("#compute")).toHaveText("計算");
   await expect(page.locator(".pod h2").first()).toHaveText("入力");
   await expect(page.locator("#pods")).toContainText("素因数分解");
-  await expect(page.locator("footer")).toContainText("日本語");
+  await expect(page.locator("#language-select")).toHaveValue("ja");
+  await page.selectOption("#language-select", "en");
+  await expect(page).toHaveURL(/\?input=42&lang=en$/);
   await page.goto("/");
   await expect(page.locator("#compute")).toHaveText("Compute");
   await expect(page).toHaveURL(/\/$/);
