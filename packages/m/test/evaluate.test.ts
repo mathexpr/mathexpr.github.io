@@ -88,7 +88,7 @@ describe("evaluate pods: numbers", () => {
   });
   test("non-integer exact values keep Decimal approximation", () => {
     expect(pod("sqrt(2)", "Decimal approximation")!.text).toContain("1.4142135623730951");
-    expect(pod("1/3", "Result")!.text).toBe("1/3");
+    expect(pod("1/3", "Result")).toBeUndefined();
   });
   test("sqrt of negative rationals is imaginary", () => {
     expect(pod("sqrt(-1)", "Result")!.text).toBe("i");
@@ -267,7 +267,9 @@ describe("evaluate pods: equations", () => {
   test("cubic, quartic, quintic", () => {
     expect(pod("x^3-6x^2+11x-6=0", "Results")!.text).toBe("x = 1\nx = 2\nx = 3");
     expect(pod("ax^3+bx^2+cx+d=0", "Results")!.text).toContain("assuming a != 0");
-    expect(pod("ax^4+bx^3+cx^2+dx+e=0", "Results")!.text).toContain("Ferrari");
+    const quartic = pod("ax^4+bx^3+cx^2+dx+e=0", "Results")!.text;
+    expect(quartic.split("\n")).toHaveLength(4);
+    expect(quartic).toContain("assuming a != 0");
     expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Results")!.text).toContain("Abel-Ruffini");
     expect(pod("x^5-x=0", "Results")!.text).toContain("0");
   });
@@ -361,7 +363,7 @@ describe("evaluate pods: factorial and errors", () => {
 
 describe("evaluate pods: complex numbers, gamma, trig plots", () => {
   test("i is the imaginary unit, never a variable", () => {
-    expect(pod("i", "Result")!.text).toBe("i");
+    expect(pod("i", "Result")).toBeUndefined();
     expect(pod("i", "Definition")!.text).toContain("imaginary unit");
     expect(titles("i")).not.toContain("Plots");
     expect(pod("1+i", "Result")!.text).toBe("1 + i");

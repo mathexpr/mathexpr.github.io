@@ -214,9 +214,12 @@ describe("symbolicSolve", () => {
       }
     }
   });
-  test("quartic and quintic status is stated", () => {
+  test("quartic by Ferrari, quintic status is stated", () => {
     expect(solve("x^4-16")!.text).toBe("x = 2\nx = -2\nx = 2i\nx = -2i");
-    expect(solve("ax^4+bx^3+cx^2+dx+e")!.text).toContain("Ferrari");
+    const quartic = solve("ax^4+bx^3+cx^2+dx+e")!.text;
+    expect(quartic.split("\n")).toHaveLength(4);
+    expect(quartic).toContain("cubert(");
+    expect(quartic).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(solve("ax^5+bx^4+cx^3+dx^2+ex+f")!.text).toContain("Abel-Ruffini");
     expect(solve("x^5-x")!.text).toContain("0");
   });
