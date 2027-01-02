@@ -56,7 +56,7 @@ export function intValue(a) {
             if (x === 1n || x === -1n)
                 return x ** y;
             const digits = Number(y) * Math.log10(Math.abs(Number(x)));
-            if (!Number.isFinite(digits) || digits > 1000000)
+            if (!Number.isFinite(digits) || digits > 3000000)
                 throw new CasError("power too large");
             return x ** y;
         }

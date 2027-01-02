@@ -481,8 +481,19 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
   const reliable = 11099 - digitsOfN - 2;
   if (reliable < 27) {
     const digits = n.toString();
-    if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1);
-    if (digitsOfN > 1000000) throw new CasError("factorial argument too large for leading digits");
+    // Time budget, not a digit cap: cost grows ~quadratically in
+    // the digit count (calibrated: general BS 190920 digits ~4.1s
+    // serial, pow10 e=100000 ~0.77s). Beyond the budget, partial
+    // information is shown instead of leading digits.
+    const TIME_BUDGET_MS = 4500;
+    if (/^10*$/.test(digits)) {
+      const e = digits.length - 1;
+      if (770 * (e / 100000) ** 2 > TIME_BUDGET_MS)
+        throw new CasError("factorial leading digits over time budget");
+      return factorialDigitsPow10(e);
+    }
+    if (4100 * (digitsOfN / 190920) ** 2 > TIME_BUDGET_MS)
+      throw new CasError("factorial leading digits over time budget");
     return factorialDigitsBS(n);
   }
   const scaleExp = Math.min(digitsOfN + 80, 11099);
