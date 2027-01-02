@@ -131,3 +131,21 @@ test("results are a centered narrow column, left-aligned", async ({ page }) => {
   expect(body.left).toBeGreaterThan(300);
   expect(body.align).toBe("left");
 });
+
+test("long solutions wrap instead of overflowing", async ({ page }) => {
+  await page.goto("/?i=ax%5E3%2Bbx%5E2%2Bcx%2Bd%3D0");
+  await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  const dims = await page.evaluate(() => {
+    const section = [...document.querySelectorAll(".pod")].find(
+      (el) => el.querySelector("h2")?.textContent === "Solutions",
+    )!;
+    const body = section.querySelector(".pod-body")!;
+    return {
+      scrollWidth: body.scrollWidth,
+      clientWidth: body.clientWidth,
+      height: body.clientHeight,
+    };
+  });
+  expect(dims.scrollWidth).toBeLessThanOrEqual(dims.clientWidth + 1);
+});
