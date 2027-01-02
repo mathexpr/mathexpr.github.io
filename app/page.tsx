@@ -18,9 +18,9 @@ declare const MathJax:
 const EXAMPLES = [
   "(10^100)!",
   "ax^3+bx^2+cx+d=0",
-  "x^2-1",
-  "(x+y)^3",
+  "(a+b)^2",
   "sqrt(2)",
+  "i^i",
   "[[1,2],[3,4]]",
   "sin(x)",
   "1000001",
@@ -81,6 +81,7 @@ function Plot({ pod }: { pod: Pod }) {
 export default function Page() {
   const [lang, setLang] = useState<Lang>("en");
   const [input, setInput] = useState("");
+  const [shown, setShown] = useState("");
   const [result, setResult] = useState<CasResult | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -128,6 +129,7 @@ export default function Page() {
   const navigate = useCallback(
     (q: string | null, nextLang: Lang, push: boolean) => {
       setLang(nextLang);
+      setShown(q ?? "");
       if (push) history.pushState(null, "", canonicalSearch(q, nextLang) || location.pathname);
       if (q) {
         setInput(q);
@@ -247,7 +249,7 @@ export default function Page() {
                 ))
               : pod.note && <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>}
             {pod.details?.length ? (
-              <details key={`${input}-${lang}`} className="pod-details">
+              <details key={`${shown}-${lang}`} className="pod-details">
                 <summary>{ui[lang].stepByStep}</summary>
                 <ol>
                   {pod.details.map((step, j) => {

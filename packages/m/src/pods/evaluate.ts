@@ -1040,7 +1040,7 @@ function evaluateInner(input: string): CasResult {
         freeVariables(ast).size > 0 && !exactZeta && (gaussian === null || gaussian.im.isZero())
           ? factorTex(poly)
           : null;
-      if (factored !== null && factored !== expanded && !singleAtom)
+      if (factored !== null && factored !== expanded && factored !== astTex(ast) && !singleAtom)
         pods.push({ title: "Alternate form", tex: factored, text: factored });
       // i is the imaginary unit, a constant coefficient, not a variable.
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i" && v !== "e");
