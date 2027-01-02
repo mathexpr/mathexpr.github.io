@@ -15,7 +15,7 @@ type Message =
   | { type: "prime-evaluate"; bits: number; parts: Record<string, string>; query: string };
 
 // Per-section time budget for the attempt, in milliseconds.
-const BUDGET_MS = 4500;
+const BUDGET_MS = 5000;
 
 function run(query: string): void {
   const started = performance.now();

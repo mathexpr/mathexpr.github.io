@@ -14,6 +14,6 @@ export function tick(n = 1) {
     }
 }
 export function resetBudget() {
-    deadline = performance.now() + 4500;
+    deadline = performance.now() + 5000;
     ticks = 0;
 }

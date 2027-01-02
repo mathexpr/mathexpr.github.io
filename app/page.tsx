@@ -163,7 +163,7 @@ export default function Page() {
         fallback.postMessage({ type: "partial", query });
       };
       // Hard timeout: terminate and respawn so no input can
-      // freeze the page. The Worker's own budget is 4.5s of
+      // freeze the page. The Worker's own budget is 5s of
       // trial plus the partial-fallback reveal, so the page
       // allows 6s before falling back to partial information.
       timerRef.current = window.setTimeout(showPartialFallback, 6000);

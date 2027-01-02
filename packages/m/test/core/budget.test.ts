@@ -14,7 +14,7 @@ describe("budget", () => {
     const elapsed = performance.now() - t0;
     // Actually trialled for about the budget, and stopped
     // promptly at it: overshooting by a doubling stage took
-    // over 6s for a 4.5s deadline and caused a page timeout
+    // over 6s for a 5s deadline and caused a page timeout
     // instead of the partial-information reveal.
     expect(elapsed).toBeGreaterThan(900);
     expect(elapsed).toBeLessThan(2000);

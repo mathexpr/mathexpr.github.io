@@ -523,7 +523,7 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
     // elapsed time against the deadline and abort to partial
     // information. A single BigInt operation cannot be
     // interrupted, so overshoot is bounded by one stage.
-    const deadline = performance.now() + 4500;
+    const deadline = performance.now() + 5000;
     if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1, deadline);
     return factorialDigitsBS(n, deadline);
   }
@@ -609,9 +609,19 @@ export function trialLeadingDigits(deadline: number): never {
   while (performance.now() < deadline) {
     // The deadline is threaded into the binary splitting, so
     // the trial stops at the budget instead of overshooting
-    // it by a whole doubling stage.
-    bsConstants(bits, deadline);
-    bits *= 2;
+    // it by a whole doubling stage. Precision is capped and
+    // then stepped, and a stage that fails for another reason
+    // (memory at huge precision on a fast machine) retries
+    // smaller: the trial must spend the whole budget, never
+    // give up early and reveal partial sections at ~3s.
+    try {
+      bsConstants(bits, deadline);
+    } catch {
+      if (performance.now() >= deadline) break;
+      bits = Math.max(100000, Math.floor(bits / 2));
+      continue;
+    }
+    bits = bits < 1600000 ? bits * 2 : bits + 100000;
   }
   throw new CasError("factorial leading digits over time budget");
 }

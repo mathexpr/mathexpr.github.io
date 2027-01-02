@@ -446,10 +446,11 @@ describe("evaluate pods: factorial and errors", () => {
     for (const s of inputs) {
       const t0 = Date.now();
       const r = evaluate(s);
-      expect(Date.now() - t0, `too slow: ${s.slice(0, 40)}`).toBeLessThan(5000);
+      // 5s budget plus reveal margin.
+      expect(Date.now() - t0, `too slow: ${s.slice(0, 40)}`).toBeLessThan(6500);
       expect(r.pods.length).toBeGreaterThanOrEqual(1);
     }
-    // Each input may spend its own 4.5s budget; the test
+    // Each input may spend its own 5s budget; the test
     // timeout must cover the sum, not one budget.
   }, 60000);
 });
