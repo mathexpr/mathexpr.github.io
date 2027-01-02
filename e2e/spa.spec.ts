@@ -246,3 +246,20 @@ test("unexpandable factorial: sections stream, animation stops", async ({ page }
   await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible();
   await expect(page.locator("#pods")).not.toContainText("Error");
 });
+
+test("budget trial runs and throbber animates pending sections", async ({ page }) => {
+  const t0 = Date.now();
+  await page.goto("/?i=%2812345678901234590%5E98888888888%29%21&l=ja");
+  await expect(page.locator(".pod h2").first()).toHaveText("入力:");
+  // Throbber: loading class present and header animation running.
+  await expect(page.locator("#pods.loading-anim")).toHaveCount(1, { timeout: 5000 });
+  const animName = await page
+    .locator("#pods .pod h2")
+    .last()
+    .evaluate((el) => getComputedStyle(el).animationName);
+  expect(animName).toContain("pod-header-pulse");
+  // Trial actually consumes the budget before giving up.
+  await expect(page.locator("#pods.loading-anim")).toHaveCount(0, { timeout: 15000 });
+  expect(Date.now() - t0).toBeGreaterThan(3000);
+  await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible();
+});
