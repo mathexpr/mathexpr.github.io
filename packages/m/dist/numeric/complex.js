@@ -248,7 +248,7 @@ export function formatComplex(z) {
     const trim = (x) => {
         if (Object.is(x, -0))
             x = 0;
-        return Number(x.toPrecision(12)).toString();
+        return Number(x.toPrecision(15)).toString();
     };
     const re = Math.abs(z.re) < 5e-13 ? 0 : z.re;
     const im = Math.abs(z.im) < 5e-13 ? 0 : z.im;
