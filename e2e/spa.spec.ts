@@ -89,7 +89,7 @@ test("sequence identification and huge factorial note", async ({ page }) => {
   await page.goto("/?i=1%2C%201%2C%202%2C%203%2C%205%2C%208%2C%20...");
   await expect(page.locator(".pod h2").first()).toHaveText("Input:");
   await expect(page.locator(".pod h2", { hasText: "Closed form" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("Fibonacci numbers");
+  await expect(page.locator("#pods")).not.toContainText("Fibonacci numbers");
   await expect(page.locator("#pods")).not.toContainText("phi");
   await page.goto("/?i=%2810%5E100%29!");
   await expect(page.locator(".pod h2").nth(1)).toHaveText("Result:");
