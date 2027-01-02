@@ -26,7 +26,7 @@ export interface Solution {
 // itself at an appropriate position instead of overflowing.
 // MathJax automatic line breaking does not do this reliably.
 function breakLongTex(line: string): string {
-  const LIMIT = 80;
+  const LIMIT = 40;
   if (line.length <= LIMIT) return line;
   // Candidate break positions: + or - at nesting depth === 0,
   // not in an exponent/subscript.
