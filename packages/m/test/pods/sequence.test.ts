@@ -8,12 +8,7 @@ const titles = (input: string) => evaluate(input).pods.map((p) => p.title);
 describe("sequence identification", () => {
   test("Fibonacci: Binet's formula written out, no phi variable", () => {
     const input = "1, 1, 2, 3, 5, 8, ...";
-    expect(titles(input)).toEqual([
-      "Input",
-      "Closed form",
-      "Continuation",
-      "Recurrence relation",
-    ]);
+    expect(titles(input)).toEqual(["Input", "Closed form", "Continuation", "Recurrence relation"]);
     expect(identifySequence(parseSequence(input)!)!.name).toBe("Fibonacci numbers");
     const closed = pod(input, "Closed form")!;
     expect(closed.text).toBe(
@@ -53,7 +48,9 @@ describe("sequence identification", () => {
   });
   test("derangements", () => {
     const input = "1, 0, 1, 2, 9, 44, 265, ...";
-    expect(identifySequence(parseSequence(input)!)!.name).toBe("Derangements (subfactorial numbers)");
+    expect(identifySequence(parseSequence(input)!)!.name).toBe(
+      "Derangements (subfactorial numbers)",
+    );
     expect(pod(input, "Closed form")!.text).toContain("sum_{k=0}^{n}");
     expect(pod(input, "Recurrence relation")!.text).toContain("a_n = n*a_{n-1} + (-1)^n");
     expect(pod(input, "Continuation")!.text).toContain("1854, 14833, 133496");

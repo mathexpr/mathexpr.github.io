@@ -37,8 +37,9 @@ describe("parse", () => {
     expect(() => parse("expand (x+1)^2")).toThrow(CasError);
     expect(() => parse("x^^2")).toThrow(CasError);
     expect(() => parse("((x")).toThrow(CasError);
-    expect(() => parse("x".repeat(1001))).toThrow(CasError);
-    expect(() => parse("(".repeat(500) + "x" + ")".repeat(500))).toThrow(CasError);
+    // No arbitrary size caps: long and deeply nested input parses.
+    expect(parse("x".repeat(1001)).t).toBe("mul");
+    expect(parse("(".repeat(500) + "x" + ")".repeat(500)).t).toBe("var");
   });
 });
 
@@ -48,7 +49,8 @@ describe("decimalToRat", () => {
     expect(decimalToRat("1.5e3").toString()).toBe("1500");
     expect(decimalToRat("2.5e-2").toString()).toBe("1/40");
     expect(decimalToRat(".5").toString()).toBe("1/2");
-    expect(() => decimalToRat("1e10001")).toThrow(CasError);
+    // No arbitrary exponent cap: exact at any size.
+    expect(decimalToRat("1e10001").toString()).toBe(`1${"0".repeat(10001)}`);
   });
 });
 

@@ -235,31 +235,75 @@ test("no raw LaTeX after navigation", async ({ page }) => {
   expect(await page.locator("#pods").innerText()).not.toContain("\\[");
 });
 
-test("unexpandable factorial: sections stream, animation stops", async ({ page }) => {
+test("unexpandable factorial: only Input and blank dummies during the budget trial", async ({
+  page,
+}) => {
+  // Record every distinct on-screen state, so the assertions
+  // cover the whole animation period, not just one instant:
+  // partial sections (digit count etc.) must never coexist
+  // with the throbber, and only the Input and blank dummy
+  // section headers may pulse.
+  await page.addInitScript(() => {
+    const snapshots: {
+      t: number;
+      loading: boolean;
+      headers: string[];
+      anims: string[];
+    }[] = [];
+    (window as unknown as { __snapshots: typeof snapshots }).__snapshots = snapshots;
+    setInterval(() => {
+      const heads = [...document.querySelectorAll(".pod h2")];
+      if (!heads.length) return;
+      const snap = {
+        t: Date.now(),
+        loading: !!document.querySelector("#pods.loading-anim"),
+        headers: heads.map((el) => el.textContent?.trim() ?? ""),
+        anims: heads.map((el) => getComputedStyle(el).animationName),
+      };
+      const prev = snapshots[snapshots.length - 1];
+      if (
+        !prev ||
+        prev.loading !== snap.loading ||
+        prev.headers.join("|") !== snap.headers.join("|") ||
+        prev.anims.join("|") !== snap.anims.join("|")
+      )
+        snapshots.push(snap);
+    }, 25);
+  });
   await page.goto("/?i=%2812345678901234590%5E98888888888%29%21&l=ja");
-  // Input section appears immediately.
   await expect(page.locator(".pod h2").first()).toHaveText("入力:");
-  // Digit count section eventually appears and stays.
+  // Digit count appears only after the budget trial, and the
+  // animation is over by then.
   await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible({ timeout: 15000 });
-  // Animation must stop within the per-section budget plus margin.
-  await expect(page.locator("#pods.loading-anim")).toHaveCount(0, { timeout: 15000 });
-  await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible();
+  await expect(page.locator("#pods.loading-anim")).toHaveCount(0);
   await expect(page.locator("#pods")).not.toContainText("Error");
-});
-
-test("budget trial runs and throbber animates pending sections", async ({ page }) => {
-  const t0 = Date.now();
-  await page.goto("/?i=%2812345678901234590%5E98888888888%29%21&l=ja");
-  await expect(page.locator(".pod h2").first()).toHaveText("入力:");
-  // Throbber: loading class present and header animation running.
-  await expect(page.locator("#pods.loading-anim")).toHaveCount(1, { timeout: 5000 });
-  const animName = await page
-    .locator("#pods .pod h2")
-    .first()
-    .evaluate((el) => getComputedStyle(el).animationName);
-  expect(animName).toContain("pod-header-pulse");
-  // Trial actually consumes the budget before giving up.
-  await expect(page.locator("#pods.loading-anim")).toHaveCount(0, { timeout: 15000 });
-  expect(Date.now() - t0).toBeGreaterThan(3000);
-  await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible();
+  const snapshots = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __snapshots: { t: number; loading: boolean; headers: string[]; anims: string[] }[];
+        }
+      ).__snapshots,
+  );
+  const loading = snapshots.filter((snap) => snap.loading);
+  expect(loading.length).toBeGreaterThan(0);
+  for (const snap of loading) {
+    // During the animation: Input plus two blank dummy
+    // sections, and nothing else. No digit count, no Error.
+    expect(snap.headers).toEqual(["入力:", "", ""]);
+    // Only the Input and blank dummy headers pulse.
+    expect(snap.anims[0]).toContain("pod-header-pulse");
+    expect(snap.anims[1]).toContain("pod-header-pulse");
+    expect(snap.anims[2]).toContain("pod-header-pulse");
+  }
+  // The budget was actually spent trialling before the digit
+  // count was revealed.
+  const firstDigits = snapshots.find((snap) => snap.headers.some((h) => h.includes("桁数")))!;
+  expect(firstDigits.loading).toBe(false);
+  expect(firstDigits.t - loading[0]!.t).toBeGreaterThan(3000);
+  // Final state: real sections, no blank dummies, no pulse.
+  const final = snapshots[snapshots.length - 1]!;
+  expect(final.headers).toContain("桁数:");
+  expect(final.headers).not.toContain("");
+  expect(final.anims.every((name) => name === "none")).toBe(true);
 });

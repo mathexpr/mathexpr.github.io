@@ -67,9 +67,7 @@ function breakLongTexRows(line) {
 export function solutionFromLines(texLines, textLines) {
     const rows = texLines.flatMap(breakLongTexRows).map((r) => `&${r}`);
     return {
-        tex: rows.length === 1
-            ? texLines[0]
-            : `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
+        tex: rows.length === 1 ? texLines[0] : `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
         text: textLines.join("\n"),
     };
 }

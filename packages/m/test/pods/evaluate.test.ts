@@ -112,10 +112,14 @@ describe("evaluate pods: numbers", () => {
     expect(ev("2pi").ok).toBe(true);
     expect(ev("5!").pods.some((p) => p.text === "120")).toBe(true);
   });
-  test("division by zero is (undefined), huge exponents are notes", () => {
+  test("division by zero is (undefined), huge exponents have no arbitrary cap", () => {
     expect(ev("1/0").ok).toBe(true);
     expect(pod("1/0", "Result")!.text).toBe("(undefined)");
-    expect(pod("x^100000", "Note")!.text).toContain("exponent too large");
+    // x^100000 is computed, not refused by a size cap.
+    expect(pod("x^100000", "Derivative")!.text).toContain("100000");
+    // An expansion that cannot finish within the time budget
+    // is a budget note, never a size-cap error or a freeze.
+    expect(pod("9^9^9", "Note")!.text).toContain("over time budget");
   });
 });
 
@@ -445,7 +449,9 @@ describe("evaluate pods: factorial and errors", () => {
       expect(Date.now() - t0, `too slow: ${s.slice(0, 40)}`).toBeLessThan(5000);
       expect(r.pods.length).toBeGreaterThanOrEqual(1);
     }
-  });
+    // Each input may spend its own 4.5s budget; the test
+    // timeout must cover the sum, not one budget.
+  }, 60000);
 });
 
 describe("evaluate pods: complex numbers, gamma, trig plots", () => {

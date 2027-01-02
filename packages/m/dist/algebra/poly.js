@@ -136,6 +136,12 @@ export class Poly {
     pow(k) {
         if (k < 0)
             throw new CasError("negative exponent of polynomial");
+        // Constant base: one term, so mul tick points would never
+        // check the deadline during giant coefficient growth;
+        // Rat.pow carries the time-budget guard instead.
+        const constant = this.constantValue();
+        if (constant !== null)
+            return Poly.constant(constant.pow(k));
         let result = Poly.constant(R1);
         // oxlint-disable-next-line typescript/no-this-alias -- exponentiation by squaring
         let base = this;

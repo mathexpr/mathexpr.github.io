@@ -1,7 +1,11 @@
-// Worker: sections are attempted one at a time, top to bottom.
-// Input is shown by the page immediately; here each computed
-// section is posted cumulatively as soon as it is ready, and a
-// failed full attempt never replaces sections already shown.
+// Worker: the Result section is attempted first, within the
+// time budget. Nothing is posted while that attempt runs, so
+// the page shows only the Input section and blank dummy
+// sections (the throbber). Partial information such as the
+// digit count is computed and posted only after the budget
+// has expired and the Result is confirmed unshowable; showing
+// partial sections first and trialling afterwards would put
+// real sections on screen during the animation.
 import m from "m";
 
 type Message =
@@ -9,26 +13,50 @@ type Message =
   | { type: "constant"; bits: number; part: string }
   | { type: "prime-evaluate"; bits: number; parts: Record<string, string>; query: string };
 
+// Per-section time budget for the attempt, in milliseconds.
+const BUDGET_MS = 4500;
+
 function run(query: string): void {
-  const post = (result: unknown, done: boolean): void =>
-    (self as unknown as Worker).postMessage({ result, done });
-  m.setFactorialPartialOnly(true);
-  const partial = m.evaluate(query);
-  m.setFactorialPartialOnly(false);
-  // Post sections one at a time, in order.
-  for (let i = 1; i <= partial.pods.length; i++)
-    post({ ok: true, pods: partial.pods.slice(0, i) }, false);
+  const started = performance.now();
+  const post = (result: unknown): void =>
+    (self as unknown as Worker).postMessage({ result, done: true });
+  // Attempt the full computation first; post nothing yet.
   const full = m.evaluate(query);
-  if (full.ok && full.pods.length > partial.pods.length) post(full, true);
-  else if (partial.pods.length > 1) {
-    // Sections remain uncomputed: actually trial within the
-    // per-section budget before giving up on them.
+  const budgetError =
+    !full.ok && full.pods.some((pod) => pod.title === "Error" && pod.text.includes("budget"));
+  // Split partial sections (digit count etc. without a Result)
+  // mean the Result could not be produced; they may only be
+  // revealed once the budget has actually been spent trying.
+  const incomplete =
+    full.ok &&
+    full.pods.some((pod) => pod.title === "Number of digits") &&
+    !full.pods.some((pod) => pod.title === "Result");
+  if (!budgetError && !incomplete) {
+    post(full);
+    return;
+  }
+  // Spend the rest of the budget genuinely trialling the
+  // leading-digit computation before giving up on the Result.
+  const deadline = started + BUDGET_MS;
+  if (performance.now() < deadline) {
     try {
-      m.trialLeadingDigits(performance.now() + 4500);
+      m.trialLeadingDigits(deadline);
     } catch {
-      post(partial, true);
+      // Budget expired: the Result is confirmed unshowable.
     }
-  } else post(full, true);
+  }
+  if (incomplete) {
+    post(full);
+    return;
+  }
+  // Only now compute the partial fallback and reveal it.
+  m.setFactorialPartialOnly(true);
+  try {
+    const partial = m.evaluate(query);
+    post(partial.ok && partial.pods.length > 1 ? partial : full);
+  } finally {
+    m.setFactorialPartialOnly(false);
+  }
 }
 
 self.onmessage = (e: MessageEvent<Message>) => {

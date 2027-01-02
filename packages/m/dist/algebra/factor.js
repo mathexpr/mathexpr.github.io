@@ -111,12 +111,13 @@ function factorUnivariate(p, v) {
     }
     const factors = [];
     let cur = coeffs;
-    // factor out x^k
+    // factor out x^k (scan once: slicing per factor is O(deg^2)
+    // for x^100000 and freezes far beyond the budget)
     let xk = 0;
-    while (cur.length > 1 && cur[0].isZero()) {
-        cur = cur.slice(1);
+    while (xk < cur.length - 1 && cur[xk].isZero())
         xk++;
-    }
+    if (xk)
+        cur = cur.slice(xk);
     for (;;) {
         tick();
         const d = cur.length - 1;

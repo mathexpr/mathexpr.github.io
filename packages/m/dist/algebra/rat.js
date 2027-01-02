@@ -47,6 +47,13 @@ export class Rat {
         return new Rat(-this.n, this.d);
     }
     pow(k) {
+        // Time-budget guard: a single BigInt power cannot be
+        // interrupted by tick points, so an expansion beyond
+        // ~10^7 digits, which cannot finish within the
+        // per-section budget, is refused before it starts.
+        const bits = Math.max((this.n < 0n ? -this.n : this.n).toString(2).length, this.d.toString(2).length);
+        if (Math.abs(k) * (bits - 1) * Math.log10(2) > 10000000)
+            throw new CasError("power expansion over time budget");
         if (k >= 0)
             return new Rat(this.n ** BigInt(k), this.d ** BigInt(k));
         if (this.n === 0n)

@@ -123,52 +123,42 @@ export default function Page() {
       });
       setLoading(true);
       setAnimating(false);
-      window.setTimeout(() => {
+      const animTimer = window.setTimeout(() => {
         if (queryRef.current === query) setAnimating(true);
       }, 200);
       const w = spawnWorker();
       window.clearTimeout(timerRef.current);
-      // Hard timeout: terminate and respawn so no input can freeze the page.
+      // Hard timeout: terminate and respawn so no input can
+      // freeze the page. The Worker's own budget is 4.5s of
+      // trial plus the partial-fallback reveal, so the page
+      // allows 6s before declaring a timeout; the blank dummy
+      // sections are then replaced by an Error section, never
+      // left pulsing or blank.
       timerRef.current = window.setTimeout(() => {
+        window.clearTimeout(animTimer);
         spawnWorker();
         setLoading(false);
         setAnimating(false);
         if (queryRef.current === query)
-          setResult((prev) =>
-            prev && prev.pods.length > 1
-              ? prev
-              : {
-                  ok: false,
-                  pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
-                },
-          );
-      }, 5000);
+          setResult((prev) => ({
+            ok: false,
+            pods: [
+              ...(prev?.pods.filter((pod) => pod.title !== "") ?? []),
+              { title: "Error", tex: "\\text{timeout}", text: "timeout" },
+            ],
+          }));
+      }, 6000);
       w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
         if (queryRef.current !== query) return;
-        setResult(e.data.result);
-        if (e.data.done) {
-          setLoading(false);
-          setAnimating(false);
-        }
+        // While the attempt runs, only the Input section and
+        // the blank dummy sections may be on screen; sections
+        // are revealed only with the final result.
+        if (!e.data.done) return;
+        window.clearTimeout(animTimer);
         window.clearTimeout(timerRef.current);
-        if (!e.data.done) {
-          // Per-section budget: each displayed section resets the
-          // clock; only a section taking over 5s times out.
-          timerRef.current = window.setTimeout(() => {
-            spawnWorker();
-            setLoading(false);
-            setAnimating(false);
-            if (queryRef.current === query)
-              setResult((prev) =>
-                prev && prev.pods.length > 1
-                  ? prev
-                  : {
-                      ok: false,
-                      pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
-                    },
-              );
-          }, 5000);
-        }
+        setResult(e.data.result);
+        setLoading(false);
+        setAnimating(false);
       };
       w.onerror = () => {
         window.clearTimeout(timerRef.current);
@@ -347,11 +337,11 @@ export default function Page() {
         ))}
       </p>
       <main id="pods" ref={podsRef} className={loading && animating ? "loading-anim" : ""}>
-        {(loading && result && result.pods.length > 1 && result.pods[1]?.title !== ""
-          ? [...result.pods, { title: "", tex: "", text: "" }, { title: "", tex: "", text: "" }]
-          : (result?.pods ?? [])
-        ).map((pod, i) => (
-          <section key={`${shown}-${lang}-${pod.title}-${i}`} className="pod">
+        {(result?.pods ?? []).map((pod, i) => (
+          <section
+            key={`${shown}-${lang}-${pod.title}-${i}`}
+            className={`pod${loading ? " pod-placeholder" : ""}${pod.title === "" ? " pod-dummy" : ""}`}
+          >
             <h2>{pod.title ? `${podTitle(pod.title, lang)}:` : "\u00a0"}</h2>
             <div className="pod-body">
               {`\\[${translateAnnotation(pod.tex, lang)}\\]`}
