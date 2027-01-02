@@ -44,6 +44,7 @@ import {
 } from "../numeric/prime.ts";
 import { astDerivative, astIntegral, simplifyAst } from "../calculus/symbolic.ts";
 import { astText, astTex } from "../language/tex.ts";
+import { computeConstantPart, primeConstantParts } from "../numeric/factorial.ts";
 
 /**
  * The M language implementation: a computer algebra system with
@@ -86,6 +87,16 @@ export class m {
    */
   static evaluate(input: string): CasResult {
     return evaluatePods(input);
+  }
+
+  /** Compute one independent constant part (for Worker parallelism). */
+  static computeConstantPart(bits: number, part: string): bigint {
+    return computeConstantPart(bits, part);
+  }
+
+  /** Install constant parts computed in parallel Workers. */
+  static primeConstantParts(bits: number, parts: Record<string, bigint>): void {
+    primeConstantParts(bits, parts);
   }
 
   /**

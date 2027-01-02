@@ -43,6 +43,10 @@ export declare class m {
      * JSON (`ok: false` with an Error pod), never thrown.
      */
     static evaluate(input: string): CasResult;
+    /** Compute one independent constant part (for Worker parallelism). */
+    static computeConstantPart(bits: number, part: string): bigint;
+    /** Install constant parts computed in parallel Workers. */
+    static primeConstantParts(bits: number, parts: Record<string, bigint>): void;
     /**
      * Expand an expression to a polynomial and return it as plain text,
      * e.g. m.expand("(a+b)^2") === "a^2 + 2ab + b^2".

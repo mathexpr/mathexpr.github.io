@@ -124,7 +124,32 @@ export default function Page() {
             pods: [{ title: "Error", tex: "\\text{worker error}", text: "worker error" }],
           });
       };
-      w.postMessage(query);
+      // Huge (10^e)!: generate the four independent atanh constant
+      // parts in parallel Workers, then prime the evaluating Worker.
+      const pow10 = /^\(10\^(\d+)\)!$/.exec(query.trim());
+      const exponent = pow10 ? Number(pow10[1]) : 0;
+      if (exponent > 11070) {
+        const bits = Math.ceil(exponent * Math.log2(10)) + 300;
+        const partNames = ["u251", "u449", "u4801", "u8749"];
+        const parts: Record<string, string> = {};
+        let remaining = partNames.length;
+        for (const part of partNames) {
+          const sub = new Worker("worker.js", { type: "module" });
+          sub.onmessage = (ev: MessageEvent<{ part: string; value: string }>) => {
+            parts[ev.data.part] = ev.data.value;
+            sub.terminate();
+            if (--remaining === 0 && queryRef.current === query)
+              w.postMessage({ type: "prime-evaluate", bits, parts, query });
+          };
+          sub.onerror = () => {
+            sub.terminate();
+            if (--remaining === 0 && queryRef.current === query) w.postMessage(query);
+          };
+          sub.postMessage({ type: "constant", bits, part });
+        }
+      } else {
+        w.postMessage(query);
+      }
     },
     [spawnWorker],
   );

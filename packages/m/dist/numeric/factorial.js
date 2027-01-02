@@ -233,12 +233,26 @@ function atanhRecipFixed(b, bits) {
     return ((T * BigInt(b)) << BigInt(bits)) / (D * b2 ** BigInt(terms));
 }
 const constCache = new Map();
+const primedParts = new Map();
+// Parallel constant generation: each part is independent and can
+// run in its own Web Worker; primeConstants installs the results
+// so bsConstants reuses them instead of recomputing serially.
+export function computeConstantPart(bits, part) {
+    const g = bits + 32;
+    if (part.startsWith("u"))
+        return atanhRecipFixed(Number(part.slice(1)), g);
+    return bsConstants(bits).pi;
+}
+export function primeConstantParts(bits, parts) {
+    for (const [part, value] of Object.entries(parts))
+        primedParts.set(`${bits}:${part}`, value);
+}
 function bsConstants(bits) {
     const hit = constCache.get(bits);
     if (hit)
         return hit;
     const g = bits + 32;
-    const u1 = atanhRecipFixed(251, g), u2 = atanhRecipFixed(449, g), u3 = atanhRecipFixed(4801, g), u4 = atanhRecipFixed(8749, g);
+    const u1 = primedParts.get(`${bits}:u251`) ?? atanhRecipFixed(251, g), u2 = primedParts.get(`${bits}:u449`) ?? atanhRecipFixed(449, g), u3 = primedParts.get(`${bits}:u4801`) ?? atanhRecipFixed(4801, g), u4 = primedParts.get(`${bits}:u8749`) ?? atanhRecipFixed(8749, g);
     const ln2 = (144n * u1 + 54n * u2 - 38n * u3 + 62n * u4) >> 32n;
     const ln10 = (478n * u1 + 180n * u2 - 126n * u3 + 206n * u4) >> 32n;
     // Chudnovsky binary splitting for pi.

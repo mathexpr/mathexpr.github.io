@@ -1,7 +1,27 @@
 // The SPA input box is a wrapper around m.evaluate(): the worker runs
 // it off the main thread and posts back the JSON result pods.
+// Constant parts for huge factorials are computed in parallel
+// Workers and primed into the evaluating Worker.
 import m from "m";
 
-self.onmessage = (e: MessageEvent<string>) => {
-  (self as unknown as Worker).postMessage(m.evaluate(e.data));
+type Message =
+  | string
+  | { type: "constant"; bits: number; part: string }
+  | { type: "prime-evaluate"; bits: number; parts: Record<string, string>; query: string };
+
+self.onmessage = (e: MessageEvent<Message>) => {
+  const data = e.data;
+  if (typeof data === "string") {
+    (self as unknown as Worker).postMessage(m.evaluate(data));
+  } else if (data.type === "constant") {
+    (self as unknown as Worker).postMessage({
+      part: data.part,
+      value: m.computeConstantPart(data.bits, data.part).toString(),
+    });
+  } else {
+    const parts: Record<string, bigint> = {};
+    for (const [part, value] of Object.entries(data.parts)) parts[part] = BigInt(value);
+    m.primeConstantParts(data.bits, parts);
+    (self as unknown as Worker).postMessage(m.evaluate(data.query));
+  }
 };

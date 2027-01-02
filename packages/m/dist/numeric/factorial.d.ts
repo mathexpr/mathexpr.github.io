@@ -12,6 +12,8 @@ export declare function factorialTail(n: bigint): {
     zeros: bigint;
     last6: string;
 };
+export declare function computeConstantPart(bits: number, part: string): bigint;
+export declare function primeConstantParts(bits: number, parts: Record<string, bigint>): void;
 export declare function factorialDigits(n: bigint): {
     firstDigits: string;
     numberLength: bigint;
