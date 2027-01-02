@@ -366,7 +366,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("i", "Result")).toBeUndefined();
     expect(pod("i", "Definition")!.text).toContain("imaginary unit");
     expect(titles("i")).not.toContain("Plots");
-    expect(pod("1+i", "Result")!.text).toBe("1 + i");
+    expect(pod("1+i", "Result")).toBeUndefined();
     expect(pod("(1+i)^2", "Result")!.text).toBe("2i");
     expect(pod("i^2", "Result")!.text).toBe("-1");
     expect(pod("1/i", "Result")!.text).toBe("-i");
