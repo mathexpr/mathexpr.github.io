@@ -38,7 +38,7 @@ describe("sequence identification", () => {
   });
   test("polynomial, geometric, factorial, Catalan", () => {
     expect(pod("1, 4, 9, 16, 25, 36", "Closed form")!.text).toBe("a_n = n^2 + 2*n + 1");
-    expect(pod("1, 4, 9, 16, 25, 36", "Continuation")!.text).toBe("49, 64, 81");
+    expect(pod("1, 4, 9, 16, 25, 36", "Continuation")!.text).toContain("49, 64, 81, 100");
     expect(pod("3, 6, 12, 24, 48", "Closed form")!.text).toBe("a_n = 3*2^n");
     expect(pod("3, 6, 12, 24, 48", "Recurrence relation")!.text).toContain("a_n = 2*a_{n-1}");
     expect(pod("1, 1, 2, 6, 24, 120", "Closed form")!.text).toBe("a_n = n!");
@@ -50,7 +50,7 @@ describe("sequence identification", () => {
     const input = "1, 1, 2, 4, 7, 13, 24, 44";
     expect(pod(input, "Recurrence relation")!.text).toContain("a_n = a_{n-1} + a_{n-2} + a_{n-3}");
     expect(pod(input, "Closed form")!.text).toContain("[x^n]");
-    expect(pod(input, "Continuation")!.text).toBe("81, 149, 274");
+    expect(pod(input, "Continuation")!.text).toContain("81, 149, 274");
   });
   test("derangements", () => {
     const input = "1, 0, 1, 2, 9, 44, 265, ...";
@@ -75,6 +75,11 @@ describe("sequence identification", () => {
       "32",
       "64",
       "128",
+      "256",
+      "512",
+      "1024",
+      "2048",
+      "4096",
     ]);
   });
 });
