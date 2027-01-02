@@ -20,7 +20,7 @@ import { quadraticRoots } from "./symbolic.js";
 // itself at an appropriate position instead of overflowing.
 // MathJax automatic line breaking does not do this reliably.
 function breakLongTex(line) {
-    const LIMIT = 100;
+    const LIMIT = 80;
     if (line.length <= LIMIT)
         return line;
     // Candidate break positions: + or - at nesting depth === 0,
