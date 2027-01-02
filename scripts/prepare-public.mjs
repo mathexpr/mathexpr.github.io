@@ -20,4 +20,12 @@ cpSync(euler, "public/fonts/mathjax-euler-font-extension", {
   recursive: true,
   filter: (src) => !src.endsWith(".md") && !src.includes("/examples/"),
 });
-console.log("mathjax + euler font copied to public/");
+// Default New Computer Modern font, also local: with loader
+// paths.fonts pointing at public/fonts/, MathJax resolves the
+// default font package there too.
+const newcm = dirname(require.resolve("@mathjax/mathjax-newcm-font/package.json"));
+cpSync(newcm, "public/fonts/mathjax-newcm-font", {
+  recursive: true,
+  filter: (src) => !src.endsWith(".md") && !src.includes("/examples/"),
+});
+console.log("mathjax + euler + newcm fonts copied to public/");
