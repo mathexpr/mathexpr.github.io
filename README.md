@@ -8,7 +8,7 @@ A computer algebra system in TypeScript: natural mathematical notation, polynomi
 
 Philosophically, the input is the **M language**: a formal language definition of mathematical expressions. The M language is ASCII-only for now: non-ASCII characters are ill-defined input and are rejected (write `zeta(s)`, `pi`, `*`, `/`, `-`, not Greek letters or typographic symbols). Its implementation is the private npm module **`m`** in `packages/m/` (not published to npm; `private: true`). The static SPA is only a wrapper around it: the input box sends its text to a Web Worker that calls `m.evaluate(...)` and renders the returned JSON pods.
 
-API documentation (generated once with TypeDoc, in Markdown) is in [docs/api](docs/api/README.md).
+API documentation (generated once with TypeDoc, in Markdown) is in [packages/m/docs](packages/m/docs/README.md).
 
 `m` also works directly on local Node.js, from anywhere in this repository after `pnpm install`:
 
