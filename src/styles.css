@@ -29,6 +29,9 @@
      rounded border and a shadow. */
   @media (min-width: 48rem) {
     #pods {
+      /* Same width as the input box, by construction. */
+      width: var(--app-width);
+      margin-inline: calc(50% - var(--app-width) / 2);
       border: 1px solid #f5f5f5;
       border-radius: 1rem;
       box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
@@ -37,6 +40,13 @@
     }
     #pods .pod {
       margin-top: 0;
+      width: 100%;
+      margin-inline: 0;
+      padding-inline: 2rem;
+    }
+    #pods .pod h2 {
+      margin-inline: -2rem;
+      padding-inline: 2rem;
     }
   }
   .pod {
@@ -53,7 +63,7 @@
   }
   .pod h2 {
     /* Only the section header is gray; content stays white. */
-    @apply -mx-5 -mt-3 mb-2 bg-[#f5f5f5] px-5 py-1.5 text-[0.95rem] font-normal text-[#678e9c];
+    @apply -mx-5 -mt-3 mb-2 bg-[#f5f5f5] px-5 py-1.5 text-[0.95rem] font-normal text-[#557f8f];
   }
   .pod-body {
     overflow-x: auto;
