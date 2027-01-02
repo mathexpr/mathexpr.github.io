@@ -372,6 +372,11 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("[[1,2],[3,4]]^0", "Result")!.text).toBe("[[1,0],[0,1]]");
     expect(pod("[[1,2,3]]*[[1],[2],[3]]", "Result")!.text).toBe("[[14]]");
   });
+  test("long solutions break within each root at top-level terms", () => {
+    const tex = pod("ax^3+bx^2+cx+d=0", "Solutions")!.tex;
+    expect(tex).toContain("\\begin{aligned}");
+    expect(tex).toContain("&\\quad + \\sqrt[3]");
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

@@ -21,13 +21,55 @@ export interface Solution {
   text: string;
 }
 
-// One solution per line: TeX as separate display equations (a
-// single line stays bare), so MathJax can break a long solution
-// across lines within itself; an aligned block cannot break
-// inside a row. Text is newline-separated lines. A \pm pair
-// counts as two solutions and is always written out as two lines.
+// Break one long solution TeX line at suitable + / - points
+// (shallow nesting first) into aligned rows, so it wraps within
+// itself at an appropriate position instead of overflowing.
+// MathJax automatic line breaking does not do this reliably.
+function breakLongTex(line: string): string {
+  const LIMIT = 100;
+  if (line.length <= LIMIT) return line;
+  // Candidate break positions: + or - at nesting depth === 0,
+  // not in an exponent/subscript.
+  const candidates: number[] = [];
+  let depth = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line.startsWith("\\left", i)) depth++;
+    else if (line.startsWith("\\right", i)) depth--;
+    else if (line[i] === "{") depth++;
+    else if (line[i] === "}") depth--;
+    else if (
+      (line[i] === "+" || line[i] === "-") &&
+      depth === 0 &&
+      i > 0 &&
+      !"^{_".includes(line[i - 1]!)
+    )
+      candidates.push(i);
+  }
+  const rows: string[] = [];
+  let start = 0;
+  while (line.length - start > LIMIT) {
+    const usable = candidates.filter((i) => i > start && i - start <= LIMIT);
+    const at = usable.length ? usable[usable.length - 1]! : candidates.find((i) => i > start);
+    if (at === undefined) break;
+    rows.push(line.slice(start, at).trimEnd());
+    start = at;
+  }
+  rows.push(line.slice(start).trim());
+  if (rows.length === 1) return line;
+  const first = rows[0]!.replace(" = ", " &= ");
+  const rest = rows.slice(1).map((r) => `&\\quad ${r}`);
+  return `\\begin{aligned}${[first, ...rest].join(" \\\\ ")}\\end{aligned}`;
+}
+
+// One solution per line: TeX as separate display equations, each
+// long solution broken into aligned rows within itself. Text is
+// newline-separated lines. A \pm pair counts as two solutions
+// and is always written out as two lines.
 export function solutionFromLines(texLines: string[], textLines: string[]): Solution {
-  return { tex: texLines.join("\\] \\["), text: textLines.join("\n") };
+  return {
+    tex: texLines.map(breakLongTex).join("\\] \\["),
+    text: textLines.join("\n"),
+  };
 }
 
 // Coefficient of v^e in p, as a polynomial in the remaining variables.

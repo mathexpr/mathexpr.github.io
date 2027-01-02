@@ -2738,9 +2738,47 @@ function gcdBig(a, b) {
 }
 
 // packages/m/dist/calculus/solve.js
+function breakLongTex(line) {
+  const LIMIT = 100;
+  if (line.length <= LIMIT)
+    return line;
+  const candidates = [];
+  let depth = 0;
+  for (let i = 0;i < line.length; i++) {
+    if (line.startsWith("\\left", i))
+      depth++;
+    else if (line.startsWith("\\right", i))
+      depth--;
+    else if (line[i] === "{")
+      depth++;
+    else if (line[i] === "}")
+      depth--;
+    else if ((line[i] === "+" || line[i] === "-") && depth === 0 && i > 0 && !"^{_".includes(line[i - 1]))
+      candidates.push(i);
+  }
+  const rows = [];
+  let start = 0;
+  while (line.length - start > LIMIT) {
+    const usable = candidates.filter((i) => i > start && i - start <= LIMIT);
+    const at = usable.length ? usable[usable.length - 1] : candidates.find((i) => i > start);
+    if (at === undefined)
+      break;
+    rows.push(line.slice(start, at).trimEnd());
+    start = at;
+  }
+  rows.push(line.slice(start).trim());
+  if (rows.length === 1)
+    return line;
+  const first = rows[0].replace(" = ", " &= ");
+  const rest = rows.slice(1).map((r) => `&\\quad ${r}`);
+  return `\\begin{aligned}${[first, ...rest].join(" \\\\ ")}\\end{aligned}`;
+}
 function solutionFromLines(texLines, textLines) {
-  return { tex: texLines.join("\\] \\["), text: textLines.join(`
-`) };
+  return {
+    tex: texLines.map(breakLongTex).join("\\] \\["),
+    text: textLines.join(`
+`)
+  };
 }
 function coeffIn(p, v, e) {
   const out = new Poly;

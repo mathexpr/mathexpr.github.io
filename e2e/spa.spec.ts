@@ -69,7 +69,7 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
   await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
   await page.click(".examples a[href*='ax%5E3']");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).not.toContainText("aligned");
+  await expect(page.locator("#pods")).toContainText("aligned");
 });
 
 test("trig plot and complex factorial", async ({ page }) => {
