@@ -132,7 +132,7 @@ describe("symbolicSolve", () => {
     expect(solve("ax^2+bx+c")!.text).toBe(
       "a != 0,\nx = (-b + sqrt(b^2 - 4ac))/(2a)\nx = (-b - sqrt(b^2 - 4ac))/(2a)",
     );
-    expect(solve("ax^2+bx+c")!.tex).toContain("\\] \\[");
+    expect(solve("ax^2+bx+c")!.tex).toContain("\\begin{aligned}");
     expect(solve("ax^2+bx+c")!.tex).not.toContain("\\pm");
     expect(solve("ax^2+bx+c")!.text).toContain("a != 0,\n");
     expect(solve("x^2+2x+1")!.text).toBe("x = -1");

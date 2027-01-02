@@ -478,8 +478,9 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     const r = pod("ax^3+bx^2+cx+d=0", "Solutions")!;
     expect(r.text.split("\n")).toHaveLength(4);
     expect(r.text.startsWith("a != 0,\n")).toBe(true);
-    expect(r.tex).toContain("\\] \\[");
-    expect(r.tex.split("\\] \\[")).toHaveLength(4);
+    // One aligned LaTeX formula, line breaks kept as rows.
+    expect(r.tex.startsWith("\\begin{aligned}a \\ne 0,")).toBe(true);
+    expect(r.tex).not.toContain("\\] \\[");
   });
   test("trig expressions get a Plots pod", () => {
     for (const s of ["sin(x)", "cos(x)", "sin(x)+cos(2x)", "tan(x)", "x*sin(x)"]) {
