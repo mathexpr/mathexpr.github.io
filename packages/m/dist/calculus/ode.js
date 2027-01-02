@@ -591,9 +591,9 @@ function solveLinear(ode) {
         "linear",
         homogeneous ? "homogeneous" : "nonhomogeneous",
     ];
-    if (constantCoeffs.every((c) => c !== null))
-        classParts.push("constant-coefficient");
     classParts.push("ordinary differential equation");
+    if (constantCoeffs.every((c) => c !== null))
+        classParts.push("with constant coefficients");
     const classification = classParts.join(" ");
     // y'' = f(v): integrate twice.
     if (order === 2 &&

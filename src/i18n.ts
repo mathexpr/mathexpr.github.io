@@ -164,13 +164,13 @@ export function translateAnnotation(text: string, lang: Lang): string {
           ? "3階"
           : "";
     const parts = [
-      text.includes("constant-coefficient") ? "定数係数" : "",
+      text.includes("constant coefficients") ? "定数係数" : "",
       order,
       text.includes("nonhomogeneous") ? "非斉次" : text.includes("homogeneous") ? "斉次" : "",
       text.includes("separable") ? "変数分離型" : text.includes("linear") ? "線形" : "",
       "常微分方程式",
     ];
-    return text.replace(/[a-z-]+(?: [a-z-]+)* ordinary differential equation/, parts.join(""));
+    return text.replace(/[a-z-]+(?: [a-z-]+)* ordinary differential equation(?: with constant coefficients)?/, parts.join(""));
   }
   let out = text;
   for (const [re, ja] of phrasesJa) out = out.replace(re, ja);
