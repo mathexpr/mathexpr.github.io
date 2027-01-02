@@ -227,11 +227,22 @@ function fastIsqrt(N: bigint): bigint {
 // Binary splitting atanh(1/b) and Machin-type constants, plus
 // Chudnovsky pi and Brent AGM ln: arbitrary precision beyond
 // the embedded constants, in binary fixed point (scale 2^bits).
-function bsAtanh(l: number, r: number, b2: bigint, bMemo: Map<number, bigint>): [bigint, bigint] {
+function bsAtanh(
+  l: number,
+  r: number,
+  b2: bigint,
+  bMemo: Map<number, bigint>,
+  deadline = Infinity,
+): [bigint, bigint] {
   if (r - l === 1) return [1n, BigInt(2 * l + 1)];
+  // Deadline check at upper nodes: one doubling stage must
+  // never overshoot the budget by seconds (a single top-level
+  // BigInt multiply is the largest uninterruptible step).
+  if (r - l >= 32 && performance.now() > deadline)
+    throw new CasError("factorial leading digits over time budget");
   const m = (l + r) >>> 1;
-  const [tL, dL] = bsAtanh(l, m, b2, bMemo);
-  const [tR, dR] = bsAtanh(m, r, b2, bMemo);
+  const [tL, dL] = bsAtanh(l, m, b2, bMemo, deadline);
+  const [tR, dR] = bsAtanh(m, r, b2, bMemo, deadline);
   const lenR = r - m;
   let bR = bMemo.get(lenR);
   if (bR === undefined) {
@@ -240,11 +251,11 @@ function bsAtanh(l: number, r: number, b2: bigint, bMemo: Map<number, bigint>): 
   }
   return [tL * dR * bR + tR * dL, dL * dR];
 }
-function atanhRecipFixed(b: number, bits: number): bigint {
+function atanhRecipFixed(b: number, bits: number, deadline = Infinity): bigint {
   const terms = Math.ceil((bits + 1) / (2 * Math.log2(b)));
   const b2 = BigInt(b) * BigInt(b);
   const bMemo = new Map<number, bigint>();
-  const [T, D] = bsAtanh(0, terms, b2, bMemo);
+  const [T, D] = bsAtanh(0, terms, b2, bMemo, deadline);
   const bPow = bMemo.get(terms) ?? b2 ** BigInt(terms);
   return ((T * BigInt(b)) << BigInt(bits)) / (D * bPow);
 }
@@ -261,18 +272,20 @@ export function computeConstantPart(bits: number, part: string): bigint {
 export function primeConstantParts(bits: number, parts: Record<string, bigint>): void {
   for (const [part, value] of Object.entries(parts)) primedParts.set(`${bits}:${part}`, value);
 }
-function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
+function bsConstants(bits: number, deadline = Infinity): { ln2: bigint; ln10: bigint; pi: bigint } {
   const hit = constCache.get(bits);
   if (hit) return hit;
   const g = bits + 32;
-  const u1 = primedParts.get(`${bits}:u251`) ?? atanhRecipFixed(251, g),
-    u2 = primedParts.get(`${bits}:u449`) ?? atanhRecipFixed(449, g),
-    u3 = primedParts.get(`${bits}:u4801`) ?? atanhRecipFixed(4801, g),
-    u4 = primedParts.get(`${bits}:u8749`) ?? atanhRecipFixed(8749, g);
+  const u1 = primedParts.get(`${bits}:u251`) ?? atanhRecipFixed(251, g, deadline),
+    u2 = primedParts.get(`${bits}:u449`) ?? atanhRecipFixed(449, g, deadline),
+    u3 = primedParts.get(`${bits}:u4801`) ?? atanhRecipFixed(4801, g, deadline),
+    u4 = primedParts.get(`${bits}:u8749`) ?? atanhRecipFixed(8749, g, deadline);
   const ln2 = (144n * u1 + 54n * u2 - 38n * u3 + 62n * u4) >> 32n;
   const ln10 = (478n * u1 + 180n * u2 - 126n * u3 + 206n * u4) >> 32n;
   // Chudnovsky binary splitting for pi.
   const bsPi = (l: number, r: number): [bigint, bigint, bigint] => {
+    if (r - l >= 32 && performance.now() > deadline)
+      throw new CasError("factorial leading digits over time budget");
     if (r - l === 1) {
       let P: bigint, Q: bigint;
       if (l === 0) {
@@ -307,11 +320,12 @@ function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
 }
 // ln10 only, without pi/ln2 (for the (10^e)! path).
 const ln10Cache = new Map<number, bigint>();
-function bsLn10(bits: number): bigint {
+function bsLn10(bits: number, deadline = Infinity): bigint {
   const hit = ln10Cache.get(bits) ?? constCache.get(bits)?.ln10;
   if (hit !== undefined) return hit;
   const g = bits + 32;
-  const u = (b: number): bigint => primedParts.get(`${bits}:u${b}`) ?? atanhRecipFixed(b, g);
+  const u = (b: number): bigint =>
+    primedParts.get(`${bits}:u${b}`) ?? atanhRecipFixed(b, g, deadline);
   const ln10 = (478n * u(251) + 180n * u(449) - 126n * u(4801) + 206n * u(8749)) >> 32n;
   ln10Cache.set(bits, ln10);
   for (const b of [251, 449, 4801, 8749]) primedParts.delete(`${bits}:u${b}`);
@@ -391,7 +405,7 @@ function factorialDigitsPow10(
   deadline = Infinity,
 ): { firstDigits: string; numberLength: bigint } {
   const B = Math.ceil(e * Math.log2(10)) + 300;
-  const ln10 = bsLn10(B);
+  const ln10 = bsLn10(B, deadline);
   if (performance.now() > deadline) throw new CasError("factorial leading digits over time budget");
   const scaled = (5n ** BigInt(e)) << BigInt(B + e);
   const q = scaled / ln10;
@@ -445,7 +459,7 @@ function factorialDigitsBS(
 ): { firstDigits: string; numberLength: bigint } {
   const L = bitLengthExact(n);
   const p = L + Math.ceil(Math.log2(L + 300)) + 300;
-  const { ln2, ln10, pi } = bsConstants(p);
+  const { ln2, ln10, pi } = bsConstants(p, deadline);
   if (performance.now() > deadline) throw new CasError("factorial leading digits over time budget");
   const lnN = agmLnOfBigInt(n, p, ln2, pi);
   if (performance.now() > deadline) throw new CasError("factorial leading digits over time budget");
@@ -593,7 +607,10 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
 export function trialLeadingDigits(deadline: number): never {
   let bits = 100000;
   while (performance.now() < deadline) {
-    bsConstants(bits);
+    // The deadline is threaded into the binary splitting, so
+    // the trial stops at the budget instead of overshooting
+    // it by a whole doubling stage.
+    bsConstants(bits, deadline);
     bits *= 2;
   }
   throw new CasError("factorial leading digits over time budget");

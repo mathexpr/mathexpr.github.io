@@ -277,6 +277,7 @@ test("unexpandable factorial: only Input and blank dummies during the budget tri
   await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#pods.loading-anim")).toHaveCount(0);
   await expect(page.locator("#pods")).not.toContainText("Error");
+  await expect(page.locator("#pods")).not.toContainText("timeout");
   const snapshots = await page.evaluate(
     () =>
       (

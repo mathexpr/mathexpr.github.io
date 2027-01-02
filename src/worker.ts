@@ -10,6 +10,7 @@ import m from "m";
 
 type Message =
   | string
+  | { type: "partial"; query: string }
   | { type: "constant"; bits: number; part: string }
   | { type: "prime-evaluate"; bits: number; parts: Record<string, string>; query: string };
 
@@ -63,6 +64,15 @@ self.onmessage = (e: MessageEvent<Message>) => {
   const data = e.data;
   if (typeof data === "string") {
     run(data);
+  } else if (data.type === "partial") {
+    // Partial information only, for the page's timeout
+    // fallback: show whatever can be shown.
+    m.setFactorialPartialOnly(true);
+    try {
+      (self as unknown as Worker).postMessage({ result: m.evaluate(data.query), done: true });
+    } finally {
+      m.setFactorialPartialOnly(false);
+    }
   } else if (data.type === "constant") {
     (self as unknown as Worker).postMessage({
       part: data.part,

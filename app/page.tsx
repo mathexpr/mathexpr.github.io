@@ -128,18 +128,18 @@ export default function Page() {
       }, 200);
       const w = spawnWorker();
       window.clearTimeout(timerRef.current);
-      // Hard timeout: terminate and respawn so no input can
-      // freeze the page. The Worker's own budget is 4.5s of
-      // trial plus the partial-fallback reveal, so the page
-      // allows 6s before declaring a timeout; the blank dummy
-      // sections are then replaced by an Error section, never
-      // left pulsing or blank.
-      timerRef.current = window.setTimeout(() => {
-        window.clearTimeout(animTimer);
-        spawnWorker();
-        setLoading(false);
-        setAnimating(false);
-        if (queryRef.current === query)
+      // On timeout or Worker error, whatever information can
+      // be shown is shown: a fresh Worker computes the partial
+      // fallback (digit count etc.) and only when even that
+      // yields nothing is an Error section displayed.
+      const showPartialFallback = () => {
+        if (queryRef.current !== query) return;
+        const fallback = spawnWorker();
+        const giveUp = () => {
+          if (queryRef.current !== query) return;
+          window.clearTimeout(animTimer);
+          setLoading(false);
+          setAnimating(false);
           setResult((prev) => ({
             ok: false,
             pods: [
@@ -147,7 +147,26 @@ export default function Page() {
               { title: "Error", tex: "\\text{timeout}", text: "timeout" },
             ],
           }));
-      }, 6000);
+        };
+        timerRef.current = window.setTimeout(giveUp, 3000);
+        fallback.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
+          if (queryRef.current !== query || !e.data.done) return;
+          window.clearTimeout(timerRef.current);
+          if (e.data.result.ok && e.data.result.pods.length > 1) {
+            window.clearTimeout(animTimer);
+            setResult(e.data.result);
+            setLoading(false);
+            setAnimating(false);
+          } else giveUp();
+        };
+        fallback.onerror = giveUp;
+        fallback.postMessage({ type: "partial", query });
+      };
+      // Hard timeout: terminate and respawn so no input can
+      // freeze the page. The Worker's own budget is 4.5s of
+      // trial plus the partial-fallback reveal, so the page
+      // allows 6s before falling back to partial information.
+      timerRef.current = window.setTimeout(showPartialFallback, 6000);
       w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
         if (queryRef.current !== query) return;
         // While the attempt runs, only the Input section and
@@ -162,11 +181,7 @@ export default function Page() {
       };
       w.onerror = () => {
         window.clearTimeout(timerRef.current);
-        if (queryRef.current === query)
-          setResult({
-            ok: false,
-            pods: [{ title: "Error", tex: "\\text{worker error}", text: "worker error" }],
-          });
+        showPartialFallback();
       };
       // Huge (10^e)!: generate the four independent atanh constant
       // parts in parallel Workers, then prime the evaluating Worker.
