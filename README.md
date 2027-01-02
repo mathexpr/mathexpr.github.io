@@ -122,7 +122,9 @@ Natural-language questions are not accepted. Input is a formal language
 with natural mathematical notation:
 
 ```
-input    := equation | expression
+input    := equation | expression ["="]   (a trailing "=" is
+                                       accepted: 1+1= means 1+1;
+                                       not after an equation)
 equation := expression "=" expression
 expression := term (("+" | "-") term)*
 term     := factor (("*" | "/" | juxtaposition) factor)*

@@ -380,7 +380,25 @@ function evaluateInner(input) {
             }
             return { ok: true, pods };
         }
-        const body = input.trim();
+        // A trailing "=" is well-formed wherever it makes sense:
+        // 1+1= means 1+1. It is stripped only when no top-level "="
+        // precedes it; an equation already containing "=" keeps the
+        // trailing one as an error (x^2=1= is an unfinished chain).
+        let body = input.trim();
+        if (body.endsWith("=") && !/[=<>!]$/.test(body.slice(0, -1))) {
+            const stripped = body.slice(0, -1).trimEnd();
+            let depth = 0, topLevelEquals = false;
+            for (const ch of stripped) {
+                if (ch === "(" || ch === "[")
+                    depth++;
+                else if (ch === ")" || ch === "]")
+                    depth--;
+                else if (ch === "=" && depth === 0)
+                    topLevelEquals = true;
+            }
+            if (!topLevelEquals && stripped)
+                body = stripped;
+        }
         const sequence = parseSequence(body);
         if (sequence !== null)
             return { ok: true, pods: sequencePods(body, sequence) };

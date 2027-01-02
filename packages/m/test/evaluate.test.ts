@@ -67,6 +67,15 @@ describe("evaluate pods: numbers", () => {
     expect(titles("1+1").slice(0, 2)).toEqual(["Input", "Result"]);
     expect(pod("1+1", "Result")!.text).toBe("2");
     expect(titles("1+1")).not.toContain("Expanded form");
+    // A trailing "=" is accepted wherever it makes sense.
+    expect(pod("1+1=", "Result")!.text).toBe("2");
+    expect(pod("sin(x)=", "Indefinite integral")!.text).toContain("-cos(x) + C");
+    expect(pod("1, 1, 2, 3, 5, 8, ...=", "Sequence identification")!.text).toBe(
+      "Fibonacci numbers",
+    );
+    // An equation already containing "=" does not accept another.
+    expect(ev("x^2=1=").ok).toBe(false);
+    expect(ev("1+1==").ok).toBe(false);
     expect(titles("10!").slice(0, 2)).toEqual(["Input", "Result"]);
     const t = titles("12");
     expect(t.indexOf("Previous prime")).toBe(t.indexOf("Prime factorization") + 1);
