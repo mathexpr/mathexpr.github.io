@@ -1,4 +1,4 @@
-// packages/m/dist/budget.js
+// packages/m/dist/core/budget.js
 class CasError extends Error {
 }
 var MAX_INPUT = 1000;
@@ -16,7 +16,7 @@ function resetBudget() {
   budget = 2000000;
 }
 
-// packages/m/dist/rat.js
+// packages/m/dist/algebra/rat.js
 function bgcd(a, b) {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -98,7 +98,7 @@ class Rat {
 var R0 = Rat.of(0);
 var R1 = Rat.of(1);
 
-// packages/m/dist/parser.js
+// packages/m/dist/language/parser.js
 var FUNCTIONS = new Set([
   "sqrt",
   "sin",
@@ -311,7 +311,7 @@ function decimalToRat(text) {
   return r;
 }
 
-// packages/m/dist/tex.js
+// packages/m/dist/language/tex.js
 function texAtom(v) {
   if (v === "pi")
     return "\\pi";
@@ -399,7 +399,7 @@ function wrap(a) {
   return a.t === "add" || a.t === "sub" || a.t === "neg" || a.t === "pow" || a.t === "fact" ? `\\left(${astTex(a)}\\right)` : astTex(a);
 }
 
-// packages/m/dist/poly.js
+// packages/m/dist/algebra/poly.js
 function monoKey(m) {
   return [...m.entries()].filter(([, e]) => e !== 0).sort(([a], [b]) => a < b ? -1 : 1).map(([v, e]) => `${v}\x02${e}`).join("\x01");
 }
@@ -609,7 +609,7 @@ class Poly {
   }
 }
 
-// packages/m/dist/zeta.js
+// packages/m/dist/numeric/zeta.js
 var BERNOULLI = (() => {
   const max = 40;
   const a = Array.from({ length: max + 1 }, () => R0);
@@ -738,7 +738,7 @@ function zetaComplex(s) {
   return Number.isFinite(result.re) && Number.isFinite(result.im) ? result : null;
 }
 
-// packages/m/dist/values.js
+// packages/m/dist/numeric/values.js
 function isqrt(n) {
   if (n < 0n)
     return -1n;
@@ -876,7 +876,7 @@ function approxValue(a, env) {
   }
 }
 
-// packages/m/dist/complex.js
+// packages/m/dist/numeric/complex.js
 var cx2 = (re, im = 0) => ({
   re: re === 0 ? 0 : re,
   im: im === 0 ? 0 : im
@@ -1165,7 +1165,7 @@ function sqrtGaussianExact(g) {
   };
 }
 
-// packages/m/dist/ast.js
+// packages/m/dist/language/ast.js
 function substitute(a, v, value) {
   switch (a.t) {
     case "var":
@@ -1186,7 +1186,7 @@ function substitute(a, v, value) {
   }
 }
 
-// packages/m/dist/polyops.js
+// packages/m/dist/algebra/polyops.js
 var g0 = () => ({ re: R0, im: R0 });
 var gSub = (x, y) => ({
   re: x.re.sub(y.re),
@@ -1276,7 +1276,7 @@ function polyGcd(a, b) {
   return fromCoeffs(x.map((c) => gaussianDiv(c, lead)), v);
 }
 
-// packages/m/dist/convert.js
+// packages/m/dist/algebra/convert.js
 function toPoly(a) {
   tick();
   switch (a.t) {
@@ -1508,7 +1508,7 @@ function exactGammaPoly(arg) {
   return Poly.variable("sqrt(pi)").scale(coeff);
 }
 
-// packages/m/dist/factor.js
+// packages/m/dist/algebra/factor.js
 function factorTex(p) {
   if (p.isZero() || gaussianValue(p) !== null)
     return null;
@@ -1698,7 +1698,7 @@ function findRationalRoot(coeffs) {
   return null;
 }
 
-// packages/m/dist/factorial.js
+// packages/m/dist/numeric/factorial.js
 function factorialInfo(n) {
   if (n < 0n)
     throw new CasError("factorial of a negative integer");
@@ -1877,7 +1877,7 @@ function factorialDigits(n) {
   return { firstDigits, numberLength: intPart + 1n };
 }
 
-// packages/m/dist/symbolic.js
+// packages/m/dist/calculus/symbolic.js
 function quadraticRoots(p, v) {
   if (p.degree() !== 2 || p.variables().some((x) => x !== v))
     return null;
@@ -2737,7 +2737,7 @@ function gcdBig(a, b) {
   return a;
 }
 
-// packages/m/dist/solve.js
+// packages/m/dist/calculus/solve.js
 function solutionFromLines(texLines, textLines) {
   return { tex: texLines.join("\\] \\["), text: textLines.join(`
 `) };
@@ -3115,7 +3115,7 @@ function symbolicSolve(diff) {
   return null;
 }
 
-// packages/m/dist/matrix.js
+// packages/m/dist/matrix/matrix.js
 var cx3 = (re, im = 0) => ({ re, im });
 var cxAdd3 = (x, y) => cx3(x.re + y.re, x.im + y.im);
 var cxMul3 = (x, y) => cx3(x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re);
@@ -3911,7 +3911,7 @@ function evalMatrixExpression(input) {
   return { rows: v.rows, tex: matrixTex(v.rows), text: matrixText(v.rows) };
 }
 
-// packages/m/dist/plot.js
+// packages/m/dist/numeric/plot.js
 var PLOT_X_MIN = -5;
 var PLOT_X_MAX = 5;
 var PLOT_Y_LIMIT = 10;
@@ -3948,7 +3948,7 @@ function samplePlot(a, v) {
   return points;
 }
 
-// packages/m/dist/pods.js
+// packages/m/dist/pods/pods.js
 function derivativePod(v, exprTex, exprText, resultTex, resultText) {
   return {
     title: "Derivative",
@@ -3987,7 +3987,7 @@ function freeVariables(a, out = new Set) {
   return out;
 }
 
-// packages/m/dist/prime.js
+// packages/m/dist/numeric/prime.js
 var TWO_POW_64 = 1n << 64n;
 var SMALL_PRIME_LIMIT = 1e7;
 var WHEEL = 210;
@@ -4409,7 +4409,7 @@ function factorInteger(n0, maxIterations = 4000000) {
   return { factors, complete: unfactored === null, proven, unfactored };
 }
 
-// packages/m/dist/ode.js
+// packages/m/dist/calculus/ode.js
 var R02 = Rat.of(0);
 var R12 = Rat.of(1);
 var num = (v) => ({ t: "num", v: typeof v === "number" ? Rat.of(v) : v });
@@ -5345,7 +5345,7 @@ function odePods(input) {
   return pods;
 }
 
-// packages/m/dist/sequence.js
+// packages/m/dist/pods/sequence.js
 function parseSequence(input) {
   const body = input.trim();
   if (body.startsWith("[[") || /^solve\(/i.test(body))
@@ -11271,7 +11271,7 @@ function refine(fn, _params = {}) {
 function superRefine(fn, params) {
   return _superRefine(fn, params);
 }
-// packages/m/dist/schema.js
+// packages/m/dist/pods/schema.js
 var plotPointSchema = object({
   x: number2(),
   y: number2()
@@ -11291,7 +11291,7 @@ var casResultSchema = object({
   error: string2().optional()
 });
 
-// packages/m/dist/evaluate.js
+// packages/m/dist/pods/evaluate.js
 function trigPlotPod(ast, exprTex, exprText) {
   if (!containsTrigFunction(ast))
     return null;
@@ -12537,7 +12537,7 @@ function evaluateInner(input) {
   }
 }
 
-// packages/m/dist/m.js
+// packages/m/dist/api/m.js
 class m {
   static evaluate(input) {
     return evaluate(input);

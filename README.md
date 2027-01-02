@@ -146,30 +146,24 @@ The Riemann zeta function is recognized as `zeta(s)`:
 
 ## Layout
 
-- `packages/m/` — the `m` module (private npm package, workspace member)
-  - `src/m.ts` — public API: class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `eigen`, `eigenvalues`, `eigenvectors`, `gamma`, `zeta`, `factorial`, `primality`, `isPrime`, `factorInteger`, `parse`)
-  - `src/parser.ts`, `src/ast.ts` — M language parser and AST
-  - `src/rat.ts`, `src/poly.ts`, `src/polyops.ts`, `src/convert.ts`, `src/factor.ts` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization
-  - `src/factorial.ts` — huge-factorial digit algorithms
-  - `src/prime.ts` — small-prime mod-210 wheel bitmap up to 10^7, primality (deterministic Miller-Rabin below 2^64, Baillie-PSW above), integer factorization (Pollard-Brent rho, explicitly incomplete on budget exhaustion), and adjacent-prime search (bitmap scan / segmented sieve)
-  - `src/complex.ts` — complex numbers: Gaussian rationals, numeric complex evaluation, gamma/factorial on the complex plane
-  - `src/zeta.ts` — Riemann zeta function: exact Bernoulli-number values, Euler-Maclaurin numeric evaluation with analytic continuation
-  - `src/plot.ts` — numeric plot sampling (trigonometric expressions, asymptote breaks)
-  - `src/evaluate.ts`, `src/pods.ts` — result pods (the `m.evaluate` JSON)
-  - `src/sequence.ts` — sequence identification (closed form, recurrence, continuation)
-  - `src/ode.ts` — ordinary differential equations with step-by-step solutions
-  - `src/solve.ts` — algebraic equation solving (linear/quadratic/cubic/quartic written out in full, symbolic coefficients)
-  - `src/matrix.ts` — matrices `[[1,2],[3,4]]`: determinant, characteristic polynomial, eigenvalues/eigenvectors
-  - `src/symbolic.ts`, `src/values.ts`, `src/tex.ts`, `src/budget.ts` — calculus/simplification, exact/approximate values, TeX generation, computation budgets
-  - `src/schema.ts` — zod schema for the `m.evaluate` JSON (`casResultSchema`); `evaluate` validates its own output
+- `packages/m/` — the `m` module (private npm package, workspace member), split into units each with an `index.ts` barrel; `test/` mirrors `src/` file by file
+  - `src/index.ts` — public API surface; `src/api/m.ts` — class `m` (`evaluate`, `expand`, `factor`, `differentiate`, `integrate`, `eigen`, `eigenvalues`, `eigenvectors`, `gamma`, `zeta`, `factorial`, `primality`, `isPrime`, `factorInteger`, `parse`)
+  - `src/language/` — M language AST, parser, TeX generation (`ast.ts`, `parser.ts`, `tex.ts`)
+  - `src/algebra/` — exact rationals, multivariate polynomials, division/GCD, AST-to-polynomial conversion, factorization (`rat.ts`, `poly.ts`, `polyops.ts`, `convert.ts`, `factor.ts`)
+  - `src/calculus/` — differentiation/integration/simplification, equation solving (linear/quadratic/cubic/quartic written out in full), ODEs with step-by-step solutions (`symbolic.ts`, `solve.ts`, `ode.ts`)
+  - `src/numeric/` — exact/approximate values, complex numbers, Riemann zeta, huge-factorial digit algorithms, primality/factorization/adjacent primes (mod-210 wheel bitmap, Miller-Rabin, Baillie-PSW, Pollard-Brent rho), plot sampling (`values.ts`, `complex.ts`, `zeta.ts`, `factorial.ts`, `prime.ts`, `plot.ts`)
+  - `src/matrix/` — matrices `[[1,2],[3,4]]`: arithmetic, determinant, characteristic polynomial, eigenvalues/eigenvectors (`matrix.ts`)
+  - `src/pods/` — result pods (the `m.evaluate` JSON), zod schema (`casResultSchema`; `evaluate` validates its own output), sequence identification (`evaluate.ts`, `pods.ts`, `schema.ts`, `sequence.ts`)
+  - `src/core/` — computation budgets (`budget.ts`)
+  - `docs/` — API documentation generated once with TypeDoc, in Markdown
   - `dist/` — built JS + type declarations (`pnpm run build:m`)
 - `index.html`, `src/main.ts`, `src/worker.ts` — static SPA (wrapper around `m.evaluate`); `src/state.ts` is its xstate state machine (idle/computing/done/error), `src/styles.css` its tailwind stylesheet
-- `packages/m/test/` — the `m` module's vitest unit/property tests, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`); they import the `m` sources directly and run standalone with `pnpm --filter m test`, with no dependency on the SPA
+- `packages/m/test/` — the `m` module's vitest unit/property tests, mirroring `packages/m/src/` file by file (`src/language/parser.ts` → `test/language/parser.test.ts`); they import the `m` sources directly and run standalone with `pnpm --filter m test`, with no dependency on the SPA
 - `test/` — SPA tests only (the xstate state machine); `e2e/` — playwright E2E tests
 
 ## Layers
 
-1. **`m` module** (`packages/m/`, public API in `src/m.ts` / `src/index.ts`)
+1. **`m` module** (`packages/m/`, public API in `src/api/m.ts` / `src/index.ts`)
    - No DOM, UI, or MathJax dependency. Pure TypeScript + `bigint`, usable from local Node.js via `import m from "m"` (workspace member; built JS + type declarations in `packages/m/dist/`). `m` is the formal name, not a placeholder: friendly method names on the one-letter class `m`.
    - Parser (`parser.ts`, `ast.ts`): natural mathematical notation to an AST (`Ast`). Exact arithmetic (`rat.ts`): `Rat`, rational numbers on `bigint`. Symbolic algebra (`poly.ts`, `polyops.ts`, `convert.ts`, `factor.ts`): multivariate polynomials (`Poly`) over the rationals — expansion, factorization, division, GCD, derivatives, integrals.
    - Huge-factorial analysis (`factorial.ts`) without materializing the number. Every operation is budgeted (`budget.ts`); no input can freeze the caller, and public entry points reset the budget per call.
@@ -209,7 +203,7 @@ pnpm run typecheck    # TypeScript 7
 pnpm exec nx run-many -t build   # same tasks through nx (math, m projects)
 ```
 
-- The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise.
+- The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/language/parser.ts` → `test/language/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise.
 - The repository root `test/` holds only the SPA tests (the xstate state machine); `pnpm test` at the root runs both suites, `pnpm run test:changed` runs only the tests related to uncommitted changes, and `pnpm run test:coverage` reports v8 coverage.
 - Test workers are reused across files (`isolate: false`): the tests are pure and share no mutable fixtures, so per-file isolation was pure startup cost.
 - `pnpm run test:e2e` runs the playwright E2E tests in `e2e/` against a locally served build.

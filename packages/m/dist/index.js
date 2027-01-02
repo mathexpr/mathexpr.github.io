@@ -10,24 +10,24 @@
 // exact rationals, polynomials, factorization, factorial analysis)
 // for consumers that need them directly. This module has no DOM, UI,
 // or MathJax dependency; the static SPA is only one possible consumer.
-export { m, m as default } from "./m.js";
-export { CasError } from "./budget.js";
-export { Rat } from "./rat.js";
-export { Poly } from "./poly.js";
-export { parse } from "./parser.js";
-export { astText, astTex } from "./tex.js";
-export { simplifyAst, astDerivative, astIntegral } from "./symbolic.js";
-export { toPoly } from "./convert.js";
-export { polyDivide, polyGcd } from "./polyops.js";
-export { factorTex } from "./factor.js";
-export { intValue, approxValue } from "./values.js";
-export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./factorial.js";
-export { evaluate } from "./evaluate.js";
-export { identifySequence, parseSequence, sequencePods } from "./sequence.js";
-export { odePods } from "./ode.js";
-export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./complex.js";
-export { containsTrigFunction, samplePlot } from "./plot.js";
-export { bernoulli, zetaComplex, zetaExact } from "./zeta.js";
-export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix } from "./matrix.js";
-export { SMALL_PRIME_LIMIT, factorInteger, isPrime, nextPrime, previousPrime, primePi, primality, smallPrimesUpTo, } from "./prime.js";
-export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./schema.js";
+export { m, m as default } from "./api/m.js";
+export { CasError } from "./core/budget.js";
+export { Rat } from "./algebra/rat.js";
+export { Poly } from "./algebra/poly.js";
+export { parse } from "./language/parser.js";
+export { astText, astTex } from "./language/tex.js";
+export { simplifyAst, astDerivative, astIntegral } from "./calculus/symbolic.js";
+export { toPoly } from "./algebra/convert.js";
+export { polyDivide, polyGcd } from "./algebra/polyops.js";
+export { factorTex } from "./algebra/factor.js";
+export { intValue, approxValue } from "./numeric/values.js";
+export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./numeric/factorial.js";
+export { evaluate } from "./pods/evaluate.js";
+export { identifySequence, parseSequence, sequencePods } from "./pods/sequence.js";
+export { odePods } from "./calculus/ode.js";
+export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./numeric/complex.js";
+export { containsTrigFunction, samplePlot } from "./numeric/plot.js";
+export { bernoulli, zetaComplex, zetaExact } from "./numeric/zeta.js";
+export { characteristicPolynomial, eigen, matrixDeterminant, parseMatrix, } from "./matrix/matrix.js";
+export { SMALL_PRIME_LIMIT, factorInteger, isPrime, nextPrime, previousPrime, primePi, primality, smallPrimesUpTo, } from "./numeric/prime.js";
+export { casResultSchema, parseCasResult, plotPointSchema, podSchema } from "./pods/schema.js";
