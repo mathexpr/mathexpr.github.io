@@ -4,7 +4,7 @@ import { CasError, resetBudget, tick } from "../core/budget.js";
 import { complexValue, formatComplex, formatGaussian, gaussianDiv, gaussianValue, sqrtGaussianExact, sqrtRatParts, } from "../numeric/complex.js";
 import { toPoly } from "../algebra/convert.js";
 import { factorTex, findRationalRoot } from "../algebra/factor.js";
-import { factorialDigits, factorialTail, } from "../numeric/factorial.js";
+import { factorialDigits, factorialTail } from "../numeric/factorial.js";
 import { eigen, evalMatrixExpression, matrixDeterminant, parseMatrix } from "../matrix/matrix.js";
 import { decimalToRat, parse } from "../language/parser.js";
 import { containsTrigFunction, samplePlot } from "../numeric/plot.js";
@@ -1539,7 +1539,11 @@ function evaluateInner(input) {
             if (value !== null && !exactGaussianResult) {
                 const formatted = formatComplex(value);
                 if (!pods.some((pod) => pod.title === "Result" && pod.text === formatted))
-                    pods.push({ title: "Decimal approximation", tex: `${formatted}\\ldots`, text: `${formatted}...` });
+                    pods.push({
+                        title: "Decimal approximation",
+                        tex: `${formatted}\\ldots`,
+                        text: `${formatted}...`,
+                    });
             }
         }
         if (pods.length === 1 && exactInt === null)

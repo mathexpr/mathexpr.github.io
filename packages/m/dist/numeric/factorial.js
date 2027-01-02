@@ -155,7 +155,7 @@ export function factorialTail(n) {
         res = (15625 - res) % 15625;
     // Multiply by 2^-e5 mod 5^6; e5 mod 4*5^5 via Legendre mod 50000.
     const nMod = Number(n % 50000n);
-    const e5Mod = (((nMod - (s5 % 50000)) % 50000) + 50000) % 50000 / 4;
+    const e5Mod = ((((nMod - (s5 % 50000)) % 50000) + 50000) % 50000) / 4;
     let pow = 1, base = 7813; // 2^-1 mod 5^6
     for (let e = e5Mod; e > 0; e >>= 1) {
         if (e & 1)
@@ -219,13 +219,13 @@ export function factorialDigits(n) {
     // mantissa = 10^frac: only the top 90 digits of frac matter,
     // so exp(frac * ln10) runs at 90-digit fixed point, not full
     // scale (the full-scale series was the dominant cost).
-    const fracTop = BigInt(frac.toString().padStart(scaleExp, "0").slice(0, 90));
+    const fracTop = BigInt(frac.toString().padStart(scaleExp, "0").slice(0, 90).padEnd(90, "0"));
     const S90 = 10n ** 90n;
     const ln10Top = BigInt("2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(0, 91));
     const x = (fracTop * ln10Top) / S90; // fixed-point in [0, ln10), scale 10^90
     let expSum = S90, expTerm = S90;
     for (let i = 1n; expTerm > 0n; i++) {
-        expTerm = ((expTerm * x) / S90) / i;
+        expTerm = (expTerm * x) / S90 / i;
         expSum += expTerm;
     }
     const firstDigits = expSum.toString().padStart(91, "0").slice(0, 30);

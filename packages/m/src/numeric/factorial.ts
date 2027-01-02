@@ -235,7 +235,7 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
   // mantissa = 10^frac: only the top 90 digits of frac matter,
   // so exp(frac * ln10) runs at 90-digit fixed point, not full
   // scale (the full-scale series was the dominant cost).
-  const fracTop = BigInt(frac.toString().padStart(scaleExp, "0").slice(0, 90));
+  const fracTop = BigInt(frac.toString().padStart(scaleExp, "0").slice(0, 90).padEnd(90, "0"));
   const S90 = 10n ** 90n;
   const ln10Top = BigInt(
     "2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(
