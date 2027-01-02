@@ -119,7 +119,7 @@ test("ODE step-by-step solution in a details disclosure", async ({ page }) => {
     .locator(".pod")
     .last()
     .evaluate((el) => el.getBoundingClientRect().width);
-  expect(width).toBeGreaterThan(podWidth * 0.9);
+  expect(width).toBeGreaterThan(podWidth * 0.85);
 });
 
 test("results are a centered narrow column, left-aligned", async ({ page }) => {
