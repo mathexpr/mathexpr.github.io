@@ -6,7 +6,7 @@
 
 # Class: Poly
 
-Defined in: [packages/m/src/algebra/poly.ts:32](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L32)
+Defined in: [packages/m/src/algebra/poly.ts:32](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L32)
 
 ## Constructors
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/algebra/poly.ts:32](https://github.com/mathexpr/math
 
 > **terms**: `Map`\<`string`, [`Rat`](Rat.md)\>
 
-Defined in: [packages/m/src/algebra/poly.ts:33](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L33)
+Defined in: [packages/m/src/algebra/poly.ts:33](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L33)
 
 ## Methods
 
@@ -32,7 +32,7 @@ Defined in: [packages/m/src/algebra/poly.ts:33](https://github.com/mathexpr/math
 
 > **add**(`o`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:88](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L88)
+Defined in: [packages/m/src/algebra/poly.ts:88](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L88)
 
 #### Parameters
 
@@ -50,7 +50,7 @@ Defined in: [packages/m/src/algebra/poly.ts:88](https://github.com/mathexpr/math
 
 > **clone**(): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L47)
+Defined in: [packages/m/src/algebra/poly.ts:47](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L47)
 
 #### Returns
 
@@ -62,7 +62,7 @@ Defined in: [packages/m/src/algebra/poly.ts:47](https://github.com/mathexpr/math
 
 > **constantValue**(): [`Rat`](Rat.md) \| `null`
 
-Defined in: [packages/m/src/algebra/poly.ts:55](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L55)
+Defined in: [packages/m/src/algebra/poly.ts:55](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L55)
 
 #### Returns
 
@@ -74,7 +74,7 @@ Defined in: [packages/m/src/algebra/poly.ts:55](https://github.com/mathexpr/math
 
 > **degree**(): `number`
 
-Defined in: [packages/m/src/algebra/poly.ts:65](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L65)
+Defined in: [packages/m/src/algebra/poly.ts:65](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L65)
 
 #### Returns
 
@@ -86,7 +86,7 @@ Defined in: [packages/m/src/algebra/poly.ts:65](https://github.com/mathexpr/math
 
 > **derivative**(`v`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:137](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L137)
+Defined in: [packages/m/src/algebra/poly.ts:137](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L137)
 
 #### Parameters
 
@@ -104,7 +104,7 @@ Defined in: [packages/m/src/algebra/poly.ts:137](https://github.com/mathexpr/mat
 
 > **integral**(`v`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:148](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L148)
+Defined in: [packages/m/src/algebra/poly.ts:148](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L148)
 
 #### Parameters
 
@@ -122,7 +122,7 @@ Defined in: [packages/m/src/algebra/poly.ts:148](https://github.com/mathexpr/mat
 
 > **isZero**(): `boolean`
 
-Defined in: [packages/m/src/algebra/poly.ts:52](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L52)
+Defined in: [packages/m/src/algebra/poly.ts:52](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L52)
 
 #### Returns
 
@@ -134,7 +134,7 @@ Defined in: [packages/m/src/algebra/poly.ts:52](https://github.com/mathexpr/math
 
 > **mul**(`o`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:110](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L110)
+Defined in: [packages/m/src/algebra/poly.ts:110](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L110)
 
 #### Parameters
 
@@ -152,7 +152,7 @@ Defined in: [packages/m/src/algebra/poly.ts:110](https://github.com/mathexpr/mat
 
 > **neg**(): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:96](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L96)
+Defined in: [packages/m/src/algebra/poly.ts:96](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L96)
 
 #### Returns
 
@@ -164,7 +164,7 @@ Defined in: [packages/m/src/algebra/poly.ts:96](https://github.com/mathexpr/math
 
 > **pow**(`k`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:124](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L124)
+Defined in: [packages/m/src/algebra/poly.ts:124](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L124)
 
 #### Parameters
 
@@ -182,7 +182,7 @@ Defined in: [packages/m/src/algebra/poly.ts:124](https://github.com/mathexpr/mat
 
 > **scale**(`c`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:104](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L104)
+Defined in: [packages/m/src/algebra/poly.ts:104](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L104)
 
 #### Parameters
 
@@ -200,7 +200,7 @@ Defined in: [packages/m/src/algebra/poly.ts:104](https://github.com/mathexpr/mat
 
 > **sortedTerms**(): \[`string`, [`Rat`](Rat.md)\][]
 
-Defined in: [packages/m/src/algebra/poly.ts:158](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L158)
+Defined in: [packages/m/src/algebra/poly.ts:158](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L158)
 
 #### Returns
 
@@ -212,7 +212,7 @@ Defined in: [packages/m/src/algebra/poly.ts:158](https://github.com/mathexpr/mat
 
 > **sub**(`o`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:101](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L101)
+Defined in: [packages/m/src/algebra/poly.ts:101](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L101)
 
 #### Parameters
 
@@ -230,7 +230,7 @@ Defined in: [packages/m/src/algebra/poly.ts:101](https://github.com/mathexpr/mat
 
 > **tex**(): `string`
 
-Defined in: [packages/m/src/algebra/poly.ts:195](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L195)
+Defined in: [packages/m/src/algebra/poly.ts:195](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L195)
 
 #### Returns
 
@@ -242,7 +242,7 @@ Defined in: [packages/m/src/algebra/poly.ts:195](https://github.com/mathexpr/mat
 
 > **toString**(): `string`
 
-Defined in: [packages/m/src/algebra/poly.ts:177](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L177)
+Defined in: [packages/m/src/algebra/poly.ts:177](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L177)
 
 #### Returns
 
@@ -254,7 +254,7 @@ Defined in: [packages/m/src/algebra/poly.ts:177](https://github.com/mathexpr/mat
 
 > **variables**(): `string`[]
 
-Defined in: [packages/m/src/algebra/poly.ts:60](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L60)
+Defined in: [packages/m/src/algebra/poly.ts:60](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L60)
 
 #### Returns
 
@@ -266,7 +266,7 @@ Defined in: [packages/m/src/algebra/poly.ts:60](https://github.com/mathexpr/math
 
 > `static` **constant**(`c`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:37](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L37)
+Defined in: [packages/m/src/algebra/poly.ts:37](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L37)
 
 #### Parameters
 
@@ -284,7 +284,7 @@ Defined in: [packages/m/src/algebra/poly.ts:37](https://github.com/mathexpr/math
 
 > `static` **variable**(`name`): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:42](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L42)
+Defined in: [packages/m/src/algebra/poly.ts:42](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L42)
 
 #### Parameters
 
@@ -302,7 +302,7 @@ Defined in: [packages/m/src/algebra/poly.ts:42](https://github.com/mathexpr/math
 
 > `static` **zero**(): `Poly`
 
-Defined in: [packages/m/src/algebra/poly.ts:34](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L34)
+Defined in: [packages/m/src/algebra/poly.ts:34](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L34)
 
 #### Returns
 

@@ -8,7 +8,7 @@
 
 > **approxValue**(`a`, `env?`): `number` \| `null`
 
-Defined in: [packages/m/src/numeric/values.ts:73](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/values.ts#L73)
+Defined in: [packages/m/src/numeric/values.ts:73](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/values.ts#L73)
 
 ## Parameters
 

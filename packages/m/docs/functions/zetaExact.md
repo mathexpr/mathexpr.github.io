@@ -8,7 +8,7 @@
 
 > **zetaExact**(`arg`): [`ZetaExact`](../interfaces/ZetaExact.md) \| `"pole"` \| `null`
 
-Defined in: [packages/m/src/numeric/zeta.ts:50](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/zeta.ts#L50)
+Defined in: [packages/m/src/numeric/zeta.ts:50](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/zeta.ts#L50)
 
 ## Parameters
 

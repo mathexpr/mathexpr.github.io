@@ -8,7 +8,7 @@
 
 > **intValue**(`a`): `bigint` \| `null`
 
-Defined in: [packages/m/src/numeric/values.ts:26](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/values.ts#L26)
+Defined in: [packages/m/src/numeric/values.ts:26](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/values.ts#L26)
 
 ## Parameters
 

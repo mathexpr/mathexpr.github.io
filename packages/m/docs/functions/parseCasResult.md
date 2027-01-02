@@ -8,7 +8,7 @@
 
 > **parseCasResult**(`value`): `object`
 
-Defined in: [packages/m/src/pods/schema.ts:43](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/pods/schema.ts#L43)
+Defined in: [packages/m/src/pods/schema.ts:43](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/pods/schema.ts#L43)
 
 Validate an unknown value as a CasResult; throws ZodError if not.
 

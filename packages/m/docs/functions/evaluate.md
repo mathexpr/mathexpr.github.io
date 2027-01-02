@@ -8,7 +8,7 @@
 
 > **evaluate**(`input`): `object`
 
-Defined in: [packages/m/src/pods/evaluate.ts:269](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/pods/evaluate.ts#L269)
+Defined in: [packages/m/src/pods/evaluate.ts:269](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/pods/evaluate.ts#L269)
 
 ## Parameters
 

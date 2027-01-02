@@ -6,7 +6,7 @@
 
 # Class: Rat
 
-Defined in: [packages/m/src/algebra/rat.ts:14](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L14)
+Defined in: [packages/m/src/algebra/rat.ts:14](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L14)
 
 ## Constructors
 
@@ -14,7 +14,7 @@ Defined in: [packages/m/src/algebra/rat.ts:14](https://github.com/mathexpr/mathe
 
 > **new Rat**(`n`, `d?`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:17](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L17)
+Defined in: [packages/m/src/algebra/rat.ts:17](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L17)
 
 #### Parameters
 
@@ -36,7 +36,7 @@ Defined in: [packages/m/src/algebra/rat.ts:17](https://github.com/mathexpr/mathe
 
 > **d**: `bigint`
 
-Defined in: [packages/m/src/algebra/rat.ts:16](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L16)
+Defined in: [packages/m/src/algebra/rat.ts:16](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L16)
 
 ---
 
@@ -44,7 +44,7 @@ Defined in: [packages/m/src/algebra/rat.ts:16](https://github.com/mathexpr/mathe
 
 > **n**: `bigint`
 
-Defined in: [packages/m/src/algebra/rat.ts:15](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L15)
+Defined in: [packages/m/src/algebra/rat.ts:15](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L15)
 
 ## Methods
 
@@ -52,7 +52,7 @@ Defined in: [packages/m/src/algebra/rat.ts:15](https://github.com/mathexpr/mathe
 
 > **add**(`o`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:34](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L34)
+Defined in: [packages/m/src/algebra/rat.ts:34](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L34)
 
 #### Parameters
 
@@ -70,7 +70,7 @@ Defined in: [packages/m/src/algebra/rat.ts:34](https://github.com/mathexpr/mathe
 
 > **div**(`o`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:43](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L43)
+Defined in: [packages/m/src/algebra/rat.ts:43](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L43)
 
 #### Parameters
 
@@ -88,7 +88,7 @@ Defined in: [packages/m/src/algebra/rat.ts:43](https://github.com/mathexpr/mathe
 
 > **isOne**(): `boolean`
 
-Defined in: [packages/m/src/algebra/rat.ts:58](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L58)
+Defined in: [packages/m/src/algebra/rat.ts:58](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L58)
 
 #### Returns
 
@@ -100,7 +100,7 @@ Defined in: [packages/m/src/algebra/rat.ts:58](https://github.com/mathexpr/mathe
 
 > **isZero**(): `boolean`
 
-Defined in: [packages/m/src/algebra/rat.ts:55](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L55)
+Defined in: [packages/m/src/algebra/rat.ts:55](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L55)
 
 #### Returns
 
@@ -112,7 +112,7 @@ Defined in: [packages/m/src/algebra/rat.ts:55](https://github.com/mathexpr/mathe
 
 > **mul**(`o`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:40](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L40)
+Defined in: [packages/m/src/algebra/rat.ts:40](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L40)
 
 #### Parameters
 
@@ -130,7 +130,7 @@ Defined in: [packages/m/src/algebra/rat.ts:40](https://github.com/mathexpr/mathe
 
 > **neg**(): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L47)
+Defined in: [packages/m/src/algebra/rat.ts:47](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L47)
 
 #### Returns
 
@@ -142,7 +142,7 @@ Defined in: [packages/m/src/algebra/rat.ts:47](https://github.com/mathexpr/mathe
 
 > **pow**(`k`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:50](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L50)
+Defined in: [packages/m/src/algebra/rat.ts:50](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L50)
 
 #### Parameters
 
@@ -160,7 +160,7 @@ Defined in: [packages/m/src/algebra/rat.ts:50](https://github.com/mathexpr/mathe
 
 > **sign**(): `number`
 
-Defined in: [packages/m/src/algebra/rat.ts:61](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L61)
+Defined in: [packages/m/src/algebra/rat.ts:61](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L61)
 
 #### Returns
 
@@ -172,7 +172,7 @@ Defined in: [packages/m/src/algebra/rat.ts:61](https://github.com/mathexpr/mathe
 
 > **sub**(`o`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:37](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L37)
+Defined in: [packages/m/src/algebra/rat.ts:37](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L37)
 
 #### Parameters
 
@@ -190,7 +190,7 @@ Defined in: [packages/m/src/algebra/rat.ts:37](https://github.com/mathexpr/mathe
 
 > **tex**(): `string`
 
-Defined in: [packages/m/src/algebra/rat.ts:70](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L70)
+Defined in: [packages/m/src/algebra/rat.ts:70](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L70)
 
 #### Returns
 
@@ -202,7 +202,7 @@ Defined in: [packages/m/src/algebra/rat.ts:70](https://github.com/mathexpr/mathe
 
 > **toNumber**(): `number`
 
-Defined in: [packages/m/src/algebra/rat.ts:64](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L64)
+Defined in: [packages/m/src/algebra/rat.ts:64](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L64)
 
 #### Returns
 
@@ -214,7 +214,7 @@ Defined in: [packages/m/src/algebra/rat.ts:64](https://github.com/mathexpr/mathe
 
 > **toString**(): `string`
 
-Defined in: [packages/m/src/algebra/rat.ts:67](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L67)
+Defined in: [packages/m/src/algebra/rat.ts:67](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L67)
 
 #### Returns
 
@@ -226,7 +226,7 @@ Defined in: [packages/m/src/algebra/rat.ts:67](https://github.com/mathexpr/mathe
 
 > `static` **of**(`n`): `Rat`
 
-Defined in: [packages/m/src/algebra/rat.ts:31](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L31)
+Defined in: [packages/m/src/algebra/rat.ts:31](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L31)
 
 #### Parameters
 

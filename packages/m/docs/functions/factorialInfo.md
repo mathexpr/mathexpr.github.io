@@ -8,7 +8,7 @@
 
 > **factorialInfo**(`n`): [`FactorialInfo`](../interfaces/FactorialInfo.md)
 
-Defined in: [packages/m/src/numeric/factorial.ts:14](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/factorial.ts#L14)
+Defined in: [packages/m/src/numeric/factorial.ts:14](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/factorial.ts#L14)
 
 ## Parameters
 

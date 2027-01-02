@@ -8,7 +8,7 @@
 
 > **factorInteger**(`n0`, `maxIterations?`): [`Factorization`](../interfaces/Factorization.md)
 
-Defined in: [packages/m/src/numeric/prime.ts:494](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/prime.ts#L494)
+Defined in: [packages/m/src/numeric/prime.ts:494](https://github.com/mathinput/mathinput.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/prime.ts#L494)
 
 Factor |n| into primes. Trial division, deterministic
 Miller-Rabin / Baillie-PSW primality, Pollard-Brent splitting
