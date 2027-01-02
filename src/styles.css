@@ -82,6 +82,7 @@
   .pod-body mjx-container,
   .pod-step mjx-container,
   .pod-note mjx-container {
+    font-size: 1.15rem;
     max-width: 100%;
     text-align: left !important;
     margin-left: 0 !important;
@@ -116,7 +117,7 @@
     margin-left: 1.2em;
   }
   .pod-note {
-    @apply text-[1.15rem] text-[#555];
+    @apply text-[1rem] text-[#555];
     text-align: left;
     white-space: pre-line;
     overflow-wrap: anywhere;
