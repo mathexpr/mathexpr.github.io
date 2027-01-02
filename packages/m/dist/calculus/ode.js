@@ -531,7 +531,7 @@ function solveSeparable(equation, v) {
         `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
         `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
     ];
-    const classification = "first-order separable";
+    const classification = "first-order separable ordinary differential equation";
     // g(y) = a y + b: logarithmic integral, exponential solution.
     let gPoly = null;
     try {
@@ -592,7 +592,8 @@ function solveLinear(ode) {
         homogeneous ? "homogeneous" : "nonhomogeneous",
     ];
     if (constantCoeffs.every((c) => c !== null))
-        classParts.push("constant coefficients");
+        classParts.push("constant-coefficient");
+    classParts.push("ordinary differential equation");
     const classification = classParts.join(" ");
     // y'' = f(v): integrate twice.
     if (order === 2 &&
@@ -620,14 +621,14 @@ function solveLinear(ode) {
                     ? pow(vr("e"), vr(v))
                     : pow(vr("e"), mul(num(rate), vr(v))),
         ];
-        steps.push(`\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`, `\\text{Integrating factor } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`, `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`, `\\text{Integrate both sides and divide by } \\mu`);
+        steps.push(`\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`, `\\text{Integrating factor: } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`, `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`, `\\text{Integrate both sides and divide by } \\mu`);
         let particular = num(R0);
         if (!homogeneous) {
             const inner = astIntegral(mul(call("exp", mul(num(a0.div(a1)), vr(v))), div(rhsAst, num(a1))), v);
             if (inner === null)
                 return null;
             particular = simplifyPoly(simplifyExp(mul(basis[0], inner)));
-            steps.push(`y_p = ${texOf(particular)}`);
+            steps.push(`\\text{Particular solution: } y_p = ${texOf(particular)}`);
         }
         return { classification, basis, particular, steps };
     }
@@ -635,13 +636,13 @@ function solveLinear(ode) {
     if (order === 2 && constantCoeffs.every((c) => c !== null)) {
         const [a0, a1, a2] = constantCoeffs;
         const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
-        steps.push(`\\text{Try } y = e^{r${v}}\\text{: then } y' = re^{r${v}},\\ y'' = r^2e^{r${v}}`, `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`, `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
+        steps.push(`\\text{Assume a solution of the form: } y = e^{r${v}}`, `\\text{Differentiate: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`, `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`, `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
         let basis;
         if (disc.sign() > 0) {
             const root = sqrtRat(disc);
             const r1 = simplifyPoly(div(add(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
             const r2 = simplifyPoly(div(sub(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
-            steps.push(`r = ${texOf(r1)},\\quad r = ${texOf(r2)}`);
+            steps.push(`\\text{Solve the characteristic equation: } r = ${texOf(r1)},\\quad r = ${texOf(r2)}`);
             basis = [
                 pow(vr("e"), simplifyPoly(mul(r1, vr(v)))),
                 pow(vr("e"), simplifyPoly(mul(r2, vr(v)))),
@@ -661,7 +662,7 @@ function solveLinear(ode) {
         }
         else if (disc.isZero()) {
             const r = a1.neg().div(Rat.of(2).mul(a2));
-            steps.push(`r = ${texOf(num(r))} \\text{ (double root)}`);
+            steps.push(`\\text{Solve the characteristic equation: } r = ${texOf(num(r))} \\text{ (double root)}`);
             const expTerm = r.isZero() ? num(R1) : pow(vr("e"), mul(num(r), vr(v)));
             basis = [expTerm, mul(vr(v), expTerm)];
         }
@@ -1013,8 +1014,8 @@ export function odePods(input) {
     if (ode === null && separable === null) {
         pods.push({
             title: "ODE classification",
-            tex: "\\text{nonlinear or not identified}",
-            text: "nonlinear or not identified",
+            tex: "\\text{nonlinear or not identified ordinary differential equation}",
+            text: "nonlinear or not identified ordinary differential equation",
         });
         return pods;
     }

@@ -42,7 +42,7 @@
   /* No FOUC: raw LaTeX stays invisible until MathJax has
      typeset it; space is reserved so nothing jumps. */
   .pod-body:not(:has(mjx-container)),
-  .pod-step:not(:has(mjx-container)),
+  .pod-step-formula:not(:has(mjx-container)),
   .pod-note:not(:has(mjx-container)) {
     visibility: hidden;
     min-height: 1.6em;
@@ -57,8 +57,15 @@
     @apply m-0 list-decimal pl-6;
   }
   .pod-step {
+    margin-block: 0.6em;
+  }
+  .pod-step-label {
+    color: #333;
+  }
+  .pod-step-formula {
     overflow-x: auto;
-    padding-block: 0.45em;
+    padding-block: 0.3em;
+    margin-left: 1.2em;
   }
   .pod-note {
     @apply text-[0.85em] text-[#555];

@@ -250,11 +250,25 @@ export default function Page() {
               <details className="pod-details">
                 <summary>{ui[lang].stepByStep}</summary>
                 <ol>
-                  {pod.details.map((step, j) => (
-                    <li key={j} className="pod-step">
-                      {`\\[${translateAnnotation(step, lang)}\\]`}
-                    </li>
-                  ))}
+                  {pod.details.map((step, j) => {
+                    // WA-like: explanation on its own line, the
+                    // transformed equation on the next line.
+                    const m = /^\\text\{([^}]*)\}\s*(.*)$/s.exec(step);
+                    const label = m?.[1]?.trim();
+                    const formula = m ? m[2] : step;
+                    return (
+                      <li key={j} className="pod-step">
+                        {label ? (
+                          <div className="pod-step-label">{translateAnnotation(label, lang)}</div>
+                        ) : null}
+                        {formula ? (
+                          <div className="pod-step-formula">
+                            {`\\[${translateAnnotation(formula, lang)}\\]`}
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ol>
               </details>
             ) : null}

@@ -13,7 +13,7 @@ describe("ordinary differential equations", () => {
       "Solution",
     ]);
     expect(pod(input, "ODE classification")!.text).toBe(
-      "second-order linear homogeneous constant coefficients",
+      "second-order linear homogeneous constant-coefficient ordinary differential equation",
     );
     const solution = pod(input, "Solution")!;
     expect(solution.text).toBe("y = C_1*cos(x) + C_2*sin(x)");

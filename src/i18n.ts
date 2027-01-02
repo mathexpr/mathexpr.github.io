@@ -109,6 +109,7 @@ const phrasesJa: [RegExp, string][] = [
   [/third-order/g, "3階"],
   [/nonhomogeneous/g, "非同次"],
   [/homogeneous/g, "同次"],
+  [/constant-coefficient/g, "定数係数"],
   [/constant coefficients/g, "定数係数"],
   [/ordinary differential equation/g, "常微分方程式"],
   [/linear/g, "線形"],
@@ -143,6 +144,9 @@ const phrasesJa: [RegExp, string][] = [
   [/indicial equation/g, "決定方程式"],
   [/double root/g, "重根"],
   [/nonlinear or not identified/g, "非線形、または同定不可"],
+  [/Assume a solution of the form:/g, "次の形の解を仮定:"],
+  [/Differentiate:/g, "微分:"],
+  [/Solve the characteristic equation:/g, "特性方程式を解く:"],
   [/Try/g, "代入"],
   [/ and /g, " と "],
 ];

@@ -522,7 +522,7 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
     `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
     `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
   ];
-  const classification = "first-order separable";
+  const classification = "first-order separable ordinary differential equation";
   // g(y) = a y + b: logarithmic integral, exponential solution.
   let gPoly: Poly | null = null;
   try {
@@ -595,7 +595,8 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     "linear",
     homogeneous ? "homogeneous" : "nonhomogeneous",
   ];
-  if (constantCoeffs.every((c) => c !== null)) classParts.push("constant coefficients");
+  if (constantCoeffs.every((c) => c !== null)) classParts.push("constant-coefficient");
+  classParts.push("ordinary differential equation");
   const classification = classParts.join(" ");
 
   // y'' = f(v): integrate twice.
@@ -632,7 +633,7 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     ];
     steps.push(
       `\\text{Standard form: } y' ${a0.div(a1).sign() < 0 ? "-" : "+"} ${texOf(num(a0.div(a1).sign() < 0 ? a0.div(a1).neg() : a0.div(a1)))}y = ${texOf(div(rhsAst, num(a1)))}`,
-      `\\text{Integrating factor } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`,
+      `\\text{Integrating factor: } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`,
       `\\text{Multiply through: } \\left(\\mu y\\right)' = \\mu\\left(${texOf(div(rhsAst, num(a1)))}\\right)`,
       `\\text{Integrate both sides and divide by } \\mu`,
     );
@@ -644,7 +645,7 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
       );
       if (inner === null) return null;
       particular = simplifyPoly(simplifyExp(mul(basis[0]!, inner)));
-      steps.push(`y_p = ${texOf(particular)}`);
+      steps.push(`\\text{Particular solution: } y_p = ${texOf(particular)}`);
     }
     return { classification, basis, particular, steps };
   }
@@ -654,7 +655,8 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     const [a0, a1, a2] = constantCoeffs as [Rat, Rat, Rat];
     const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
     steps.push(
-      `\\text{Try } y = e^{r${v}}\\text{: then } y' = re^{r${v}},\\ y'' = r^2e^{r${v}}`,
+      `\\text{Assume a solution of the form: } y = e^{r${v}}`,
+      `\\text{Differentiate: } y' = re^{r${v}},\\quad y'' = r^2e^{r${v}}`,
       `\\text{Substitute: } \\left(${equationTex([a0, a1, a2], "r")}\\right)e^{r${v}} = 0`,
       `\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`,
     );
@@ -663,7 +665,9 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
       const root = sqrtRat(disc);
       const r1 = simplifyPoly(div(add(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
       const r2 = simplifyPoly(div(sub(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
-      steps.push(`r = ${texOf(r1)},\\quad r = ${texOf(r2)}`);
+      steps.push(
+        `\\text{Solve the characteristic equation: } r = ${texOf(r1)},\\quad r = ${texOf(r2)}`,
+      );
       basis = [
         pow(vr("e"), simplifyPoly(mul(r1, vr(v)))),
         pow(vr("e"), simplifyPoly(mul(r2, vr(v)))),
@@ -679,7 +683,9 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
       });
     } else if (disc.isZero()) {
       const r = a1.neg().div(Rat.of(2).mul(a2));
-      steps.push(`r = ${texOf(num(r))} \\text{ (double root)}`);
+      steps.push(
+        `\\text{Solve the characteristic equation: } r = ${texOf(num(r))} \\text{ (double root)}`,
+      );
       const expTerm = r.isZero() ? num(R1) : pow(vr("e"), mul(num(r), vr(v)));
       basis = [expTerm, mul(vr(v), expTerm)];
     } else {
@@ -1037,8 +1043,8 @@ export function odePods(input: string): Pod[] | null {
   if (ode === null && separable === null) {
     pods.push({
       title: "ODE classification",
-      tex: "\\text{nonlinear or not identified}",
-      text: "nonlinear or not identified",
+      tex: "\\text{nonlinear or not identified ordinary differential equation}",
+      text: "nonlinear or not identified ordinary differential equation",
     });
     return pods;
   }
