@@ -686,9 +686,68 @@ function evaluateInner(input: string): CasResult {
     if (ast.t === "fact") {
       const n = intValue(ast.a);
       if (n !== null && n > 5000n) {
-        const tail = factorialTail(n);
+        // Partial information: show whatever can be computed.
+        // The Result form needs all four pieces; if any piece
+        // is unavailable, split into independent sections, and
+        // error only when nothing at all can be shown.
+        let tail: { zeros: bigint; last6: string } | null = null;
+        try {
+          tail = factorialTail(n);
+        } catch {
+          tail = null;
+        }
+        let fd: { firstDigits: string; numberLength: bigint } | null = null;
+        try {
+          fd = factorialDigits(n);
+        } catch {
+          fd = null;
+        }
+        if (tail === null || fd === null) {
+          const pods: Pod[] = [{ title: "Input", tex: astTex(ast), text: input.trim() }];
+          if (fd !== null)
+            pods.push({
+              title: "First digits",
+              tex: `${fd.firstDigits.slice(0, 27)}\\ldots`,
+              text: `${fd.firstDigits.slice(0, 27)}...`,
+            });
+          if (tail !== null) {
+            pods.push({
+              title: "Last non-zero digits",
+              tex: `\\ldots${tail.last6}`,
+              text: `...${tail.last6}`,
+            });
+            const z = tail.zeros.toString();
+            pods.push({
+              title: "Trailing zeroes",
+              tex: z.length <= 6 ? z : `${z[0]}.${z.slice(1, 6)}\\times 10^{${z.length - 1}}`,
+              text: z.length <= 6 ? z : `${z[0]}.${z.slice(1, 6)}\u00d710^${z.length - 1}`,
+            });
+          }
+          if (fd !== null)
+            pods.push({
+              title: "Number of digits",
+              tex: `${fd.numberLength}`,
+              text: `${fd.numberLength}`,
+            });
+          if (fd === null) {
+            // Approximate digit count from Stirling in log space;
+            // exact leading digits need more constant precision
+            // than is embedded, but the count's magnitude is easy.
+            const digits = n.toString();
+            const log10n = digits.length - 1 + Math.log10(Number(digits.slice(0, 15)) / 1e14);
+            const logLog = log10n + Math.log10(Math.max(log10n - Math.LOG10E, 1e-9));
+            const exp = Math.floor(logLog);
+            const mant = 10 ** (logLog - exp);
+            pods.push({
+              title: "Number of digits",
+              tex: `\\approx ${mant.toFixed(5)}\\times 10^{${exp}}`,
+              text: `approx ${mant.toFixed(5)}\u00d710^${exp}`,
+            });
+          }
+          if (pods.length === 1) throw new CasError("factorial argument too large");
+          return { ok: true, pods };
+        }
         const lastDigits = tail.last6;
-        const fd = factorialDigits(n);
         const first = fd.firstDigits.slice(0, 27);
         const scientific = (value: bigint): string => {
           const digits = value.toString();

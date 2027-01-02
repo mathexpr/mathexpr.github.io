@@ -172,6 +172,10 @@ export function factorialTail(n) {
 // fractional part of log10(n!) survives multiplication by n even
 // for n = 10^1000 and beyond.
 export function factorialDigits(n) {
+    // Embedded constants carry 11099 digits; beyond that the
+    // leading digits would silently lose accuracy, so refuse.
+    if (n.toString().length > 11019)
+        throw new CasError("factorial argument too large for leading digits");
     const scaleExp = n.toString().length + 80;
     const SCALE = 10n ** BigInt(scaleExp);
     const div = (a, b) => (a * SCALE) / b; // fixed-point a/b, a,b scaled or plain? see uses
