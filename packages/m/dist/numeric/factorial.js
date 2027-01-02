@@ -166,6 +166,143 @@ export function factorialTail(n) {
     const val = 64 * ((res * 1709) % 15625); // 64^-1 mod 5^6
     return { zeros, last6: String(val).padStart(6, "0") };
 }
+// Binary splitting atanh(1/b) and Machin-type constants, plus
+// Chudnovsky pi and Brent AGM ln: arbitrary precision beyond
+// the embedded constants, in binary fixed point (scale 2^bits).
+function bsAtanh(l, r, b2) {
+    if (r - l === 1)
+        return [1n, BigInt(2 * l + 1), b2];
+    const m = (l + r) >>> 1;
+    const [tL, dL, bL] = bsAtanh(l, m, b2);
+    const [tR, dR, bR] = bsAtanh(m, r, b2);
+    return [tL * dR * bR + tR * dL, dL * dR, bL * bR];
+}
+function atanhRecipFixed(b, bits) {
+    const terms = Math.ceil((bits + 1) / (2 * Math.log2(b)));
+    const [T, D, B] = bsAtanh(0, terms, BigInt(b) * BigInt(b));
+    return ((T * BigInt(b)) << BigInt(bits)) / (D * B);
+}
+const constCache = new Map();
+function bsConstants(bits) {
+    const hit = constCache.get(bits);
+    if (hit)
+        return hit;
+    const g = bits + 32;
+    const u1 = atanhRecipFixed(251, g), u2 = atanhRecipFixed(449, g), u3 = atanhRecipFixed(4801, g), u4 = atanhRecipFixed(8749, g);
+    const ln2 = (144n * u1 + 54n * u2 - 38n * u3 + 62n * u4) >> 32n;
+    const ln10 = (478n * u1 + 180n * u2 - 126n * u3 + 206n * u4) >> 32n;
+    // Chudnovsky binary splitting for pi.
+    const bsPi = (l, r) => {
+        if (r - l === 1) {
+            let P, Q;
+            if (l === 0) {
+                P = 1n;
+                Q = 1n;
+            }
+            else {
+                P = BigInt((6 * l - 5) * (2 * l - 1) * (6 * l - 1));
+                Q = BigInt(l) ** 3n * 10939058860032000n;
+            }
+            let T = P * (13591409n + 545140134n * BigInt(l));
+            if (l % 2)
+                T = -T;
+            return [P, Q, T];
+        }
+        const m = (l + r) >>> 1;
+        const [Pl, Ql, Tl] = bsPi(l, m);
+        const [Pr, Qr, Tr] = bsPi(m, r);
+        return [Pl * Pr, Ql * Qr, Tl * Qr + Pl * Tr];
+    };
+    const isqrt = (x) => {
+        if (x < 2n)
+            return x;
+        let y = 1n << BigInt(Math.ceil(x.toString(2).length / 2));
+        let z = (y + x / y) >> 1n;
+        while (z < y) {
+            y = z;
+            z = (y + x / y) >> 1n;
+        }
+        return y;
+    };
+    const terms = Math.ceil(bits / 47.1) + 2;
+    const [, Q, T] = bsPi(0, terms);
+    const pi = (426880n * isqrt(10005n << BigInt(2 * bits)) * Q) / T;
+    const value = { ln2, ln10, pi };
+    constCache.set(bits, value);
+    return value;
+}
+// ln(m) for m in [1,10) given as binary fixed point, via Brent AGM:
+// ln(m) = pi / (2 AGM(1, 4/s)) - t ln2, s = m 2^t >= 2^(bits/2).
+function agmLn(mFixed, bits, ln2, pi) {
+    const t = Math.ceil(bits / 2) + 4;
+    const sFixed = mFixed << BigInt(t); // s * 2^bits
+    let a = 1n << BigInt(bits);
+    let b = (4n << BigInt(2 * bits)) / sFixed;
+    const isqrt = (x) => {
+        // Initial guess from the top 53 bits: relative error ~2^-26,
+        // so Newton converges in a handful of divisions.
+        const len = x.toString(2).length;
+        const shift = Math.max(0, len - 53);
+        const top = Number(x >> BigInt(shift));
+        let y = BigInt(Math.ceil(Math.sqrt(top))) << BigInt(Math.ceil(shift / 2));
+        if (shift % 2)
+            y = (y * 181n) >> 7n; // sqrt(2) correction approx
+        if (y * y < x)
+            y = (y + x / y) >> 1n;
+        let z = (y + x / y) >> 1n;
+        while (z < y) {
+            y = z;
+            z = (y + x / y) >> 1n;
+        }
+        return y;
+    };
+    for (let i = 0; i < 64; i++) {
+        const aNext = (a + b) >> 1n;
+        const bNext = isqrt(a * b);
+        a = aNext;
+        b = bNext;
+        if (a - b <= 2n)
+            break;
+    }
+    return (pi << BigInt(bits)) / (2n * a) - BigInt(t) * ln2;
+}
+// Leading digits via binary splitting + AGM, any size.
+function factorialDigitsBS(n) {
+    const digits = n.toString();
+    const bits = Math.ceil((digits.length + 80) * Math.log2(10)) + 20064; // AGM guard bits
+    const { ln2, ln10, pi } = bsConstants(bits);
+    const SCALE = 1n << BigInt(bits);
+    // m = n / 10^k in [1,10), binary fixed point from head digits.
+    const k = digits.length - 1;
+    const headDigits = Math.min(digits.length, Math.ceil(bits / Math.log2(10)) + 10);
+    const head = BigInt(digits.slice(0, headDigits));
+    const mFixed = (head << BigInt(bits)) / 10n ** BigInt(Math.min(headDigits, digits.length) - 1);
+    const lnN = agmLn(mFixed, bits, ln2, pi) + BigInt(k) * ln10;
+    // log10(n!) = n (ln n - 1)/ln10 + (ln(2 pi n))/(2 ln10), scaled 2^bits.
+    const term1 = (n * (lnN - SCALE) * SCALE) / ln10;
+    // (ln(2 pi))/(2 ln10) needs only 90-digit precision.
+    const halfLog10TwoPi = (BigInt("3990899341790575247825381689786034882418978317628432104828734699680213421875954094822") <<
+        BigInt(bits)) /
+        10n ** 85n;
+    const term2 = (lnN * SCALE) / (2n * ln10) + halfLog10TwoPi;
+    const total = term1 + term2;
+    const intPart = total >> BigInt(bits);
+    const frac = total - (intPart << BigInt(bits));
+    // mantissa = 10^frac via exp at 90-digit decimal precision.
+    const fracTop = (frac * 10n ** 90n) >> BigInt(bits);
+    const S90 = 10n ** 90n;
+    const ln10Top = BigInt("2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(0, 91));
+    const x = (fracTop * ln10Top) / S90;
+    let expSum = S90, expTerm = S90;
+    for (let i = 1n; expTerm > 0n; i++) {
+        expTerm = (expTerm * x) / S90 / i;
+        expSum += expTerm;
+    }
+    return {
+        firstDigits: expSum.toString().padStart(91, "0").slice(0, 30),
+        numberLength: intPart + 1n,
+    };
+}
 // First 30 digits and exact number length of n! for huge n, via
 // Stirling's series in fixed-point arithmetic. The scale grows
 // with the number of digits of n (plus 80 guard digits), so the
@@ -178,8 +315,11 @@ export function factorialDigits(n) {
     // (at least 3), and refuse only below that.
     const digitsOfN = n.toString().length;
     const reliable = 11099 - digitsOfN - 2;
-    if (reliable < 3)
-        throw new CasError("factorial argument too large for leading digits");
+    if (reliable < 27) {
+        if (digitsOfN > 30000)
+            throw new CasError("factorial argument too large for leading digits");
+        return factorialDigitsBS(n);
+    }
     const scaleExp = Math.min(digitsOfN + 80, 11099);
     const SCALE = 10n ** BigInt(scaleExp);
     const div = (a, b) => (a * SCALE) / b; // fixed-point a/b, a,b scaled or plain? see uses

@@ -684,6 +684,44 @@ function evaluateInner(input: string): CasResult {
     // with the digit count and trailing-zero count in scientific
     // notation as small supplementary text (the pod note).
     if (ast.t === "fact") {
+      // Unexpandable (10^E)!: log-domain partial information.
+      if (ast.a.t === "pow") {
+        const base = intValue(ast.a.a);
+        let exp: bigint | null = null;
+        try {
+          exp = intValue(ast.a.b);
+        } catch {
+          exp = null;
+        }
+        if (base === 10n && exp !== null && exp > 100000n) {
+          const eStr = exp.toString();
+          let mantValue =
+            Number(eStr.slice(0, 15)) / 10 ** Math.min(14, eStr.length - 1) -
+            0.4342944819032518 / 10 ** (eStr.length - 1);
+          let digitsExp = exp + BigInt(eStr.length - 1);
+          if (mantValue < 1) {
+            mantValue *= 10;
+            digitsExp -= 1n;
+          }
+          const mant = mantValue.toFixed(12);
+          return {
+            ok: true,
+            pods: [
+              { title: "Input", tex: astTex(ast), text: input.trim() },
+              {
+                title: "Number of digits",
+                tex: `\\approx ${mant}\\times 10^{${digitsExp}}`,
+                text: `approx ${mant}\u00d710^${digitsExp}`,
+              },
+              {
+                title: "Trailing zeroes",
+                tex: `\\approx 2.5\\times 10^{${exp - 1n}}`,
+                text: `approx 2.5\u00d710^${exp - 1n}`,
+              },
+            ],
+          };
+        }
+      }
       const n = intValue(ast.a);
       if (n !== null && n > 5000n) {
         // Partial information: show whatever can be computed.
