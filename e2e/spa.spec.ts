@@ -234,3 +234,15 @@ test("no raw LaTeX after navigation", async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(await page.locator("#pods").innerText()).not.toContain("\\[");
 });
+
+test("unexpandable factorial: sections stream, animation stops", async ({ page }) => {
+  await page.goto("/?i=%2812345678901234590%5E98888888888%29%21&l=ja");
+  // Input section appears immediately.
+  await expect(page.locator(".pod h2").first()).toHaveText("入力:");
+  // Digit count section eventually appears and stays.
+  await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible({ timeout: 15000 });
+  // Animation must stop within the per-section budget plus margin.
+  await expect(page.locator("#pods.loading-anim")).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator(".pod h2", { hasText: "桁数" })).toBeVisible();
+  await expect(page.locator("#pods")).not.toContainText("Error");
+});
