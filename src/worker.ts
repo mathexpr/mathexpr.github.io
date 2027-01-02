@@ -1,7 +1,7 @@
-// The SPA input box is a wrapper around m.evaluate(): the worker runs
-// it off the main thread and posts back the JSON result pods.
-// Constant parts for huge factorials are computed in parallel
-// Workers and primed into the evaluating Worker.
+// Worker: sections are attempted one at a time, top to bottom.
+// Input is shown by the page immediately; here each computed
+// section is posted cumulatively as soon as it is ready, and a
+// failed full attempt never replaces sections already shown.
 import m from "m";
 
 type Message =
@@ -9,16 +9,24 @@ type Message =
   | { type: "constant"; bits: number; part: string }
   | { type: "prime-evaluate"; bits: number; parts: Record<string, string>; query: string };
 
+function run(query: string): void {
+  const post = (result: unknown, done: boolean): void =>
+    (self as unknown as Worker).postMessage({ result, done });
+  m.setFactorialPartialOnly(true);
+  const partial = m.evaluate(query);
+  m.setFactorialPartialOnly(false);
+  // Post sections one at a time, in order.
+  for (let i = 1; i <= partial.pods.length; i++)
+    post({ ok: true, pods: partial.pods.slice(0, i) }, false);
+  const full = m.evaluate(query);
+  if (full.ok) post(full, true);
+  else post(partial, true);
+}
+
 self.onmessage = (e: MessageEvent<Message>) => {
   const data = e.data;
   if (typeof data === "string") {
-    // Stream sections: partial information first, then the full
-    // result; the page measures time per displayed section.
-    m.setFactorialPartialOnly(true);
-    const partial = m.evaluate(data);
-    m.setFactorialPartialOnly(false);
-    (self as unknown as Worker).postMessage({ result: partial, done: false });
-    (self as unknown as Worker).postMessage({ result: m.evaluate(data), done: true });
+    run(data);
   } else if (data.type === "constant") {
     (self as unknown as Worker).postMessage({
       part: data.part,
@@ -28,6 +36,6 @@ self.onmessage = (e: MessageEvent<Message>) => {
     const parts: Record<string, bigint> = {};
     for (const [part, value] of Object.entries(data.parts)) parts[part] = BigInt(value);
     m.primeConstantParts(data.bits, parts);
-    (self as unknown as Worker).postMessage({ result: m.evaluate(data.query), done: true });
+    run(data.query);
   }
 };
