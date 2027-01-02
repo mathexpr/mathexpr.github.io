@@ -74,9 +74,7 @@ describe("evaluate pods: numbers", () => {
     expect(titles("sqrt(2)")).toEqual(["Input", "Decimal approximation"]);
     expect(pod("e", "Result")).toBeUndefined();
     expect(pod("sin(x)=", "Indefinite integral")!.text).toContain("-cos(x) + C");
-    expect(pod("1, 1, 2, 3, 5, 8, ...=", "Sequence identification")!.text).toBe(
-      "Fibonacci numbers",
-    );
+    expect(pod("1, 1, 2, 3, 5, 8, ...=", "Closed form")!.text).toContain("sqrt(5)");
     // An equation already containing "=" does not accept another.
     expect(ev("x^2=1=").ok).toBe(false);
     expect(ev("1+1==").ok).toBe(false);

@@ -204,7 +204,7 @@ test("navigation never reloads: selection survives, works offline", async ({ pag
   // Offline after first load: example navigation still computes.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await context.setOffline(true);
-  await page.click('.examples a[href*="1000001"]');
+  await page.click('.examples a[href*="1001"]');
   await expect(page.locator("#pods")).toContainText("素因数分解");
   await context.setOffline(false);
 });
@@ -230,7 +230,7 @@ test("no raw LaTeX after navigation", async ({ page }) => {
   await page.selectOption("#language-select", "ja");
   await page.waitForTimeout(1500);
   expect(await page.locator("#pods").innerText()).not.toContain("\\[");
-  await page.click('.examples a[href*="1000001"]');
+  await page.click('.examples a[href*="1001"]');
   await page.waitForTimeout(1500);
   expect(await page.locator("#pods").innerText()).not.toContain("\\[");
 });

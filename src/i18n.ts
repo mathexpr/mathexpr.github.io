@@ -60,7 +60,6 @@ const podTitlesJa: Record<string, string> = {
   Result: "結果",
   "Roman numerals": "ローマ数字",
   Roots: "根",
-  "Sequence identification": "数列の同定",
   "Series expansion": "級数展開",
   "Series expansion at x = 0": "x = 0 での級数展開",
   "Simplified form": "簡約形",
@@ -79,8 +78,8 @@ export function podTitle(title: string, lang: Lang): string {
 // Annotation strings inside pod bodies/notes, translated by phrase.
 const phrasesJa: [RegExp, string][] = [
   [/decimal digits/g, "桁"],
-  [/trailing zeroes/g, "末尾の0"],
-  [/divisors/g, "個の約数"],
+  [/trailing zeroes/g, "個の末尾の0"],
+  [/divisors/g, "個"],
   [/divisor/g, "個の約数"],
   [/is a probable prime \(Baillie-PSW\)/g, "はおそらく素数（Baillie-PSW）"],
   [/is prime/g, "は素数"],

@@ -166,19 +166,13 @@ export function sequencePods(input: string, terms: Rat[]): Pod[] {
     return [
       inputPod,
       {
-        title: "Sequence identification",
+        title: "Closed form",
         tex: "\\text{no closed form or linear recurrence identified from these terms}",
         text: "no closed form or linear recurrence identified from these terms",
         note: `a_0 is the first given term; ${terms.length} terms given`,
       },
     ];
   const pods: Pod[] = [inputPod];
-  if (id.name)
-    pods.push({
-      title: "Sequence identification",
-      tex: `\\text{${id.name}}`,
-      text: id.name,
-    });
   pods.push(
     { title: "Closed form", tex: id.closedTex, text: id.closedText },
     {

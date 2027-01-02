@@ -10,12 +10,11 @@ describe("sequence identification", () => {
     const input = "1, 1, 2, 3, 5, 8, ...";
     expect(titles(input)).toEqual([
       "Input",
-      "Sequence identification",
       "Closed form",
       "Continuation",
       "Recurrence relation",
     ]);
-    expect(pod(input, "Sequence identification")!.text).toBe("Fibonacci numbers");
+    expect(identifySequence(parseSequence(input)!)!.name).toBe("Fibonacci numbers");
     const closed = pod(input, "Closed form")!;
     expect(closed.text).toBe(
       "a_n = (((1 + sqrt(5))/2)^(n + 1) - ((1 - sqrt(5))/2)^(n + 1))/sqrt(5)",
@@ -30,11 +29,11 @@ describe("sequence identification", () => {
   });
   test("standard Fibonacci and Lucas initial values", () => {
     expect(pod("0, 1, 1, 2, 3, 5, 8", "Closed form")!.text).toContain("^(n)");
-    expect(pod("2, 1, 3, 4, 7, 11", "Sequence identification")!.text).toBe("Lucas numbers");
+    expect(identifySequence(parseSequence("2, 1, 3, 4, 7, 11")!)!.name).toBe("Lucas numbers");
     expect(pod("2, 1, 3, 4, 7, 11", "Closed form")!.text).toBe(
       "a_n = ((1 + sqrt(5))/2)^n + ((1 - sqrt(5))/2)^n",
     );
-    expect(pod("0, 1, 2, 5, 12, 29", "Sequence identification")!.text).toBe("Pell numbers");
+    expect(identifySequence(parseSequence("0, 1, 2, 5, 12, 29")!)!.name).toBe("Pell numbers");
   });
   test("polynomial, geometric, factorial, Catalan", () => {
     expect(pod("1, 4, 9, 16, 25, 36", "Closed form")!.text).toBe("a_n = n^2 + 2*n + 1");
@@ -43,7 +42,7 @@ describe("sequence identification", () => {
     expect(pod("3, 6, 12, 24, 48", "Recurrence relation")!.text).toContain("a_n = 2*a_{n-1}");
     expect(pod("1, 1, 2, 6, 24, 120", "Closed form")!.text).toBe("a_n = n!");
     expect(pod("1, 2, 6, 24, 120", "Closed form")!.text).toBe("a_n = (n + 1)!");
-    expect(pod("1, 1, 2, 5, 14, 42", "Sequence identification")!.text).toBe("Catalan numbers");
+    expect(identifySequence(parseSequence("1, 1, 2, 5, 14, 42")!)!.name).toBe("Catalan numbers");
     expect(pod("1, 1, 2, 5, 14, 42", "Closed form")!.text).toContain("binom(2n, n)/(n + 1)");
   });
   test("higher-order linear recurrence with generating function", () => {
@@ -54,15 +53,15 @@ describe("sequence identification", () => {
   });
   test("derangements", () => {
     const input = "1, 0, 1, 2, 9, 44, 265, ...";
-    expect(pod(input, "Sequence identification")!.text).toBe("Derangements (subfactorial numbers)");
+    expect(identifySequence(parseSequence(input)!)!.name).toBe("Derangements (subfactorial numbers)");
     expect(pod(input, "Closed form")!.text).toContain("sum_{k=0}^{n}");
     expect(pod(input, "Recurrence relation")!.text).toContain("a_n = n*a_{n-1} + (-1)^n");
     expect(pod(input, "Continuation")!.text).toContain("1854, 14833, 133496");
   });
   test("unidentified sequence says so", () => {
     const input = "2, 3, 5, 7, 11, 13";
-    expect(titles(input)).toEqual(["Input", "Sequence identification"]);
-    expect(pod(input, "Sequence identification")!.text).toContain("no closed form");
+    expect(titles(input)).toEqual(["Input", "Closed form"]);
+    expect(pod(input, "Closed form")!.text).toContain("no closed form");
   });
   test("parseSequence rejects non-sequences", () => {
     expect(parseSequence("1+1")).toBeNull();
