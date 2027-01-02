@@ -10,7 +10,7 @@ const pkg = dirname(require.resolve("mathjax/package.json"));
 rmSync("public/mathjax", { recursive: true, force: true });
 cpSync(pkg, "public/mathjax", {
   recursive: true,
-  filter: (src) => !src.endsWith(".md") && !src.includes("/sre/"),
+  filter: (src) => !src.endsWith(".md"),
 });
 // Euler font extension, also stored locally: the loader resolves
 // [fonts]/mathjax-euler-font-extension/chtml.js under public/fonts/.

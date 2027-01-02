@@ -218,3 +218,19 @@ test("MathJax and Euler font are local, no CDN", async ({ page }) => {
   expect(reqs.some((u) => u.includes("fonts/mathjax-euler-font-extension/chtml.js"))).toBe(true);
   expect(reqs.filter((u) => /^https?:/.test(u) && !u.startsWith("http://localhost"))).toEqual([]);
 });
+
+test("no raw LaTeX after navigation", async ({ page }) => {
+  await page.goto("/?input=42&lang=en");
+  await expect(page.locator("#pods mjx-container").first()).toBeVisible();
+  await page.fill("#input", "sin(x)");
+  await page.click("button[type=submit]");
+  await expect(page.locator("#pods")).toContainText("Taylor series");
+  await page.waitForTimeout(1500);
+  expect(await page.locator("#pods").innerText()).not.toContain("\\[");
+  await page.selectOption("#language-select", "ja");
+  await page.waitForTimeout(1500);
+  expect(await page.locator("#pods").innerText()).not.toContain("\\[");
+  await page.click('.examples a[href*="1000001"]');
+  await page.waitForTimeout(1500);
+  expect(await page.locator("#pods").innerText()).not.toContain("\\[");
+});
