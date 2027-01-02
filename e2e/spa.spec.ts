@@ -255,7 +255,7 @@ test("budget trial runs and throbber animates pending sections", async ({ page }
   await expect(page.locator("#pods.loading-anim")).toHaveCount(1, { timeout: 5000 });
   const animName = await page
     .locator("#pods .pod h2")
-    .last()
+    .first()
     .evaluate((el) => getComputedStyle(el).animationName);
   expect(animName).toContain("pod-header-pulse");
   // Trial actually consumes the budget before giving up.
