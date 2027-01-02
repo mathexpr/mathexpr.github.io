@@ -3726,6 +3726,190 @@ function eigen(rows) {
   }
   return symbolicEigen(rows);
 }
+function matrixTex(rows) {
+  return `\\begin{pmatrix}${rows.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
+}
+function matrixText(rows) {
+  return `[[${rows.map((r) => r.map((e) => e.toString()).join(",")).join("],[")}]]`;
+}
+function parseMatrixLiteral(s) {
+  const rows = splitTop(s.slice(1, -1)).map((row) => {
+    const r = row.trim();
+    if (!r.startsWith("[") || !r.endsWith("]"))
+      throw new CasError("matrix input looks like [[1,2],[3,4]]");
+    return splitTop(r.slice(1, -1)).map((e) => toPoly(parse(e.trim())));
+  });
+  const cols = rows[0]?.length ?? 0;
+  if (rows.length > 4 || cols > 4 || rows.some((r) => r.length !== cols))
+    throw new CasError("matrix must be at most 4x4 with equal row lengths");
+  return rows;
+}
+function matInverse(rows) {
+  const n = rows.length;
+  if (rows.some((r) => r.length !== n))
+    throw new CasError("inverse needs a square matrix");
+  const det = matrixDeterminant(rows).constantValue();
+  if (det === null || det.isZero())
+    throw new CasError("matrix is not invertible (determinant is zero or symbolic)");
+  return rows.map((_, i) => rows.map((__, j) => {
+    const minor = rows.filter((_, r) => r !== j).map((row) => row.filter((_, c) => c !== i));
+    const cof = minor.length ? matrixDeterminant(minor) : Poly.constant(R1);
+    const signed = (i + j) % 2 ? cof.neg() : cof;
+    return signed.scale(R1.div(det));
+  }));
+}
+function matMul(a, b) {
+  if ((a[0]?.length ?? 0) !== b.length)
+    throw new CasError("matrix dimensions do not match for multiplication");
+  return a.map((row) => b[0].map((_, j) => row.reduce((acc, e, k) => acc.add(e.mul(b[k][j])), Poly.zero())));
+}
+function evalMatrixExpression(input) {
+  if (!input.includes("[["))
+    return null;
+  let pos = 0;
+  const skip = () => {
+    while (input[pos] === " ")
+      pos++;
+  };
+  const peek = () => {
+    skip();
+    return input[pos] ?? "";
+  };
+  const shape = (rows) => `${rows.length}x${rows[0]?.length ?? 0}`;
+  const addSub = (x, y, sign) => {
+    if (x.kind === "scalar" && y.kind === "scalar")
+      return { kind: "scalar", v: sign > 0 ? x.v.add(y.v) : x.v.sub(y.v) };
+    if (x.kind !== "matrix" || y.kind !== "matrix" || shape(x.rows) !== shape(y.rows))
+      throw new CasError("matrix dimensions do not match for addition/subtraction");
+    return {
+      kind: "matrix",
+      rows: x.rows.map((row, i) => row.map((e, j) => sign > 0 ? e.add(y.rows[i][j]) : e.sub(y.rows[i][j])))
+    };
+  };
+  const mul = (x, y) => {
+    if (x.kind === "scalar" && y.kind === "scalar")
+      return { kind: "scalar", v: x.v.mul(y.v) };
+    if (x.kind === "scalar" && y.kind === "matrix")
+      return { kind: "matrix", rows: y.rows.map((r) => r.map((e) => e.mul(x.v))) };
+    if (x.kind === "matrix" && y.kind === "scalar")
+      return { kind: "matrix", rows: x.rows.map((r) => r.map((e) => e.mul(y.v))) };
+    if (x.kind === "matrix" && y.kind === "matrix")
+      return { kind: "matrix", rows: matMul(x.rows, y.rows) };
+    throw new CasError("invalid matrix multiplication");
+  };
+  function expr() {
+    let v = term();
+    for (;; ) {
+      const c = peek();
+      if (c === "+" || c === "-") {
+        pos++;
+        v = addSub(v, term(), c === "+" ? 1 : -1);
+      } else
+        return v;
+    }
+  }
+  function term() {
+    let v = factor();
+    for (;; ) {
+      const c = peek();
+      if (c === "*") {
+        pos++;
+        v = mul(v, factor());
+      } else if (c === "/") {
+        pos++;
+        const d = factor();
+        if (d.kind !== "scalar")
+          throw new CasError("cannot divide by a matrix");
+        const dc = d.v.constantValue();
+        if (dc === null || dc.isZero())
+          throw new CasError("division by a zero/symbolic scalar");
+        v = mul(v, { kind: "scalar", v: Poly.constant(R1.div(dc)) });
+      } else if (c === "[" || c === "(" || /[0-9a-zA-Z]/.test(c)) {
+        v = mul(v, factor());
+      } else
+        return v;
+    }
+  }
+  function factor() {
+    const c = peek();
+    if (c === "-") {
+      pos++;
+      return mul({ kind: "scalar", v: Poly.constant(R1.neg()) }, factor());
+    }
+    if (c === "+") {
+      pos++;
+      return factor();
+    }
+    let v = atom();
+    if (peek() === "^") {
+      pos++;
+      const e = factor();
+      if (e.kind !== "scalar")
+        throw new CasError("matrix exponent must be a scalar");
+      const ec = e.v.constantValue();
+      if (ec === null || ec.d !== 1n || ec.n > 10n || ec.n < -10n)
+        throw new CasError("matrix exponent must be an integer between -10 and 10");
+      const n = Number(ec.n);
+      if (v.kind === "scalar") {
+        let acc = Poly.constant(R1);
+        for (let i = 0;i < Math.abs(n); i++)
+          acc = acc.mul(v.v);
+        if (n < 0) {
+          const cst = acc.constantValue();
+          if (cst === null || cst.isZero())
+            throw new CasError("negative scalar power");
+          acc = Poly.constant(R1.div(cst));
+        }
+        return { kind: "scalar", v: acc };
+      }
+      const rows = v.rows;
+      if (rows.some((r) => r.length !== rows.length))
+        throw new CasError("matrix power needs a square matrix");
+      let base = n < 0 ? matInverse(rows) : rows;
+      let acc = rows.map((row, i) => row.map((_, j) => Poly.constant(i === j ? R1 : R0)));
+      for (let i = 0;i < Math.abs(n); i++)
+        acc = matMul(acc, base);
+      v = { kind: "matrix", rows: acc };
+    }
+    return v;
+  }
+  function atom() {
+    const c = peek();
+    if (c === "[") {
+      let depth = 0;
+      const start = pos;
+      while (pos < input.length) {
+        if (input[pos] === "[")
+          depth++;
+        else if (input[pos] === "]" && --depth === 0) {
+          pos++;
+          break;
+        }
+        pos++;
+      }
+      return { kind: "matrix", rows: parseMatrixLiteral(input.slice(start, pos)) };
+    }
+    if (c === "(") {
+      pos++;
+      const v = expr();
+      if (peek() !== ")")
+        throw new CasError("missing closing parenthesis");
+      pos++;
+      return v;
+    }
+    const match = /^[0-9]+(?:\.[0-9]+)?|^[a-zA-Z]/.exec(input.slice(pos));
+    if (!match)
+      throw new CasError(`unexpected character in matrix expression: ${c}`);
+    pos += match[0].length;
+    return { kind: "scalar", v: toPoly(parse(match[0])) };
+  }
+  const v = expr();
+  if (peek() !== "")
+    throw new CasError("unexpected trailing input in matrix expression");
+  if (v.kind !== "matrix")
+    return null;
+  return { rows: v.rows, tex: matrixTex(v.rows), text: matrixText(v.rows) };
+}
 
 // packages/m/dist/plot.js
 var PLOT_X_MIN = -5;
@@ -11405,6 +11589,35 @@ function evaluateInner(input) {
           { title: "Solutions", tex: sol.tex, text: sol.text }
         ]
       };
+    }
+    const trimmedInput = input.trim();
+    const singleMatrix = (() => {
+      if (!trimmedInput.startsWith("[["))
+        return false;
+      let depth = 0;
+      for (let i = 0;i < trimmedInput.length; i++) {
+        if (trimmedInput[i] === "[")
+          depth++;
+        else if (trimmedInput[i] === "]" && --depth === 0)
+          return i === trimmedInput.length - 1;
+      }
+      return false;
+    })();
+    if (trimmedInput.includes("[[") && !singleMatrix) {
+      const value = evalMatrixExpression(trimmedInput);
+      if (value !== null) {
+        const pods = [
+          { title: "Input", tex: `\\text{${trimmedInput}}`, text: trimmedInput },
+          { title: "Result", tex: value.tex, text: value.text }
+        ];
+        if (value.rows.length === (value.rows[0]?.length ?? 0)) {
+          const d = matrixDeterminant(value.rows);
+          pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
+          const trace = value.rows.reduce((acc, row, i) => acc.add(row[i]), Poly.zero());
+          pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+        }
+        return { ok: true, pods };
+      }
     }
     if (input.trim().startsWith("[[")) {
       const rows = parseMatrix(input);

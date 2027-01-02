@@ -5,7 +5,7 @@ import { complexValue, formatComplex, formatGaussian, gaussianDiv, gaussianValue
 import { toPoly } from "./convert.js";
 import { factorTex, findRationalRoot } from "./factor.js";
 import { factorialDigits, factorialInfo, lastNonZeroDigitsOfFactorial } from "./factorial.js";
-import { eigen, matrixDeterminant, parseMatrix } from "./matrix.js";
+import { eigen, evalMatrixExpression, matrixDeterminant, parseMatrix } from "./matrix.js";
 import { decimalToRat, parse } from "./parser.js";
 import { containsTrigFunction, samplePlot } from "./plot.js";
 import { derivativePod, freeVariables, integralPod } from "./pods.js";
@@ -382,6 +382,37 @@ function evaluateInner(input) {
                     { title: "Solutions", tex: sol.tex, text: sol.text },
                 ],
             };
+        }
+        // Matrix arithmetic: [[1,2],[3,4]] + [[5,6],[7,8]],
+        // 2[[1,2],[3,4]], [[1,2],[3,4]]^2, [[1,2],[3,4]]^-1.
+        const trimmedInput = input.trim();
+        const singleMatrix = (() => {
+            if (!trimmedInput.startsWith("[["))
+                return false;
+            let depth = 0;
+            for (let i = 0; i < trimmedInput.length; i++) {
+                if (trimmedInput[i] === "[")
+                    depth++;
+                else if (trimmedInput[i] === "]" && --depth === 0)
+                    return i === trimmedInput.length - 1;
+            }
+            return false;
+        })();
+        if (trimmedInput.includes("[[") && !singleMatrix) {
+            const value = evalMatrixExpression(trimmedInput);
+            if (value !== null) {
+                const pods = [
+                    { title: "Input", tex: `\\text{${trimmedInput}}`, text: trimmedInput },
+                    { title: "Result", tex: value.tex, text: value.text },
+                ];
+                if (value.rows.length === (value.rows[0]?.length ?? 0)) {
+                    const d = matrixDeterminant(value.rows);
+                    pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
+                    const trace = value.rows.reduce((acc, row, i) => acc.add(row[i]), Poly.zero());
+                    pods.push({ title: "Trace", tex: trace.tex(), text: trace.toString() });
+                }
+                return { ok: true, pods };
+            }
         }
         if (input.trim().startsWith("[[")) {
             const rows = parseMatrix(input);

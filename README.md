@@ -53,14 +53,14 @@ m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
 
 ### Pods
 
-| Field | Meaning |
-|---|---|
-| `title` | Pod title |
-| `tex` | TeX source of the body |
-| `text` | Plain-text form of the body |
-| `plot` (optional) | `{x, y}` points; a `null` entry breaks the curve, e.g. `tan(x)` at its asymptotes |
-| `note` (optional) | Supplementary plain text, rendered small under the body |
-| `noteTex` (optional) | The same as TeX lines, when it contains mathematics |
+| Field                | Meaning                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `title`              | Pod title                                                                                      |
+| `tex`                | TeX source of the body                                                                         |
+| `text`               | Plain-text form of the body                                                                    |
+| `plot` (optional)    | `{x, y}` points; a `null` entry breaks the curve, e.g. `tan(x)` at its asymptotes              |
+| `note` (optional)    | Supplementary plain text, rendered small under the body                                        |
+| `noteTex` (optional) | The same as TeX lines, when it contains mathematics                                            |
 | `details` (optional) | Step-by-step solution lines in TeX, rendered in a full-width details disclosure under the body |
 
 - The `Input` pod is always first, even for input that does not parse.

@@ -362,6 +362,16 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("y=x^2", "Plots")).toBeDefined();
     expect(pod("x=y", "Plots")).toBeDefined();
   });
+  test("matrix arithmetic: add, subtract, multiply, scalar, power, inverse", () => {
+    expect(pod("[[1,2],[3,4]]+[[5,6],[7,8]]", "Result")!.text).toBe("[[6,8],[10,12]]");
+    expect(pod("[[1,2],[3,4]]-[[1,0],[0,1]]", "Result")!.text).toBe("[[0,2],[3,3]]");
+    expect(pod("[[1,2],[3,4]]*[[5,6],[7,8]]", "Result")!.text).toBe("[[19,22],[43,50]]");
+    expect(pod("2[[1,2],[3,4]]", "Result")!.text).toBe("[[2,4],[6,8]]");
+    expect(pod("[[1,2],[3,4]]^2", "Result")!.text).toBe("[[7,10],[15,22]]");
+    expect(pod("[[1,2],[3,4]]^-1", "Result")!.text).toBe("[[-2,1],[3/2,-1/2]]");
+    expect(pod("[[1,2],[3,4]]^0", "Result")!.text).toBe("[[1,0],[0,1]]");
+    expect(pod("[[1,2,3]]*[[1],[2],[3]]", "Result")!.text).toBe("[[14]]");
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);
