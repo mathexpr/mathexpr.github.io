@@ -133,7 +133,16 @@ const PREF5 = (() => {
   for (let i = 1; i < 15625; i++) pref[i] = i % 5 === 0 ? pref[i - 1]! : (pref[i - 1]! * i) % 15625;
   return pref;
 })();
+const tailCache = new Map<bigint, { zeros: bigint; last6: string }>();
 export function factorialTail(n: bigint): { zeros: bigint; last6: string } {
+  const hit = tailCache.get(n);
+  if (hit) return hit;
+  const value = factorialTailUncached(n);
+  if (tailCache.size > 8) tailCache.clear();
+  tailCache.set(n, value);
+  return value;
+}
+function factorialTailUncached(n: bigint): { zeros: bigint; last6: string } {
   if (n < 8n) throw new CasError("factorialTail: n must be >= 8");
   const s25 = n.toString(25);
   const d = new Uint8Array(s25.length * 2);
