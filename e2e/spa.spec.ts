@@ -302,6 +302,8 @@ test("unexpandable factorial: only Input and blank dummies during the budget tri
   const firstDigits = snapshots.find((snap) => snap.headers.some((h) => h.includes("桁数")))!;
   expect(firstDigits.loading).toBe(false);
   expect(firstDigits.t - loading[0]!.t).toBeGreaterThan(4000);
+  // And not materially beyond the 5s UI budget either.
+  expect(firstDigits.t - loading[0]!.t).toBeLessThan(6000);
   // Final state: real sections, no blank dummies, no pulse.
   const final = snapshots[snapshots.length - 1]!;
   expect(final.headers).toContain("桁数:");

@@ -1,6 +1,6 @@
 // Huge-factorial analysis without ever materializing the huge number:
 // digit counts, trailing zeros, first/last digits of n! for huge n.
-import { CasError, tick } from "../core/budget.ts";
+import { budgetDeadline, CasError, tick } from "../core/budget.ts";
 import { factorialBig } from "./values.ts";
 
 // ---------- huge factorials ----------
@@ -523,7 +523,7 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
     // elapsed time against the deadline and abort to partial
     // information. A single BigInt operation cannot be
     // interrupted, so overshoot is bounded by one stage.
-    const deadline = performance.now() + 5000;
+    const deadline = budgetDeadline();
     if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1, deadline);
     return factorialDigitsBS(n, deadline);
   }

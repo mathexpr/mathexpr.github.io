@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { CasError, resetBudget, tick } from "../../src/core/budget.ts";
+import {
+  budgetDeadline,
+  CasError,
+  resetBudget,
+  setTimeBudgetMs,
+  tick,
+} from "../../src/core/budget.ts";
 import { trialLeadingDigits } from "../../src/numeric/factorial.ts";
 
 describe("budget", () => {
@@ -18,6 +24,14 @@ describe("budget", () => {
     // instead of the partial-information reveal.
     expect(elapsed).toBeGreaterThan(900);
     expect(elapsed).toBeLessThan(2000);
+  });
+  test("disabling the computation budget leaves display timing to the UI clock", () => {
+    setTimeBudgetMs(null);
+    expect(budgetDeadline()).toBe(Infinity);
+    resetBudget();
+    expect(() => tick(100000)).not.toThrow();
+    setTimeBudgetMs(5000);
+    resetBudget();
   });
   test("tick within the time budget does not throw", () => {
     resetBudget();

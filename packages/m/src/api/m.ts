@@ -21,7 +21,7 @@
 import type { Ast } from "../language/ast.ts";
 import { CasError } from "../core/budget.ts";
 import { complexValue, type Complex } from "../numeric/complex.ts";
-import { resetBudget } from "../core/budget.ts";
+import { resetBudget, setTimeBudgetMs } from "../core/budget.ts";
 import { toPoly } from "../algebra/convert.ts";
 import { evaluate as evaluatePods, type CasResult } from "../pods/evaluate.ts";
 import { factorTex } from "../algebra/factor.ts";
@@ -102,6 +102,10 @@ export class m {
   /** Install constant parts computed in parallel Workers. */
   static primeConstantParts(bits: number, parts: Record<string, bigint>): void {
     primeConstantParts(bits, parts);
+  }
+  /** Set the direct-call time budget; null disables it (UI clock budgets instead). */
+  static setTimeBudgetMs(ms: number | null): void {
+    setTimeBudgetMs(ms);
   }
   static setFactorialPartialOnly(v: boolean): void {
     setFactorialPartialOnly(v);

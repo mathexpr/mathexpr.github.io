@@ -47,6 +47,8 @@ export declare class m {
     static computeConstantPart(bits: number, part: string): bigint;
     /** Install constant parts computed in parallel Workers. */
     static primeConstantParts(bits: number, parts: Record<string, bigint>): void;
+    /** Set the direct-call time budget; null disables it (UI clock budgets instead). */
+    static setTimeBudgetMs(ms: number | null): void;
     static setFactorialPartialOnly(v: boolean): void;
     static trialLeadingDigits(deadline: number): never;
     /**

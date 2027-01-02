@@ -19,7 +19,7 @@
 // the returned JSON pods.
 import { CasError } from "../core/budget.js";
 import { complexValue } from "../numeric/complex.js";
-import { resetBudget } from "../core/budget.js";
+import { resetBudget, setTimeBudgetMs } from "../core/budget.js";
 import { toPoly } from "../algebra/convert.js";
 import { evaluate as evaluatePods } from "../pods/evaluate.js";
 import { factorTex } from "../algebra/factor.js";
@@ -78,6 +78,10 @@ export class m {
     /** Install constant parts computed in parallel Workers. */
     static primeConstantParts(bits, parts) {
         primeConstantParts(bits, parts);
+    }
+    /** Set the direct-call time budget; null disables it (UI clock budgets instead). */
+    static setTimeBudgetMs(ms) {
+        setTimeBudgetMs(ms);
     }
     static setFactorialPartialOnly(v) {
         setFactorialPartialOnly(v);

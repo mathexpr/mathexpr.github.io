@@ -103,6 +103,11 @@ export default function Page() {
   const run = useCallback(
     (query: string) => {
       queryRef.current = query;
+      // The budget is the UI rendering time for the section:
+      // 5s on the page clock from this placeholder to the
+      // reveal, whatever the computation stages do.
+      const uiStartedAt = performance.now();
+      const UI_BUDGET_MS = 5000;
       // Immediate placeholder: Input section plus two blank dummy
       // sections; header pulse starts only if not instant.
       setResult({
@@ -148,7 +153,7 @@ export default function Page() {
             ],
           }));
         };
-        timerRef.current = window.setTimeout(giveUp, 3000);
+        timerRef.current = window.setTimeout(giveUp, 2000);
         fallback.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
           if (queryRef.current !== query || !e.data.done) return;
           window.clearTimeout(timerRef.current);
@@ -162,22 +167,32 @@ export default function Page() {
         fallback.onerror = giveUp;
         fallback.postMessage({ type: "partial", query });
       };
-      // Hard timeout: terminate and respawn so no input can
-      // freeze the page. The Worker's own budget is 5s of
-      // trial plus the partial-fallback reveal, so the page
-      // allows 6s before falling back to partial information.
-      timerRef.current = window.setTimeout(showPartialFallback, 6000);
-      w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
+      // UI budget: if no Result has been revealed within 5s
+      // of rendering time, fall back to partial information.
+      timerRef.current = window.setTimeout(showPartialFallback, UI_BUDGET_MS);
+      w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean; partial?: boolean }>) => {
         if (queryRef.current !== query) return;
         // While the attempt runs, only the Input section and
-        // the blank dummy sections may be on screen; sections
-        // are revealed only with the final result.
+        // the blank dummy sections may be on screen.
         if (!e.data.done) return;
-        window.clearTimeout(animTimer);
+        const reveal = () => {
+          if (queryRef.current !== query) return;
+          window.clearTimeout(animTimer);
+          setResult(e.data.result);
+          setLoading(false);
+          setAnimating(false);
+          // The attempt is over; stop any background trial.
+          spawnWorker();
+        };
         window.clearTimeout(timerRef.current);
-        setResult(e.data.result);
-        setLoading(false);
-        setAnimating(false);
+        // Partial sections are revealed only once the
+        // section's 5s of UI time has elapsed, even when the
+        // computation gave up earlier; a full Result is
+        // revealed as soon as it exists.
+        const remaining = uiStartedAt + UI_BUDGET_MS - performance.now();
+        if (e.data.partial && remaining > 0)
+          timerRef.current = window.setTimeout(reveal, remaining);
+        else reveal();
       };
       w.onerror = () => {
         window.clearTimeout(timerRef.current);
