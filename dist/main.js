@@ -2976,7 +2976,6 @@ var lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "e
 document.documentElement.lang = lang;
 document.querySelector("#compute").textContent = ui[lang].compute;
 document.querySelector("#examples-label").textContent = ui[lang].examples;
-document.querySelector("#language-label").textContent = ui[lang].language;
 input.setAttribute("aria-label", ui[lang].expression);
 var canonicalSearch = (i, l) => {
   if (!i)
@@ -2992,6 +2991,7 @@ for (const a of document.querySelectorAll(".examples a[href]")) {
 }
 var languageSelect = document.querySelector("#language-select");
 languageSelect.value = lang;
+languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next = languageSelect.value === "ja" ? "ja" : "en";
   location.search = canonicalSearch(initialI, next);

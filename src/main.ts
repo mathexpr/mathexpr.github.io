@@ -18,7 +18,6 @@ const lang: Lang = new URLSearchParams(location.search).get("lang") === "ja" ? "
 document.documentElement.lang = lang;
 document.querySelector("#compute")!.textContent = ui[lang].compute;
 document.querySelector("#examples-label")!.textContent = ui[lang].examples;
-document.querySelector("#language-label")!.textContent = ui[lang].language;
 input.setAttribute("aria-label", ui[lang].expression);
 // Canonical query: lang is always last. The top page carries no
 // lang=en; with input present, lang is always appended
@@ -38,6 +37,7 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>(".examples a[href]"
 // Language switcher: a dropdown at the bottom of the page.
 const languageSelect = document.querySelector<HTMLSelectElement>("#language-select")!;
 languageSelect.value = lang;
+languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next: Lang = languageSelect.value === "ja" ? "ja" : "en";
   location.search = canonicalSearch(initialI, next);
