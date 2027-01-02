@@ -380,9 +380,11 @@ function agmLnOfBigInt(n, p, ln2, pi) {
 }
 // (10^e)! leading digits: ln10 only, no pi/ln2/AGM/sqrt.
 // frac(log10(n!)) = 0.5(e mod 2) - frac(10^e/ln10) + log10(2pi)/2.
-function factorialDigitsPow10(e) {
+function factorialDigitsPow10(e, deadline = Infinity) {
     const B = Math.ceil(e * Math.log2(10)) + 300;
     const ln10 = bsLn10(B);
+    if (performance.now() > deadline)
+        throw new CasError("factorial leading digits over time budget");
     const scaled = (5n ** BigInt(e)) << BigInt(B + e);
     const q = scaled / ln10;
     const r = scaled - q * ln10;
@@ -416,11 +418,15 @@ function factorialDigitsPow10(e) {
 const HALF_LOG10_TWO_PI_2_300 = (BigInt("3990899341790575247825035915076959502099341029212754937222404805260276506819885920712373") <<
     300n) /
     10n ** 88n;
-function factorialDigitsBS(n) {
+function factorialDigitsBS(n, deadline = Infinity) {
     const L = bitLengthExact(n);
     const p = L + Math.ceil(Math.log2(L + 300)) + 300;
     const { ln2, ln10, pi } = bsConstants(p);
+    if (performance.now() > deadline)
+        throw new CasError("factorial leading digits over time budget");
     const lnN = agmLnOfBigInt(n, p, ln2, pi);
+    if (performance.now() > deadline)
+        throw new CasError("factorial leading digits over time budget");
     const FRAC = 300;
     const term1 = ((n * (lnN - (1n << BigInt(p)))) << BigInt(FRAC)) / ln10;
     const drop = p - FRAC;
@@ -461,20 +467,14 @@ export function factorialDigits(n) {
     const reliable = 11099 - digitsOfN - 2;
     if (reliable < 27) {
         const digits = n.toString();
-        // Time budget, not a digit cap: cost grows ~quadratically in
-        // the digit count (calibrated: general BS 190920 digits ~4.1s
-        // serial, pow10 e=100000 ~0.77s). Beyond the budget, partial
-        // information is shown instead of leading digits.
-        const TIME_BUDGET_MS = 4500;
-        if (/^10*$/.test(digits)) {
-            const e = digits.length - 1;
-            if (770 * (e / 100000) ** 2 > TIME_BUDGET_MS)
-                throw new CasError("factorial leading digits over time budget");
-            return factorialDigitsPow10(e);
-        }
-        if (4100 * (digitsOfN / 190920) ** 2 > TIME_BUDGET_MS)
-            throw new CasError("factorial leading digits over time budget");
-        return factorialDigitsBS(n);
+        // Measured time budget: stage boundaries check the actual
+        // elapsed time against the deadline and abort to partial
+        // information. A single BigInt operation cannot be
+        // interrupted, so overshoot is bounded by one stage.
+        const deadline = performance.now() + 4500;
+        if (/^10*$/.test(digits))
+            return factorialDigitsPow10(digits.length - 1, deadline);
+        return factorialDigitsBS(n, deadline);
     }
     const scaleExp = Math.min(digitsOfN + 80, 11099);
     const SCALE = 10n ** BigInt(scaleExp);
