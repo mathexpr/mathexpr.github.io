@@ -20,11 +20,11 @@ test("input updates the title and renders pods", async ({ page }) => {
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
-  await expect(page).toHaveURL(/\?i=\(x%2By\)%5E3/);
+  await expect(page).toHaveURL(/\?input=\(x%2By\)%5E3&lang=en$/);
 });
 
 test("equation solving pod shows the assumption", async ({ page }) => {
-  await page.goto("/?i=ax%5E2%2Bbx%2Bc%3D0");
+  await page.goto("/?input=ax%5E2%2Bbx%2Bc%3D0");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("\\sqrt{b^{2} - 4ac}");
   await expect(page).toHaveTitle("ax^2+bx+c=0 - Math");
@@ -33,23 +33,23 @@ test("equation solving pod shows the assumption", async ({ page }) => {
 test("integer pods are ordered with adjacent primes under Prime factorization", async ({
   page,
 }) => {
-  await page.goto("/?i=12");
+  await page.goto("/?input=12");
   const titles = page.locator(".pod h2");
   await expect(titles.first()).toHaveText("Input");
   await expect(titles.nth(1)).toHaveText("Prime factorization");
-  await expect(titles.nth(2)).toHaveText("Previous prime");
-  await expect(titles.nth(3)).toHaveText("Next prime");
-  await expect(titles.nth(4)).toHaveText("Divisors");
+  await expect(titles.nth(2)).toHaveText("Divisors");
+  await expect(titles.nth(3)).toHaveText("Previous prime");
+  await expect(titles.nth(4)).toHaveText("Next prime");
   await expect(page.locator("#pods")).toContainText("11");
   await expect(page.locator("#pods")).toContainText("13");
   await expect(page.locator("#pods")).not.toContainText("Decimal approximation");
 });
 
 test("huge factorial and sqrt(-1)", async ({ page }) => {
-  await page.goto("/?i=%2810%5E100%29!");
+  await page.goto("/?input=%2810%5E100%29!");
   await expect(page.locator(".pod h2", { hasText: "Last non-zero digits" })).toHaveCount(0);
   await expect(page.locator("#pods")).toContainText("735616");
-  await page.goto("/?i=sqrt%28-1%29");
+  await page.goto("/?input=sqrt%28-1%29");
   await expect(page.locator("#pods")).toContainText("i");
 });
 
@@ -73,23 +73,23 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
 });
 
 test("trig plot and complex factorial", async ({ page }) => {
-  await page.goto("/?i=sin%28x%29");
+  await page.goto("/?input=sin%28x%29");
   await expect(page.locator(".pod h2", { hasText: "Plots" })).toBeVisible();
   await expect(page.locator("#pods svg path")).toHaveCount(1);
-  await page.goto("/?i=tan%28x%29");
+  await page.goto("/?input=tan%28x%29");
   await expect(page.locator("#pods svg path")).toHaveCount(5);
-  await page.goto("/?i=i!");
+  await page.goto("/?input=i!");
   await expect(page.locator("#pods")).toContainText("Gamma");
   await expect(page.locator("#pods")).toContainText("0.498015668118");
 });
 
 test("sequence identification and huge factorial note", async ({ page }) => {
-  await page.goto("/?i=1%2C%201%2C%202%2C%203%2C%205%2C%208%2C%20...");
+  await page.goto("/?input=1%2C%201%2C%202%2C%203%2C%205%2C%208%2C%20...");
   await expect(page.locator(".pod h2").first()).toHaveText("Input");
   await expect(page.locator(".pod h2", { hasText: "Closed form" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("Fibonacci numbers");
   await expect(page.locator("#pods")).not.toContainText("phi");
-  await page.goto("/?i=%2810%5E100%29!");
+  await page.goto("/?input=%2810%5E100%29!");
   await expect(page.locator(".pod h2").nth(1)).toHaveText("Result");
   await expect(page.locator("#pods")).toContainText("162940433245933737341793465");
   const note = page.locator(".pod-note-tex").first();
@@ -105,7 +105,7 @@ test("sequence identification and huge factorial note", async ({ page }) => {
 });
 
 test("ODE step-by-step solution in a details disclosure", async ({ page }) => {
-  await page.goto("/?i=y%27%27%20%3D%20-y");
+  await page.goto("/?input=y%27%27%20%3D%20-y");
   await expect(page.locator(".pod h2").first()).toHaveText("Input");
   await expect(page.locator("#pods")).toContainText("second-order linear homogeneous");
   const details = page.locator(".pod-details");
@@ -122,7 +122,7 @@ test("ODE step-by-step solution in a details disclosure", async ({ page }) => {
 
 test("results are a centered narrow column, left-aligned", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.goto("/?i=1%2B1");
+  await page.goto("/?input=1%2B1");
   await expect(page.locator(".pod h2").first()).toHaveText("Input");
   const body = await page.locator("body").evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -134,7 +134,7 @@ test("results are a centered narrow column, left-aligned", async ({ page }) => {
 });
 
 test("long solutions wrap instead of overflowing", async ({ page }) => {
-  await page.goto("/?i=ax%5E3%2Bbx%5E2%2Bcx%2Bd%3D0");
+  await page.goto("/?input=ax%5E3%2Bbx%5E2%2Bcx%2Bd%3D0");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
   await page.waitForTimeout(1500);
   const dims = await page.evaluate(() => {
@@ -155,7 +155,7 @@ test("long solutions wrap instead of overflowing", async ({ page }) => {
 });
 
 test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ page }) => {
-  await page.goto("/?lang=ja&i=42");
+  await page.goto("/?input=42&lang=ja");
   await expect(page).toHaveTitle(/Math/);
   await expect(page.locator("#compute")).toHaveText("計算");
   await expect(page.locator(".pod h2").first()).toHaveText("入力");
@@ -163,4 +163,7 @@ test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ pag
   await expect(page.locator("footer")).toContainText("日本語");
   await page.goto("/");
   await expect(page.locator("#compute")).toHaveText("Compute");
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/?input=42&lang=ja");
+  await expect(page).toHaveURL(/\?input=42&lang=ja$/);
 });

@@ -2978,16 +2978,19 @@ document.querySelector("#compute").textContent = ui[lang].compute;
 document.querySelector("#examples-label").textContent = ui[lang].examples;
 document.querySelector("#language-label").textContent = ui[lang].language;
 input.setAttribute("aria-label", ui[lang].expression);
+var canonicalSearch = (i, l) => {
+  if (!i)
+    return l === "ja" ? "?lang=ja" : "";
+  return `?input=${encodeURIComponent(i)}&lang=${l}`;
+};
+var initialI = new URLSearchParams(location.search).get("input");
+if (location.search !== canonicalSearch(initialI, lang))
+  history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
 for (const a of document.querySelectorAll("a[href]")) {
   const url = new URL(a.href, location.href);
-  if (a.id === "lang-en" || a.id === "lang-ja") {
-    const i = new URLSearchParams(location.search).get("i");
-    if (i)
-      url.searchParams.set("i", i);
-  } else if (lang === "ja") {
-    url.searchParams.set("lang", "ja");
-  }
-  a.href = url.search;
+  const linkLang = a.id === "lang-ja" ? "ja" : a.id === "lang-en" ? "en" : lang;
+  const linkI = a.id === "lang-en" || a.id === "lang-ja" ? initialI : url.searchParams.get("input");
+  a.href = canonicalSearch(linkI, linkLang) || location.pathname;
 }
 var worker = null;
 var timer;
@@ -3120,13 +3123,10 @@ form.addEventListener("submit", (e) => {
   const q = input.value.trim();
   if (!q)
     return;
-  const params = new URLSearchParams({ i: q });
-  if (lang === "ja")
-    params.set("lang", "ja");
-  history.replaceState(null, "", `?${params}`);
+  history.replaceState(null, "", canonicalSearch(q, lang));
   run(q);
 });
-var initial = new URLSearchParams(location.search).get("i");
+var initial = new URLSearchParams(location.search).get("input");
 if (initial) {
   input.value = initial;
   run(initial);

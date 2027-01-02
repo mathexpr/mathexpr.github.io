@@ -20,16 +20,22 @@ document.querySelector("#compute")!.textContent = ui[lang].compute;
 document.querySelector("#examples-label")!.textContent = ui[lang].examples;
 document.querySelector("#language-label")!.textContent = ui[lang].language;
 input.setAttribute("aria-label", ui[lang].expression);
-// Switcher links and example links preserve the other parameter.
+// Canonical query: lang is always last. The top page carries no
+// lang=en; with input present, lang is always appended
+// (?input=...&lang=en), lang last.
+const canonicalSearch = (i: string | null, l: Lang): string => {
+  if (!i) return l === "ja" ? "?lang=ja" : "";
+  return `?input=${encodeURIComponent(i)}&lang=${l}`;
+};
+const initialI = new URLSearchParams(location.search).get("input");
+if (location.search !== canonicalSearch(initialI, lang))
+  history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
+// Switcher and example links use the same canonical form.
 for (const a of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
   const url = new URL(a.href, location.href);
-  if (a.id === "lang-en" || a.id === "lang-ja") {
-    const i = new URLSearchParams(location.search).get("i");
-    if (i) url.searchParams.set("i", i);
-  } else if (lang === "ja") {
-    url.searchParams.set("lang", "ja");
-  }
-  a.href = url.search;
+  const linkLang: Lang = a.id === "lang-ja" ? "ja" : a.id === "lang-en" ? "en" : lang;
+  const linkI = a.id === "lang-en" || a.id === "lang-ja" ? initialI : url.searchParams.get("input");
+  a.href = canonicalSearch(linkI, linkLang) || location.pathname;
 }
 
 let worker: Worker | null = null;
@@ -181,13 +187,11 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q) return;
-  const params = new URLSearchParams({ i: q });
-  if (lang === "ja") params.set("lang", "ja");
-  history.replaceState(null, "", `?${params}`);
+  history.replaceState(null, "", canonicalSearch(q, lang));
   run(q);
 });
 
-const initial = new URLSearchParams(location.search).get("i");
+const initial = new URLSearchParams(location.search).get("input");
 if (initial) {
   input.value = initial;
   run(initial);
