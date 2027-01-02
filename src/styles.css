@@ -19,12 +19,13 @@
   .pod {
     /* Gray section, as wide as the input box: full viewport
        width minus minimal margins, centered. */
-    @apply mt-[1.2rem] rounded-2xl bg-neutral-100 px-5 py-3 text-neutral-900;
+    @apply mt-[1.2rem] bg-white px-5 py-3 text-neutral-900;
     width: min(calc(100vw - 2rem), 72rem);
     margin-inline: calc(50% - min(calc(100vw - 2rem), 72rem) / 2);
   }
   .pod h2 {
-    @apply text-[0.95rem] text-neutral-600 font-normal my-[0.2rem];
+    /* Only the section header is gray; content stays white. */
+    @apply -mx-5 -mt-3 mb-2 bg-neutral-200 px-5 py-1.5 text-[0.95rem] font-normal text-neutral-700;
   }
   .pod-body {
     overflow-x: auto;
