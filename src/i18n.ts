@@ -100,6 +100,15 @@ const phrasesJa: [RegExp, string][] = [
   [/Catalan numbers/g, "カタラン数"],
   [/Derangements \(subfactorial numbers\)/g, "撹乱順列（完全順列数）"],
   [/first-order separable/g, "1階変数分離型"],
+  // ODE classification.
+  [/first-order/g, "1階"],
+  [/second-order/g, "2階"],
+  [/third-order/g, "3階"],
+  [/nonhomogeneous/g, "非同次"],
+  [/homogeneous/g, "同次"],
+  [/constant coefficients/g, "定数係数"],
+  [/linear/g, "線形"],
+  [/separable/g, "変数分離型"],
   [/second-order linear/g, "2階線形"],
   [/first-order linear/g, "1階線形"],
   // Step-by-step solution labels.
