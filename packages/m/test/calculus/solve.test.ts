@@ -132,7 +132,7 @@ describe("symbolicSolve", () => {
     expect(solve("ax^2+bx+c")!.text).toBe(
       "a != 0,\nx = (-b + sqrt(b^2 - 4ac))/(2a)\nx = (-b - sqrt(b^2 - 4ac))/(2a)",
     );
-    expect(solve("ax^2+bx+c")!.tex).toContain("\\begin{aligned}");
+    expect(solve("ax^2+bx+c")!.tex).toContain("\\begin{gathered}");
     expect(solve("ax^2+bx+c")!.tex).not.toContain("\\pm");
     expect(solve("ax^2+bx+c")!.text).toContain("a != 0,\n");
     expect(solve("x^2+2x+1")!.text).toBe("x = -1");
@@ -148,7 +148,7 @@ describe("symbolicSolve", () => {
     expect(sym.text).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(sym.tex).not.toMatch(/(^|[^a-zA-Z])[pquv]([^a-zA-Z]|$)/);
     expect(sym.text).toContain("a != 0,\n");
-    expect(sym.tex.startsWith("\\begin{aligned}a \\ne 0,")).toBe(true);
+    expect(sym.tex.startsWith("\\begin{gathered}a \\ne 0,")).toBe(true);
     expect(sym.text).toContain("sqrt(-3)");
     for (const letter of ["a", "b", "c", "d"]) expect(sym.text).toContain(letter);
     // Coefficient variables from the input may of course appear.

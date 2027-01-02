@@ -27,7 +27,7 @@ export interface Solution {
 // MathJax automatic line breaking does not do this reliably.
 function breakLongTexRows(line: string): string[] {
   const LIMIT = 40;
-  if (line.length <= LIMIT) return [line.replace(" = ", " &= ")];
+  if (line.length <= LIMIT) return [line];
   // Candidate break positions: + or - at nesting depth === 0,
   // not in an exponent/subscript.
   const candidates: number[] = [];
@@ -55,15 +55,15 @@ function breakLongTexRows(line: string): string[] {
     start = at;
   }
   rows.push(line.slice(start).trim());
-  if (rows.length === 1) return [line.replace(" = ", " &= ")];
-  const first = rows[0]!.replace(" = ", " &= ");
-  const rest = rows.slice(1).map((r) => `&\\quad ${r}`);
+  if (rows.length === 1) return [line];
+  const first = rows[0]!;
+  const rest = rows.slice(1).map((r) => `\\quad ${r}`);
   return [first, ...rest];
 }
 
-// One solution per line, all in a single aligned LaTeX formula:
+// One solution per line, all in a single gathered LaTeX formula:
 // each long solution breaks into aligned rows within itself, and
-// the line breaks between solutions are kept as aligned rows.
+// the line breaks between solutions are kept as gathered rows.
 // Text is newline-separated lines. A \pm pair counts as two
 // solutions and is always written out as two lines.
 export function solutionFromLines(texLines: string[], textLines: string[]): Solution {
@@ -72,7 +72,7 @@ export function solutionFromLines(texLines: string[], textLines: string[]): Solu
     tex:
       rows.length === 1
         ? texLines[0]!
-        : `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
+        : `\\begin{gathered}${rows.join(" \\\\ ")}\\end{gathered}`,
     text: textLines.join("\n"),
   };
 }
@@ -87,10 +87,10 @@ function assumption(a: Poly): { tex: string; text: string } | null {
 function withAssumption(a: Poly, sol: Solution): Solution {
   const note = assumption(a);
   if (!note) return sol;
-  // The assumption is the first row of the same aligned formula.
-  const tex = sol.tex.startsWith("\\begin{aligned}")
-    ? sol.tex.replace("\\begin{aligned}", `\\begin{aligned}${note.tex} \\\\ `)
-    : `\\begin{aligned}${note.tex} \\\\ ${sol.tex.replace(" = ", " &= ")}\\end{aligned}`;
+  // The assumption is the first row of the same gathered formula.
+  const tex = sol.tex.startsWith("\\begin{gathered}")
+    ? sol.tex.replace("\\begin{gathered}", `\\begin{gathered}${note.tex} \\\\ `)
+    : `\\begin{gathered}${note.tex} \\\\ ${sol.tex.replace(" = ", " &= ")}\\end{gathered}`;
   return { tex, text: `${note.text}\n${sol.text}` };
 }
 
