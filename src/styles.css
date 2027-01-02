@@ -131,3 +131,23 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Silent throbber: section headers pulse in sequence. */
+@keyframes pod-header-pulse {
+  0%,
+  100% {
+    background-color: #f5f5f5;
+  }
+  33% {
+    background-color: #d9e6ec;
+  }
+}
+.loading-anim .pod h2 {
+  animation: pod-header-pulse 1.2s ease-in-out infinite;
+}
+.loading-anim .pod:nth-child(2) h2 {
+  animation-delay: 0.4s;
+}
+.loading-anim .pod:nth-child(3) h2 {
+  animation-delay: 0.8s;
+}

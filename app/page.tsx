@@ -86,6 +86,8 @@ export default function Page() {
   const [input, setInput] = useState("");
   const [shown, setShown] = useState("");
   const [result, setResult] = useState<CasResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [animating, setAnimating] = useState(false);
   const workerRef = useRef<Worker | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const queryRef = useRef<string | null>(null);
@@ -101,6 +103,21 @@ export default function Page() {
   const run = useCallback(
     (query: string) => {
       queryRef.current = query;
+      // Immediate placeholder: Input section plus two blank dummy
+      // sections; header pulse starts only if not instant.
+      setResult({
+        ok: true,
+        pods: [
+          { title: "Input", tex: `\\text{${query.replace(/([\\{}])/g, "\\$1")}}`, text: query },
+          { title: "", tex: "", text: "" },
+          { title: "", tex: "", text: "" },
+        ],
+      });
+      setLoading(true);
+      setAnimating(false);
+      window.setTimeout(() => {
+        if (queryRef.current === query) setAnimating(true);
+      }, 200);
       const w = spawnWorker();
       window.clearTimeout(timerRef.current);
       // Hard timeout: terminate and respawn so no input can freeze the page.
@@ -115,6 +132,10 @@ export default function Page() {
       w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
         if (queryRef.current !== query) return;
         setResult(e.data.result);
+        if (e.data.done) {
+          setLoading(false);
+          setAnimating(false);
+        }
         window.clearTimeout(timerRef.current);
         if (!e.data.done) {
           // Per-section budget: each displayed section resets the
@@ -309,10 +330,10 @@ export default function Page() {
           </span>
         ))}
       </p>
-      <main id="pods" ref={podsRef}>
+      <main id="pods" ref={podsRef} className={loading && animating ? "loading-anim" : ""}>
         {result?.pods.map((pod, i) => (
           <section key={`${shown}-${lang}-${pod.title}-${i}`} className="pod">
-            <h2>{podTitle(pod.title, lang)}:</h2>
+            <h2>{pod.title ? `${podTitle(pod.title, lang)}:` : "\u00a0"}</h2>
             <div className="pod-body">
               {`\\[${translateAnnotation(pod.tex, lang)}\\]`}
               {pod.noteInline && pod.note ? (
