@@ -459,7 +459,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
   });
   test("complex functions: exact form plus approximation", () => {
     expect(pod("sin(i)", "Result")!.text).toBe("i*sinh(1)");
-    expect(pod("sin(i)", "Decimal approximation")!.text).toContain("1.17520119364i");
+    expect(pod("sin(i)", "Decimal approximation")!.text).toContain("1.1752011936438i");
     expect(pod("cos(i)", "Result")!.text).toBe("cosh(1)");
     expect(pod("exp(i*pi)", "Result")!.text).toBe("-1");
     expect(pod("exp(i*pi/2)", "Result")!.text).toBe("i");
@@ -496,7 +496,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("sin(a*x)", "Plots")).toBeUndefined();
   });
   test("complex factorial and gamma", () => {
-    expect(pod("i!", "Result")!.text).toBe("Gamma(1 + i) approx 0.498015668118 - 0.154949828302i");
+    expect(pod("i!", "Result")!.text).toBe("Gamma(1 + i) approx 0.498015668118356 - 0.154949828301811i");
     expect(pod("(1/2)!", "Result")!.text).toBe("(1/2)*sqrt(pi)");
     expect(pod("gamma(1/2)", "Result")!.text).toBe("sqrt(pi)");
     expect(pod("gamma(-1/2)", "Result")!.text).toBe("(-2)*sqrt(pi)");

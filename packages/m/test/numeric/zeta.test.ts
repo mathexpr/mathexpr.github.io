@@ -83,7 +83,7 @@ describe("zeta in evaluate()", () => {
   });
   test("numeric results state the approximation", () => {
     expect(pods("zeta(1/2)").find((p) => p.title === "Result")!.text).toContain(
-      "approx -1.46035450881",
+      "approx -1.46035450880959",
     );
     expect(pods("zeta(3)").find((p) => p.title === "Result")!.text).toContain(
       "approx 1.20205690316",
