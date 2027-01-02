@@ -791,11 +791,16 @@ function evaluateInner(input) {
                     }
                     if (pods.length === 1)
                         throw new CasError("factorial argument too large");
-                    const digitsIndex = pods.findIndex((pod) => pod.title === "Number of digits");
-                    if (digitsIndex > 1) {
-                        const [digitsPod] = pods.splice(digitsIndex, 1);
-                        pods.splice(1, 0, digitsPod);
-                    }
+                    const rank = (title) => title === "Input"
+                        ? 0
+                        : title === "Number of digits"
+                            ? 1
+                            : title === "Trailing zeroes"
+                                ? 2
+                                : title === "Last non-zero digits"
+                                    ? 3
+                                    : 4;
+                    pods.sort((a, b) => rank(a.title) - rank(b.title));
                     return { ok: true, pods };
                 }
                 const lastDigits = tail.last6;
