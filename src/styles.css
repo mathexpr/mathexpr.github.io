@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   body {
     /* Centered column, left-aligned contents, app-like width. */
-    @apply font-serif mx-auto my-8 max-w-[40rem] px-4 text-left;
+    @apply font-sans mx-auto my-8 max-w-[40rem] px-4 text-left;
   }
   a {
     color: #00e;
