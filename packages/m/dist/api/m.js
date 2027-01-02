@@ -82,6 +82,9 @@ export class m {
     static setFactorialPartialOnly(v) {
         setFactorialPartialOnly(v);
     }
+    static trialLeadingDigits(deadline) {
+        return trialLeadingDigits(deadline);
+    }
     /**
      * Expand an expression to a polynomial and return it as plain text,
      * e.g. m.expand("(a+b)^2") === "a^2 + 2ab + b^2".

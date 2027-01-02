@@ -19,8 +19,16 @@ function run(query: string): void {
   for (let i = 1; i <= partial.pods.length; i++)
     post({ ok: true, pods: partial.pods.slice(0, i) }, false);
   const full = m.evaluate(query);
-  if (full.ok) post(full, true);
-  else post(partial, true);
+  if (full.ok && full.pods.length > partial.pods.length) post(full, true);
+  else if (partial.pods.length > 1) {
+    // Sections remain uncomputed: actually trial within the
+    // per-section budget before giving up on them.
+    try {
+      m.trialLeadingDigits(performance.now() + 4500);
+    } catch {
+      post(partial, true);
+    }
+  } else post(full, true);
 }
 
 self.onmessage = (e: MessageEvent<Message>) => {

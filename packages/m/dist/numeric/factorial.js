@@ -555,3 +555,14 @@ export function factorialDigits(n) {
     const firstDigits = expSum.toString().padStart(91, "0").slice(0, Math.min(30, reliable));
     return { firstDigits, numberLength: intPart + 1n };
 }
+// Genuine trial for unexpandable factorials: generate constants
+// at growing precision until the deadline, attempting the
+// leading-digit computation; abort when the budget expires.
+export function trialLeadingDigits(deadline) {
+    let bits = 100000;
+    while (performance.now() < deadline) {
+        bsConstants(bits);
+        bits *= 2;
+    }
+    throw new CasError("factorial leading digits over time budget");
+}

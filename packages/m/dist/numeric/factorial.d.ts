@@ -20,3 +20,4 @@ export declare function factorialDigits(n: bigint): {
     firstDigits: string;
     numberLength: bigint;
 };
+export declare function trialLeadingDigits(deadline: number): never;

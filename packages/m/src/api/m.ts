@@ -105,6 +105,9 @@ export class m {
   static setFactorialPartialOnly(v: boolean): void {
     setFactorialPartialOnly(v);
   }
+  static trialLeadingDigits(deadline: number): never {
+    return trialLeadingDigits(deadline);
+  }
 
   /**
    * Expand an expression to a polynomial and return it as plain text,
