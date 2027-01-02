@@ -2965,6 +2965,7 @@ var phrasesJa = [
   [/nonhomogeneous/g, "非同次"],
   [/homogeneous/g, "同次"],
   [/constant coefficients/g, "定数係数"],
+  [/ordinary differential equation/g, "常微分方程式"],
   [/linear/g, "線形"],
   [/separable/g, "変数分離型"],
   [/second-order linear/g, "2階線形"],
@@ -3005,7 +3006,7 @@ function translateAnnotation(text, lang) {
   let out = text;
   for (const [re, ja] of phrasesJa)
     out = out.replace(re, ja);
-  return out;
+  return out.replace(/(?<=[\u3000-\u30ff\u3400-\u9fff]) (?=[\u3000-\u30ff\u3400-\u9fff])/g, "");
 }
 
 // src/main.ts
@@ -3017,10 +3018,11 @@ document.documentElement.lang = lang;
 document.querySelector("#compute").textContent = ui[lang].compute;
 document.querySelector("#examples-label").textContent = ui[lang].examples;
 input.setAttribute("aria-label", ui[lang].expression);
+var strictEncode = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 var canonicalSearch = (i, l) => {
   if (!i)
     return l === "ja" ? "?lang=ja" : "";
-  return `?input=${encodeURIComponent(i)}&lang=${l}`;
+  return `?input=${strictEncode(i)}&lang=${l}`;
 };
 var initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
@@ -3034,7 +3036,7 @@ languageSelect.value = lang;
 languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next = languageSelect.value === "ja" ? "ja" : "en";
-  location.search = canonicalSearch(initialI, next);
+  location.search = canonicalSearch(input.value.trim() || initialI, next);
 });
 var worker = null;
 var timer;

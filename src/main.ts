@@ -22,9 +22,17 @@ input.setAttribute("aria-label", ui[lang].expression);
 // Canonical query: lang is always last. The top page carries no
 // lang=en; with input present, lang is always appended
 // (?input=...&lang=en), lang last.
+// OAuth-style percent-encoding: only RFC 3986 unreserved
+// characters (A-Z a-z 0-9 - . _ ~) stay literal; parentheses and
+// everything else are always percent-encoded.
+const strictEncode = (value: string): string =>
+  encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  );
 const canonicalSearch = (i: string | null, l: Lang): string => {
   if (!i) return l === "ja" ? "?lang=ja" : "";
-  return `?input=${encodeURIComponent(i)}&lang=${l}`;
+  return `?input=${strictEncode(i)}&lang=${l}`;
 };
 const initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
@@ -40,7 +48,7 @@ languageSelect.value = lang;
 languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next: Lang = languageSelect.value === "ja" ? "ja" : "en";
-  location.search = canonicalSearch(initialI, next);
+  location.search = canonicalSearch(input.value.trim() || initialI, next);
 });
 
 let worker: Worker | null = null;

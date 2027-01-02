@@ -4929,7 +4929,12 @@ function solveSeparable(equation, v) {
       const particular = b.isZero() ? num(R02) : num(b.div(a).neg());
       if (!b.isZero())
         steps.push(`y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`);
-      return { classification, basis, particular, steps };
+      return {
+        classification: "first-order linear ordinary differential equation",
+        basis,
+        particular,
+        steps
+      };
     }
   }
   if (gPoly !== null && gPoly.terms.size === 1 && gPoly.degree() === 2) {
@@ -11526,6 +11531,26 @@ function isExpandedAst(a) {
     return false;
   }
 }
+function ratFromNumber(x) {
+  if (Math.abs(x) < 0.000000000000001)
+    return R0;
+  let [p0, p1, q0, q1] = [0n, 1n, 1n, 0n];
+  let y = x;
+  for (let i = 0;i < 30; i++) {
+    const a = Math.floor(y);
+    [p0, p1] = [p1, BigInt(a) * p1 + p0];
+    [q0, q1] = [q1, BigInt(a) * q1 + q0];
+    if (q1 > 1000000n)
+      return null;
+    if (Math.abs(x - Number(p1) / Number(q1)) < 0.000000000001)
+      return new Rat(p1, q1);
+    const frac = y - a;
+    if (frac < 0.000000000000001)
+      break;
+    y = 1 / frac;
+  }
+  return null;
+}
 function evaluate(input) {
   const result = evaluateInner(input);
   const inputPod = result.pods.find((pod) => pod.title === "Input");
@@ -12330,16 +12355,75 @@ function evaluateInner(input) {
         }
       }
     }
-    if (ast.t === "call" && ["sin", "cos", "tan", "exp"].includes(ast.name) && freeVariables(ast.a).size >= 1) {
-      const t = astTex(ast.a);
-      const plain = ast.a.t === "var" ? ast.a.name : input.trim();
-      const series = ast.name === "sin" ? `${t} - \\frac{${t}^{3}}{6} + \\frac{${t}^{5}}{120} - \\cdots` : ast.name === "cos" ? `1 - \\frac{${t}^{2}}{2} + \\frac{${t}^{4}}{24} - \\cdots` : ast.name === "tan" ? `${t} + \\frac{${t}^{3}}{3} + \\frac{2${t}^{5}}{15} + \\cdots` : `1 + ${t} + \\frac{${t}^{2}}{2} + \\frac{${t}^{3}}{6} + \\cdots`;
-      const seriesText = ast.name === "sin" ? `${plain} - ${plain}^3/6 + ${plain}^5/120 - ...` : ast.name === "cos" ? `1 - ${plain}^2/2 + ${plain}^4/24 - ...` : ast.name === "tan" ? `${plain} + ${plain}^3/3 + 2${plain}^5/15 + ...` : `1 + ${plain} + ${plain}^2/2 + ${plain}^3/6 + ...`;
-      pods.push({
-        title: "Taylor series",
-        tex: `${astTex(ast)} = ${series}`,
-        text: `${input.trim()} = ${seriesText}`
-      });
+    {
+      const vars = freeVariables(ast);
+      const v = vars.size === 1 ? [...vars][0] : null;
+      const polyOnly = poly !== null && poly.variables().every((name) => name === v);
+      const taylorable = (a) => a.t === "call" ? [
+        "sin",
+        "cos",
+        "tan",
+        "csc",
+        "sec",
+        "cot",
+        "sinh",
+        "cosh",
+        "tanh",
+        "exp",
+        "ln",
+        "log",
+        "sqrt"
+      ].includes(a.name) && taylorable(a.a) : a.t === "num" || a.t === "var" ? true : a.t === "fact" ? false : taylorable(a.a) && (!("b" in a) || taylorable(a.b));
+      if (v !== null && !polyOnly && taylorable(ast)) {
+        try {
+          const coeffs = [];
+          let deriv = ast;
+          let factorial = 1n;
+          for (let n = 0;n <= 8; n++) {
+            if (n > 0) {
+              deriv = simplifyAst(astDerivative(deriv, v));
+              factorial *= BigInt(n);
+            }
+            const at0 = simplifyAst(substitute(deriv, v, { t: "num", v: R0 }));
+            let c = null;
+            try {
+              c = toPoly(at0).constantValue();
+            } catch {
+              c = null;
+            }
+            if (c === null) {
+              const num = approxValue(at0);
+              if (num === null || !Number.isFinite(num))
+                throw new Error("not exact at 0");
+              c = ratFromNumber(num);
+              if (c === null)
+                throw new Error("not rational at 0");
+            }
+            coeffs.push(c.div(new Rat(factorial)));
+          }
+          const terms = coeffs.map((c, n) => ({ c, n })).filter(({ c }) => !c.isZero());
+          if (terms.length >= 2) {
+            const termTex = ({ c, n }) => {
+              const abs = c.n < 0n ? c.neg() : c;
+              const coef = n === 0 ? abs.toString() : abs.isOne() ? "" : abs.d === 1n ? `${abs.n}` : `\\frac{${abs.n}}{${abs.d}}`;
+              const power = n === 0 ? "" : n === 1 ? v : `${v}^{${n}}`;
+              return coef + power;
+            };
+            const termText = ({ c, n }) => {
+              const abs = c.n < 0n ? c.neg() : c;
+              const coef = n === 0 ? abs.toString() : abs.isOne() ? "" : `${abs}*`;
+              const power = n === 0 ? "" : n === 1 ? v : `${v}^${n}`;
+              return coef + power;
+            };
+            const join = (render, dots) => terms.map((t, i) => i === 0 ? `${t.c.n < 0n ? "-" : ""}${render(t)}` : ` ${t.c.n < 0n ? "-" : "+"} ${render(t)}`).join("") + ` ${dots}`;
+            pods.push({
+              title: "Taylor series",
+              tex: `${astTex(ast)} = ${join(termTex, "+ \\cdots")}`,
+              text: `${input.trim()} = ${join(termText, "+ ...")}`
+            });
+          }
+        } catch {}
+      }
     }
     if (poly !== null) {
       const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i" && v !== "e");

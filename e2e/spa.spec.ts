@@ -20,7 +20,7 @@ test("input updates the title and renders pods", async ({ page }) => {
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
-  await expect(page).toHaveURL(/\?input=\(x%2By\)%5E3&lang=en$/);
+  await expect(page).toHaveURL(/\?input=%28x%2By%29%5E3&lang=en$/);
 });
 
 test("equation solving pod shows the assumption", async ({ page }) => {
@@ -168,4 +168,10 @@ test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ pag
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/?input=42&lang=ja");
   await expect(page).toHaveURL(/\?input=42&lang=ja$/);
+  // Switching language after submitting keeps the submitted input.
+  await page.fill("#input", "sin(x)");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".pod h2").first()).toHaveText("入力");
+  await page.selectOption("#language-select", "en");
+  await expect(page).toHaveURL(/\?input=sin%28x%29&lang=en$/);
 });

@@ -195,13 +195,13 @@ describe("evaluate pods: algebra and calculus", () => {
   });
   test("series expansions render correct TeX", () => {
     expect(pod("sin(x)", "Taylor series")!.tex).toBe(
-      "\\sin\\left(x\\right) = x - \\frac{x^{3}}{6} + \\frac{x^{5}}{120} - \\cdots",
+      "\\sin\\left(x\\right) = x - \\frac{1}{6}x^{3} + \\frac{1}{120}x^{5} - \\frac{1}{5040}x^{7} + \\cdots",
     );
     for (const [s, frag] of [
-      ["sin(x)", "\\frac{x^{3}}{6}"],
-      ["cos(x)", "\\frac{x^{2}}{2}"],
-      ["tan(x)", "\\frac{x^{3}}{3}"],
-      ["exp(x)", "\\frac{x^{2}}{2}"],
+      ["sin(x)", "\\frac{1}{6}x^{3}"],
+      ["cos(x)", "\\frac{1}{2}x^{2}"],
+      ["tan(x)", "\\frac{1}{3}x^{3}"],
+      ["exp(x)", "\\frac{1}{2}x^{2}"],
     ] as const) {
       const p = pod(s, "Taylor series")!;
       expect(p.tex, s).toContain(frag);
@@ -377,6 +377,12 @@ describe("evaluate pods: factorial and errors", () => {
     expect(titles("255").at(-1)).toBe("Roman numerals");
     expect(pod("10000", "Roman numerals")).toBeUndefined();
     expect(pod("9999", "Roman numerals")!.text).toBe("MMMMMMMMMCMXCIX");
+  });
+  test("Taylor series for scaled and composite expressions", () => {
+    expect(pod("2 sin(x)", "Taylor series")!.text).toBe(
+      "2 sin(x) = 2*x - 1/3*x^3 + 1/60*x^5 - 1/2520*x^7 + ...",
+    );
+    expect(pod("ln(1+x)", "Taylor series")!.text).toContain("x - 1/2*x^2 + 1/3*x^3");
   });
   test("long solutions break within each root at top-level terms", () => {
     const tex = pod("ax^3+bx^2+cx+d=0", "Solutions")!.tex;

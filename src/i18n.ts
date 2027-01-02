@@ -110,6 +110,7 @@ const phrasesJa: [RegExp, string][] = [
   [/nonhomogeneous/g, "非同次"],
   [/homogeneous/g, "同次"],
   [/constant coefficients/g, "定数係数"],
+  [/ordinary differential equation/g, "常微分方程式"],
   [/linear/g, "線形"],
   [/separable/g, "変数分離型"],
   [/second-order linear/g, "2階線形"],
@@ -150,5 +151,6 @@ export function translateAnnotation(text: string, lang: Lang): string {
   if (lang === "en") return text;
   let out = text;
   for (const [re, ja] of phrasesJa) out = out.replace(re, ja);
-  return out;
+  // Japanese labels take no spaces: 1階線形常微分方程式.
+  return out.replace(/(?<=[\u3000-\u30ff\u3400-\u9fff]) (?=[\u3000-\u30ff\u3400-\u9fff])/g, "");
 }

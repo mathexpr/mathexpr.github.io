@@ -545,7 +545,13 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
         steps.push(
           `y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`,
         );
-      return { classification, basis, particular, steps };
+      // y' = f(v)(a y + b) is also a first-order linear ODE.
+      return {
+        classification: "first-order linear ordinary differential equation",
+        basis,
+        particular,
+        steps,
+      };
     }
   }
   // g(y) = k y^2.
