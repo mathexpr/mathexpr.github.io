@@ -16,6 +16,15 @@ const FUNCTIONS = new Set([
     "coth",
     "arctan",
     "arccos",
+    "arccsc",
+    "arcsec",
+    "arccot",
+    "asin",
+    "acos",
+    "atan",
+    "acsc",
+    "asec",
+    "acot",
     "arcsin",
     "exp",
     "log",
@@ -156,7 +165,15 @@ export function parse(input) {
                 s[pos + name.length] !== "(") {
                 throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
             }
-            const fname = name === "Gamma" ? "gamma" : name;
+            const aliases = {
+                asin: "arcsin",
+                acos: "arccos",
+                atan: "arctan",
+                acsc: "arccsc",
+                asec: "arcsec",
+                acot: "arccot",
+            };
+            const fname = name === "Gamma" ? "gamma" : (aliases[name] ?? name);
             if (name === "pi" || name === "tau" || name === "phi" || FUNCTIONS.has(fname)) {
                 pos += name.length;
                 if (FUNCTIONS.has(fname)) {

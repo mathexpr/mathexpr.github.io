@@ -26,6 +26,20 @@ function cxSqrt(z) {
 }
 const cxSin = (z) => cx(Math.sin(z.re) * Math.cosh(z.im), Math.cos(z.re) * Math.sinh(z.im));
 const cxCos = (z) => cx(Math.cos(z.re) * Math.cosh(z.im), -Math.sin(z.re) * Math.sinh(z.im));
+// Inverse trigonometric functions, principal values.
+const cxArcsin = (z) => {
+    const l = cxLog(cxAdd(cx(-z.im, z.re), cxSqrt(cxSub(cx(1), cxMul(z, z)))));
+    return cx(l.im, -l.re);
+};
+const cxArccos = (z) => {
+    const w = cxArcsin(z);
+    return cx(Math.PI / 2 - w.re, -w.im);
+};
+const cxArctan = (z) => {
+    const a = cxLog(cxAdd(cx(1), cx(-z.im, z.re)));
+    const b = cxLog(cxSub(cx(1), cx(-z.im, z.re)));
+    return cx((a.im - b.im) / 2, -(a.re - b.re) / 2);
+};
 // Lanczos approximation (g = 7), with reflection for Re(z) < 1/2.
 // Null at the poles z = 0, -1, -2, ... and on overflow.
 const LANCZOS = [
@@ -122,6 +136,18 @@ export function complexValue(a, env) {
                     const e2 = cxExp(cx(2 * v.re, 2 * v.im));
                     return done(cxDiv(cxAdd(e2, cx(1)), cxSub(e2, cx(1))));
                 }
+                case "arcsin":
+                    return done(cxArcsin(v));
+                case "arccos":
+                    return done(cxArccos(v));
+                case "arctan":
+                    return done(cxArctan(v));
+                case "arccsc":
+                    return v.re === 0 && v.im === 0 ? null : done(cxArcsin(cxDiv(cx(1), v)));
+                case "arcsec":
+                    return v.re === 0 && v.im === 0 ? null : done(cxArccos(cxDiv(cx(1), v)));
+                case "arccot":
+                    return v.re === 0 && v.im === 0 ? null : done(cxArctan(cxDiv(cx(1), v)));
                 case "exp":
                     return done(cxExp(v));
                 case "ln":

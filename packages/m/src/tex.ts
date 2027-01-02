@@ -44,9 +44,11 @@ export function astTex(a: Ast): string {
       if (a.name === "binom" && a.args?.length === 2)
         return `\\binom{${astTex(a.args[0]!)}}{${astTex(a.args[1]!)}}`;
       if (a.name === "abs") return `\\left|${astTex(a.a)}\\right|`;
-      return a.name === "sqrt"
-        ? `\\sqrt{${astTex(a.a)}}`
-        : `\\${a.name === "gamma" ? "Gamma" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
+      if (a.name === "sqrt") return `\\sqrt{${astTex(a.a)}}`;
+      const fnTex = ["arccsc", "arcsec", "arccot"].includes(a.name)
+        ? `\\operatorname{${a.name}}`
+        : `\\${a.name === "gamma" ? "Gamma" : a.name}`;
+      return `${fnTex}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
   }
 }
 

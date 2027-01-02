@@ -115,6 +115,15 @@ var FUNCTIONS = new Set([
   "coth",
   "arctan",
   "arccos",
+  "arccsc",
+  "arcsec",
+  "arccot",
+  "asin",
+  "acos",
+  "atan",
+  "acsc",
+  "asec",
+  "acot",
   "arcsin",
   "exp",
   "log",
@@ -246,7 +255,15 @@ function parse(input) {
       if (["factor", "expand", "differentiate", "integrate", "solve"].includes(name) && s[pos + name.length] !== "(") {
         throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
       }
-      const fname = name === "Gamma" ? "gamma" : name;
+      const aliases = {
+        asin: "arcsin",
+        acos: "arccos",
+        atan: "arctan",
+        acsc: "arccsc",
+        asec: "arcsec",
+        acot: "arccot"
+      };
+      const fname = name === "Gamma" ? "gamma" : aliases[name] ?? name;
       if (name === "pi" || name === "tau" || name === "phi" || FUNCTIONS.has(fname)) {
         pos += name.length;
         if (FUNCTIONS.has(fname)) {
@@ -340,7 +357,10 @@ function astTex(a) {
         return `\\binom{${astTex(a.args[0])}}{${astTex(a.args[1])}}`;
       if (a.name === "abs")
         return `\\left|${astTex(a.a)}\\right|`;
-      return a.name === "sqrt" ? `\\sqrt{${astTex(a.a)}}` : `\\${a.name === "gamma" ? "Gamma" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
+      if (a.name === "sqrt")
+        return `\\sqrt{${astTex(a.a)}}`;
+      const fnTex = ["arccsc", "arcsec", "arccot"].includes(a.name) ? `\\operatorname{${a.name}}` : `\\${a.name === "gamma" ? "Gamma" : a.name}`;
+      return `${fnTex}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
   }
 }
 function astText(a) {
@@ -826,6 +846,9 @@ function approxValue(a, env) {
         arctan: Math.atan,
         arcsin: Math.asin,
         arccos: Math.acos,
+        arccsc: (x) => Math.asin(1 / x),
+        arcsec: (x) => Math.acos(1 / x),
+        arccot: (x) => Math.atan2(1, x),
         csc: (x) => 1 / Math.sin(x),
         sec: (x) => 1 / Math.cos(x),
         cot: (x) => 1 / Math.tan(x),
@@ -875,6 +898,19 @@ function cxSqrt(z) {
 }
 var cxSin = (z) => cx2(Math.sin(z.re) * Math.cosh(z.im), Math.cos(z.re) * Math.sinh(z.im));
 var cxCos = (z) => cx2(Math.cos(z.re) * Math.cosh(z.im), -Math.sin(z.re) * Math.sinh(z.im));
+var cxArcsin = (z) => {
+  const l = cxLog(cxAdd2(cx2(-z.im, z.re), cxSqrt(cxSub(cx2(1), cxMul2(z, z)))));
+  return cx2(l.im, -l.re);
+};
+var cxArccos = (z) => {
+  const w = cxArcsin(z);
+  return cx2(Math.PI / 2 - w.re, -w.im);
+};
+var cxArctan = (z) => {
+  const a = cxLog(cxAdd2(cx2(1), cx2(-z.im, z.re)));
+  const b = cxLog(cxSub(cx2(1), cx2(-z.im, z.re)));
+  return cx2((a.im - b.im) / 2, -(a.re - b.re) / 2);
+};
 var LANCZOS = [
   0.9999999999998099,
   676.5203681218851,
@@ -960,6 +996,18 @@ function complexValue(a, env) {
           const e2 = cxExp(cx2(2 * v.re, 2 * v.im));
           return done(cxDiv2(cxAdd2(e2, cx2(1)), cxSub(e2, cx2(1))));
         }
+        case "arcsin":
+          return done(cxArcsin(v));
+        case "arccos":
+          return done(cxArccos(v));
+        case "arctan":
+          return done(cxArctan(v));
+        case "arccsc":
+          return v.re === 0 && v.im === 0 ? null : done(cxArcsin(cxDiv2(cx2(1), v)));
+        case "arcsec":
+          return v.re === 0 && v.im === 0 ? null : done(cxArccos(cxDiv2(cx2(1), v)));
+        case "arccot":
+          return v.re === 0 && v.im === 0 ? null : done(cxArctan(cxDiv2(cx2(1), v)));
         case "exp":
           return done(cxExp(v));
         case "ln":
@@ -2060,6 +2108,29 @@ function astDerivative(a, v) {
               a: { t: "sub", a: num(1), b: { t: "pow", a: a.a, b: num(2) } }
             }
           };
+        case "arccsc":
+        case "arcsec": {
+          const denom = {
+            t: "mul",
+            a: { t: "call", name: "abs", a: a.a },
+            b: {
+              t: "call",
+              name: "sqrt",
+              a: { t: "sub", a: { t: "pow", a: a.a, b: num(2) }, b: num(1) }
+            }
+          };
+          const q = { t: "div", a: d, b: denom };
+          return a.name === "arccsc" ? { t: "neg", a: q } : q;
+        }
+        case "arccot":
+          return {
+            t: "neg",
+            a: {
+              t: "div",
+              a: d,
+              b: { t: "add", a: num(1), b: { t: "pow", a: a.a, b: num(2) } }
+            }
+          };
         default:
           throw new CasError(`derivative of ${a.name} not implemented`);
       }
@@ -2395,6 +2466,21 @@ function integCall(a, v, depth) {
     case "arcsin":
       if (k.isOne() && lin.b.isZero())
         return addAst(mulAst(varAst(v), a), callAst("sqrt", subAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })));
+      return null;
+    case "arccos":
+      if (k.isOne() && lin.b.isZero())
+        return subAst(mulAst(varAst(v), a), callAst("sqrt", subAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })));
+      return null;
+    case "arccot":
+      if (k.isOne() && lin.b.isZero())
+        return addAst(mulAst(varAst(v), a), divAst(callAst("ln", addAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })), numAst(Rat.of(2))));
+      return null;
+    case "arcsec":
+    case "arccsc":
+      if (k.isOne() && lin.b.isZero()) {
+        const logTerm = callAst("ln", callAst("abs", addAst(varAst(v), callAst("sqrt", subAst({ t: "pow", a: varAst(v), b: numAst(Rat.of(2)) }, numAst(R1))))));
+        return a.name === "arcsec" ? subAst(mulAst(varAst(v), a), logTerm) : addAst(mulAst(varAst(v), a), logTerm);
+      }
       return null;
     default:
       return null;

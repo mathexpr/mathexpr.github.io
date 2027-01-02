@@ -339,6 +339,17 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("exp(x)*exp(x)", "Simplified form")!.text).toBe("exp(2*x)");
     expect(pod("sqrt(x)^2", "Simplified form")!.text).toBe("x");
   });
+  test("all inverse trigonometric functions", () => {
+    for (const f of ["arcsin", "arccos", "arctan", "arccsc", "arcsec", "arccot"]) {
+      expect(pod(`${f}(x)`, "Derivative"), f).toBeDefined();
+      expect(pod(`${f}(x)`, "Indefinite integral"), f).toBeDefined();
+    }
+    expect(pod("arccsc(2)", "Decimal approximation")!.text).toContain("0.523598775598");
+    expect(pod("arcsec(2)", "Decimal approximation")!.text).toContain("1.047197551196");
+    expect(pod("arccot(1)", "Decimal approximation")!.text).toContain("0.785398163397");
+    expect(pod("asin(1)", "Decimal approximation")!.text).toContain("1.570796326794");
+    expect(pod("acot(1)", "Decimal approximation")!.text).toContain("0.785398163397");
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

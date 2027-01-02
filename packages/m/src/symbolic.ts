@@ -281,6 +281,29 @@ export function astDerivative(a: Ast, v: string): Ast {
               a: { t: "sub", a: num(1), b: { t: "pow", a: a.a, b: num(2) } },
             },
           };
+        case "arccsc":
+        case "arcsec": {
+          const denom = {
+            t: "mul",
+            a: { t: "call", name: "abs", a: a.a },
+            b: {
+              t: "call",
+              name: "sqrt",
+              a: { t: "sub", a: { t: "pow", a: a.a, b: num(2) }, b: num(1) },
+            },
+          } as Ast;
+          const q = { t: "div", a: d, b: denom } as Ast;
+          return a.name === "arccsc" ? { t: "neg", a: q } : q;
+        }
+        case "arccot":
+          return {
+            t: "neg",
+            a: {
+              t: "div",
+              a: d,
+              b: { t: "add", a: num(1), b: { t: "pow", a: a.a, b: num(2) } },
+            },
+          };
         default:
           throw new CasError(`derivative of ${a.name} not implemented`);
       }
@@ -649,6 +672,41 @@ function integCall(a: Extract<Ast, { t: "call" }>, v: string, depth: number): As
           mulAst(varAst(v), a),
           callAst("sqrt", subAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })),
         );
+      return null;
+    case "arccos":
+      if (k.isOne() && lin.b.isZero())
+        return subAst(
+          mulAst(varAst(v), a),
+          callAst("sqrt", subAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })),
+        );
+      return null;
+    case "arccot":
+      if (k.isOne() && lin.b.isZero())
+        return addAst(
+          mulAst(varAst(v), a),
+          divAst(
+            callAst("ln", addAst(numAst(R1), { t: "pow", a: varAst(v), b: numAst(Rat.of(2)) })),
+            numAst(Rat.of(2)),
+          ),
+        );
+      return null;
+    case "arcsec":
+    case "arccsc":
+      if (k.isOne() && lin.b.isZero()) {
+        const logTerm = callAst(
+          "ln",
+          callAst(
+            "abs",
+            addAst(
+              varAst(v),
+              callAst("sqrt", subAst({ t: "pow", a: varAst(v), b: numAst(Rat.of(2)) }, numAst(R1))),
+            ),
+          ),
+        );
+        return a.name === "arcsec"
+          ? subAst(mulAst(varAst(v), a), logTerm)
+          : addAst(mulAst(varAst(v), a), logTerm);
+      }
       return null;
     default:
       return null;
