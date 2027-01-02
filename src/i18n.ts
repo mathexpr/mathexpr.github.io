@@ -153,6 +153,25 @@ const phrasesJa: [RegExp, string][] = [
 
 export function translateAnnotation(text: string, lang: Lang): string {
   if (lang === "en") return text;
+  // ODE classification, Japanese word order:
+  // 定数係数2階斉次線形常微分方程式.
+  if (text.includes("ordinary differential equation")) {
+    const order = /first-order/.test(text)
+      ? "1階"
+      : /second-order/.test(text)
+        ? "2階"
+        : /third-order/.test(text)
+          ? "3階"
+          : "";
+    const parts = [
+      text.includes("constant-coefficient") ? "定数係数" : "",
+      order,
+      text.includes("nonhomogeneous") ? "非斉次" : text.includes("homogeneous") ? "斉次" : "",
+      text.includes("separable") ? "変数分離型" : text.includes("linear") ? "線形" : "",
+      "常微分方程式",
+    ];
+    return text.replace(/[a-z-]+(?: [a-z-]+)* ordinary differential equation/, parts.join(""));
+  }
   let out = text;
   for (const [re, ja] of phrasesJa) out = out.replace(re, ja);
   // Japanese labels take no spaces: 1階線形常微分方程式.
