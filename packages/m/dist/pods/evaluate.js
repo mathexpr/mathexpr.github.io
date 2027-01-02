@@ -691,12 +691,14 @@ function evaluateInner(input) {
         if (ast.t === "fact") {
             // Unexpandable (10^E)!: log-domain partial information.
             if (ast.a.t === "pow") {
-                const base = intValue(ast.a.a);
+                let base = null;
                 let exp = null;
                 try {
+                    base = intValue(ast.a.a);
                     exp = intValue(ast.a.b);
                 }
                 catch {
+                    base = null;
                     exp = null;
                 }
                 if (base === 10n && exp !== null && exp > 100000n) {

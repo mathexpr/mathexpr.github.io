@@ -128,7 +128,7 @@ export default function Page() {
       // parts in parallel Workers, then prime the evaluating Worker.
       const pow10 = /^\(10\^(\d+)\)!$/.exec(query.trim());
       const exponent = pow10 ? Number(pow10[1]) : 0;
-      if (exponent > 11070) {
+      if (exponent > 11070 && exponent <= 100000) {
         const bits = Math.ceil(exponent * Math.log2(10)) + 300;
         const partNames = ["u251", "u449", "u4801", "u8749"];
         const parts: Record<string, string> = {};

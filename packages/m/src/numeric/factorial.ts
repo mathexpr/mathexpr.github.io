@@ -236,8 +236,10 @@ function bsAtanh(l: number, r: number, b2: bigint, bMemo: Map<number, bigint>): 
 function atanhRecipFixed(b: number, bits: number): bigint {
   const terms = Math.ceil((bits + 1) / (2 * Math.log2(b)));
   const b2 = BigInt(b) * BigInt(b);
-  const [T, D] = bsAtanh(0, terms, b2, new Map());
-  return ((T * BigInt(b)) << BigInt(bits)) / (D * b2 ** BigInt(terms));
+  const bMemo = new Map<number, bigint>();
+  const [T, D] = bsAtanh(0, terms, b2, bMemo);
+  const bPow = bMemo.get(terms) ?? b2 ** BigInt(terms);
+  return ((T * BigInt(b)) << BigInt(bits)) / (D * bPow);
 }
 const constCache = new Map<number, { ln2: bigint; ln10: bigint; pi: bigint }>();
 const primedParts = new Map<string, bigint>();
@@ -270,7 +272,7 @@ function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
         P = 1n;
         Q = 1n;
       } else {
-        P = BigInt((6 * l - 5) * (2 * l - 1) * (6 * l - 1));
+        P = BigInt(6 * l - 5) * BigInt(2 * l - 1) * BigInt(6 * l - 1);
         Q = BigInt(l) ** 3n * 10939058860032000n;
       }
       let T = P * (13591409n + 545140134n * BigInt(l));
@@ -287,60 +289,96 @@ function bsConstants(bits: number): { ln2: bigint; ln10: bigint; pi: bigint } {
   const pi = (426880n * fastIsqrt(10005n << BigInt(2 * bits)) * Q) / T;
   const value = { ln2, ln10, pi };
   constCache.set(bits, value);
+  for (const b of [251, 449, 4801, 8749]) primedParts.delete(`${bits}:u${b}`);
   return value;
 }
-// ln(m) for m in [1,10) given as binary fixed point, via Brent AGM:
-// ln(m) = pi / (2 AGM(1, 4/s)) - t ln2, s = m 2^t >= 2^(bits/2).
-function agmLn(mFixed: bigint, bits: number, ln2: bigint, pi: bigint): bigint {
-  const t = Math.ceil(bits / 2) + 4;
-  const sFixed = mFixed << BigInt(t); // s * 2^bits
-  let a = 1n << BigInt(bits);
-  let b = (4n << BigInt(2 * bits)) / sFixed;
-  const isqrt = (x: bigint): bigint => {
-    // Initial guess from the top 53 bits: relative error ~2^-26,
-    // so Newton converges in a handful of divisions.
-    const len = x.toString(2).length;
-    const shift = Math.max(0, len - 53);
-    const top = Number(x >> BigInt(shift));
-    let y = BigInt(Math.ceil(Math.sqrt(top))) << BigInt(Math.ceil(shift / 2));
-    if (shift % 2) y = (y * 181n) >> 7n; // sqrt(2) correction approx
-    if (y * y < x) y = (y + x / y) >> 1n;
-    let z = (y + x / y) >> 1n;
-    while (z < y) {
-      y = z;
-      z = (y + x / y) >> 1n;
-    }
-    return y;
-  };
+// ln10 only, without pi/ln2 (for the (10^e)! path).
+const ln10Cache = new Map<number, bigint>();
+function bsLn10(bits: number): bigint {
+  const hit = ln10Cache.get(bits) ?? constCache.get(bits)?.ln10;
+  if (hit !== undefined) return hit;
+  const g = bits + 32;
+  const u = (b: number): bigint => primedParts.get(`${bits}:u${b}`) ?? atanhRecipFixed(b, g);
+  const ln10 = (478n * u(251) + 180n * u(449) - 126n * u(4801) + 206n * u(8749)) >> 32n;
+  ln10Cache.set(bits, ln10);
+  for (const b of [251, 449, 4801, 8749]) primedParts.delete(`${bits}:u${b}`);
+  return ln10;
+}
+// BigFloat AGM ln: mantissa always p bits, so b = 4/s keeps full
+// precision (fixed point 2^bits truncated b to bits/2 bits).
+function bitLengthExact(n: bigint): number {
+  const hex = n.toString(16);
+  return (hex.length - 1) * 4 + (32 - Math.clz32(parseInt(hex[0]!, 16)));
+}
+type BF = { m: bigint; e: number };
+function bfNorm(m: bigint, e: number, p: number): BF {
+  const d = bitLengthExact(m) - p;
+  if (d > 0) return { m: m >> BigInt(d), e: e + d };
+  if (d < 0) return { m: m << BigInt(-d), e: e + d };
+  return { m, e };
+}
+function bfAdd(x: BF, y: BF, p: number): BF {
+  if (x.e < y.e) return bfAdd(y, x, p);
+  const diff = x.e - y.e;
+  if (diff > p + 4) return bfNorm(x.m, x.e, p);
+  return bfNorm((x.m << BigInt(diff)) + y.m, y.e, p);
+}
+function bfMul(x: BF, y: BF, p: number): BF {
+  return bfNorm(x.m * y.m, x.e + y.e, p);
+}
+function bfSqrt(x: BF, p: number): BF {
+  const L = bitLengthExact(x.m);
+  let sh = 2 * p - L;
+  if ((x.e - sh) & 1) sh += 1;
+  const scaled = sh >= 0 ? x.m << BigInt(sh) : x.m >> BigInt(-sh);
+  return bfNorm(fastIsqrt(scaled), (x.e - sh) >> 1, p);
+}
+// ln(n) scaled by 2^p, via Brent AGM in BigFloat.
+function agmLnOfBigInt(n: bigint, p: number, ln2: bigint, pi: bigint): bigint {
+  const L = bitLengthExact(n);
+  const extraShift = L - 1;
+  const t = Math.ceil(p / 2) + 4;
+  const nFixed = extraShift >= p ? n >> BigInt(extraShift - p) : n << BigInt(p - extraShift);
+  let a = bfNorm(1n << BigInt(p), -p, p);
+  let b = bfNorm((4n << BigInt(2 * p)) / nFixed, -p - t, p);
+  const dCutShift = BigInt(Math.ceil(p / 6) + 2);
   for (let i = 0; i < 64; i++) {
-    const aNext = (a + b) >> 1n;
-    const bNext = fastIsqrt(a * b);
+    const sumBF = bfAdd(a, b, p);
+    const aNext: BF = { m: sumBF.m, e: sumBF.e - 1 };
+    const bNext = bfSqrt(bfMul(a, b, p), p);
     a = aNext;
     b = bNext;
-    if (a - b <= 2n) break;
-    // delta^4 cutoff: AGM = m(1 - d^2/4 - 5d^4/64) + O(m d^6),
-    // d = (a-b)/(a+b); once d < 2^(-bits/6) the tail is below
-    // the working precision and remaining sqrt steps are skipped.
-    if ((a - b) << BigInt(Math.ceil(bits / 6)) < a + b) {
-      const m = (a + b) >> 1n;
-      const dScaled = ((a - b) << BigInt(bits)) / (a + b);
-      const d2 = (dScaled * dScaled) >> BigInt(bits);
-      const d4 = (d2 * d2) >> BigInt(bits);
-      a = m - ((m * (d2 / 4n + (5n * d4) / 64n)) >> BigInt(bits));
-      break;
+    if (Math.abs(a.e - b.e) <= 1) {
+      const eCommon = Math.min(a.e, b.e);
+      const aM = a.e > eCommon ? a.m << BigInt(a.e - eCommon) : a.m;
+      const bM = b.e > eCommon ? b.m << BigInt(b.e - eCommon) : b.m;
+      const diff = aM >= bM ? aM - bM : bM - aM;
+      const sum = aM + bM;
+      if (diff <= 4n) break;
+      if (diff << dCutShift < sum) {
+        const m = sum >> 1n;
+        const dScaled = (diff << BigInt(p)) / sum;
+        const d2 = (dScaled * dScaled) >> BigInt(p);
+        const d4 = (d2 * d2) >> BigInt(p);
+        const aFinal = m - ((m * ((d2 >> 2n) + ((5n * d4) >> 6n))) >> BigInt(p));
+        a = bfNorm(aFinal, eCommon, p);
+        break;
+      }
     }
   }
-  return (pi << BigInt(bits)) / (2n * a) - BigInt(t) * ln2;
+  const shift = -a.e - 1;
+  const piShifted = shift >= 0 ? pi << BigInt(shift) : pi >> BigInt(-shift);
+  return piShifted / a.m + BigInt(extraShift - t) * ln2;
 }
 
 // (10^e)! leading digits: ln10 only, no pi/ln2/AGM/sqrt.
 // frac(log10(n!)) = 0.5(e mod 2) - frac(10^e/ln10) + log10(2pi)/2.
 function factorialDigitsPow10(e: number): { firstDigits: string; numberLength: bigint } {
   const B = Math.ceil(e * Math.log2(10)) + 300;
-  const { ln10 } = bsConstants(B);
+  const ln10 = bsLn10(B);
   const scaled = (5n ** BigInt(e)) << BigInt(B + e);
   const q = scaled / ln10;
-  const r = scaled % ln10;
+  const r = scaled - q * ln10;
   const fracScaled = (r << 300n) / ln10; // frac(10^e/ln10) * 2^300
   const halfLog =
     (BigInt(
@@ -377,34 +415,29 @@ function factorialDigitsPow10(e: number): { firstDigits: string; numberLength: b
   };
 }
 
-// Leading digits via binary splitting + AGM, any size.
+// Leading digits via binary splitting + BigFloat AGM, any size.
+const HALF_LOG10_TWO_PI_2_300 =
+  (BigInt(
+    "3990899341790575247825035915076959502099341029212754937222404805260276506819885920712373",
+  ) <<
+    300n) /
+  10n ** 88n;
 function factorialDigitsBS(n: bigint): { firstDigits: string; numberLength: bigint } {
-  const digits = n.toString();
-  const bits = Math.ceil((digits.length + 80) * Math.log2(10)) + 20064; // AGM guard bits
-  const { ln2, ln10, pi } = bsConstants(bits);
-  const SCALE = 1n << BigInt(bits);
-  // m = n / 10^k in [1,10), binary fixed point from head digits.
-  const k = digits.length - 1;
-  const headDigits = Math.min(digits.length, Math.ceil(bits / Math.log2(10)) + 10);
-  const head = BigInt(digits.slice(0, headDigits));
-  const mFixed = (head << BigInt(bits)) / 10n ** BigInt(Math.min(headDigits, digits.length) - 1);
-  const lnN = agmLn(mFixed, bits, ln2, pi) + BigInt(k) * ln10;
-  // log10(n!) = n (ln n - 1)/ln10 + (ln(2 pi n))/(2 ln10), scaled 2^bits.
-  const term1 = (n * (lnN - SCALE) * SCALE) / ln10;
-  // (ln(2 pi))/(2 ln10) needs only 90-digit precision.
-  const halfLog10TwoPi =
-    (BigInt(
-      "3990899341790575247825381689786034882418978317628432104828734699680213421875954094822",
-    ) <<
-      BigInt(bits)) /
-    10n ** 85n;
-  const term2 = (lnN * SCALE) / (2n * ln10) + halfLog10TwoPi;
+  const L = bitLengthExact(n);
+  const p = L + Math.ceil(Math.log2(L + 300)) + 300;
+  const { ln2, ln10, pi } = bsConstants(p);
+  const lnN = agmLnOfBigInt(n, p, ln2, pi);
+  const FRAC = 300;
+  const term1 = ((n * (lnN - (1n << BigInt(p)))) << BigInt(FRAC)) / ln10;
+  const drop = p - FRAC;
+  const term2 =
+    ((lnN >> BigInt(drop)) << BigInt(FRAC)) / (2n * (ln10 >> BigInt(drop))) +
+    HALF_LOG10_TWO_PI_2_300;
   const total = term1 + term2;
-  const intPart = total >> BigInt(bits);
-  const frac = total - (intPart << BigInt(bits));
-  // mantissa = 10^frac via exp at 90-digit decimal precision.
-  const fracTop = (frac * 10n ** 90n) >> BigInt(bits);
+  let intPart = total >> BigInt(FRAC);
+  const frac = total - (intPart << BigInt(FRAC));
   const S90 = 10n ** 90n;
+  const fracTop = (frac * S90) >> BigInt(FRAC);
   const ln10Top = BigInt(
     "2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(
       0,
@@ -417,6 +450,10 @@ function factorialDigitsBS(n: bigint): { firstDigits: string; numberLength: bigi
   for (let i = 1n; expTerm > 0n; i++) {
     expTerm = (expTerm * x) / S90 / i;
     expSum += expTerm;
+  }
+  if (expSum >= 10n * S90) {
+    intPart += 1n;
+    expSum /= 10n;
   }
   return {
     firstDigits: expSum.toString().padStart(91, "0").slice(0, 30),
@@ -439,9 +476,8 @@ export function factorialDigits(n: bigint): { firstDigits: string; numberLength:
   if (reliable < 27) {
     const digits = n.toString();
     if (/^10*$/.test(digits)) return factorialDigitsPow10(digits.length - 1);
-    // General AGM path is not yet verified to leading-digit
-    // accuracy at this size; refuse rather than show wrong digits.
-    throw new CasError("factorial argument too large for leading digits");
+    if (digitsOfN > 100000) throw new CasError("factorial argument too large for leading digits");
+    return factorialDigitsBS(n);
   }
   const scaleExp = Math.min(digitsOfN + 80, 11099);
   const SCALE = 10n ** BigInt(scaleExp);
