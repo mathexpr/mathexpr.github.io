@@ -14,11 +14,23 @@ const input = document.querySelector<HTMLInputElement>("#input")!;
 const podsEl = document.querySelector<HTMLElement>("#pods")!;
 
 // Language: ?lang=en (default) or ?lang=ja; title stays "Math".
-const lang: Lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "en";
-document.documentElement.lang = lang;
-document.querySelector("#compute")!.textContent = ui[lang].compute;
-document.querySelector("#examples-label")!.textContent = ui[lang].examples;
-input.setAttribute("aria-label", ui[lang].expression);
+// Navigation never reloads the page: submit, example links, the
+// language switcher, and back/forward all go through pushState,
+// so text selection and page state survive every transition.
+let lang: Lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "en";
+let lastResult: CasResult | null = null;
+function applyLang(): void {
+  document.documentElement.lang = lang;
+  document.querySelector("#compute")!.textContent = ui[lang].compute;
+  document.querySelector("#examples-label")!.textContent = ui[lang].examples;
+  input.setAttribute("aria-label", ui[lang].expression);
+  languageSelect.value = lang;
+  languageSelect.setAttribute("aria-label", ui[lang].language);
+  for (const a of document.querySelectorAll<HTMLAnchorElement>(".examples a[href]")) {
+    const url = new URL(a.href, location.href);
+    a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
+  }
+}
 // Canonical query: lang is always last. The top page carries no
 // lang=en; with input present, lang is always appended
 // (?input=...&lang=en), lang last.
@@ -37,18 +49,23 @@ const canonicalSearch = (i: string | null, l: Lang): string => {
 const initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
   history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
-// Example links use the same canonical form.
-for (const a of document.querySelectorAll<HTMLAnchorElement>(".examples a[href]")) {
-  const url = new URL(a.href, location.href);
-  a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
-}
 // Language switcher: a dropdown at the bottom of the page.
 const languageSelect = document.querySelector<HTMLSelectElement>("#language-select")!;
-languageSelect.value = lang;
-languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next: Lang = languageSelect.value === "ja" ? "ja" : "en";
-  location.search = canonicalSearch(input.value.trim() || initialI, next);
+  navigate(input.value.trim() || null, next, true);
+});
+// Example links navigate without reloading.
+for (const a of document.querySelectorAll<HTMLAnchorElement>(".examples a[href]")) {
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const url = new URL(a.href, location.href);
+    navigate(url.searchParams.get("input"), lang, true);
+  });
+}
+window.addEventListener("popstate", () => {
+  const params = new URLSearchParams(location.search);
+  navigate(params.get("input"), params.get("lang") === "ja" ? "ja" : "en", false);
 });
 
 let worker: Worker | null = null;
@@ -61,6 +78,7 @@ function spawnWorker(): Worker {
 }
 
 function render(result: CasResult): void {
+  lastResult = result;
   podsEl.replaceChildren();
   for (const pod of result.pods) {
     const section = document.createElement("section");
@@ -196,17 +214,39 @@ function updateTitle(): void {
 
 input.addEventListener("input", updateTitle);
 
+// In-page navigation: update URL, language, and pods in place.
+function navigate(q: string | null, nextLang: Lang, push: boolean): void {
+  const langChanged = nextLang !== lang;
+  lang = nextLang;
+  if (push) history.pushState(null, "", canonicalSearch(q, lang) || location.pathname);
+  applyLang();
+  if (q) {
+    input.value = q;
+    updateTitle();
+    if (langChanged && lastResult && actor.getSnapshot().context.query === q) render(lastResult);
+    else run(q);
+  } else {
+    input.value = "";
+    podsEl.replaceChildren();
+    lastResult = null;
+    updateTitle();
+  }
+}
+
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q) return;
-  history.replaceState(null, "", canonicalSearch(q, lang));
-  run(q);
+  navigate(q, lang, true);
 });
 
+applyLang();
 const initial = new URLSearchParams(location.search).get("input");
 if (initial) {
   input.value = initial;
   run(initial);
 }
 updateTitle();
+// Offline: cache the app shell and MathJax so the page keeps
+// working with the network disconnected.
+if ("serviceWorker" in navigator) void navigator.serviceWorker.register("sw.js");

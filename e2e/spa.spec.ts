@@ -175,3 +175,34 @@ test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ pag
   await page.selectOption("#language-select", "en");
   await expect(page).toHaveURL(/\?input=sin%28x%29&lang=en$/);
 });
+
+test("navigation never reloads: selection survives, works offline", async ({ page, context }) => {
+  await page.goto("/?input=42&lang=en");
+  await expect(page.locator(".pod h2").first()).toHaveText("Input");
+  const selectTitle = () =>
+    page.evaluate(() => {
+      const h1 = document.querySelector("h1")!;
+      const range = document.createRange();
+      range.selectNodeContents(h1);
+      const sel = getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+  const selected = () => page.evaluate(() => getSelection()?.toString());
+  await selectTitle();
+  await page.fill("#input", "sin(x)");
+  await selectTitle();
+  await page.click("button[type=submit]");
+  await expect(page.locator("#pods")).toContainText("Taylor series");
+  expect(await selected()).toBe("Math");
+  await page.selectOption("#language-select", "ja");
+  await expect(page.locator(".pod h2").first()).toHaveText("入力");
+  expect(await selected()).toBe("Math");
+  await expect(page).toHaveURL(/\?input=sin%28x%29&lang=ja$/);
+  // Offline after first load: example navigation still computes.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await context.setOffline(true);
+  await page.click('.examples a[href*="1000001"]');
+  await expect(page.locator("#pods")).toContainText("素因数分解");
+  await context.setOffline(false);
+});

@@ -3014,10 +3014,19 @@ var form = document.querySelector("#form");
 var input = document.querySelector("#input");
 var podsEl = document.querySelector("#pods");
 var lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "en";
-document.documentElement.lang = lang;
-document.querySelector("#compute").textContent = ui[lang].compute;
-document.querySelector("#examples-label").textContent = ui[lang].examples;
-input.setAttribute("aria-label", ui[lang].expression);
+var lastResult = null;
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelector("#compute").textContent = ui[lang].compute;
+  document.querySelector("#examples-label").textContent = ui[lang].examples;
+  input.setAttribute("aria-label", ui[lang].expression);
+  languageSelect.value = lang;
+  languageSelect.setAttribute("aria-label", ui[lang].language);
+  for (const a of document.querySelectorAll(".examples a[href]")) {
+    const url = new URL(a.href, location.href);
+    a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
+  }
+}
 var strictEncode = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 var canonicalSearch = (i, l) => {
   if (!i)
@@ -3027,16 +3036,21 @@ var canonicalSearch = (i, l) => {
 var initialI = new URLSearchParams(location.search).get("input");
 if (location.search !== canonicalSearch(initialI, lang))
   history.replaceState(null, "", canonicalSearch(initialI, lang) || location.pathname);
-for (const a of document.querySelectorAll(".examples a[href]")) {
-  const url = new URL(a.href, location.href);
-  a.href = canonicalSearch(url.searchParams.get("input"), lang) || location.pathname;
-}
 var languageSelect = document.querySelector("#language-select");
-languageSelect.value = lang;
-languageSelect.setAttribute("aria-label", ui[lang].language);
 languageSelect.addEventListener("change", () => {
   const next = languageSelect.value === "ja" ? "ja" : "en";
-  location.search = canonicalSearch(input.value.trim() || initialI, next);
+  navigate(input.value.trim() || null, next, true);
+});
+for (const a of document.querySelectorAll(".examples a[href]")) {
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const url = new URL(a.href, location.href);
+    navigate(url.searchParams.get("input"), lang, true);
+  });
+}
+window.addEventListener("popstate", () => {
+  const params = new URLSearchParams(location.search);
+  navigate(params.get("input"), params.get("lang") === "ja" ? "ja" : "en", false);
 });
 var worker = null;
 var timer;
@@ -3046,6 +3060,7 @@ function spawnWorker() {
   return worker;
 }
 function render(result) {
+  lastResult = result;
   podsEl.replaceChildren();
   for (const pod of result.pods) {
     const section = document.createElement("section");
@@ -3164,17 +3179,39 @@ function updateTitle() {
   document.title = q ? `${q} - Math` : "Math";
 }
 input.addEventListener("input", updateTitle);
+function navigate(q, nextLang, push) {
+  const langChanged = nextLang !== lang;
+  lang = nextLang;
+  if (push)
+    history.pushState(null, "", canonicalSearch(q, lang) || location.pathname);
+  applyLang();
+  if (q) {
+    input.value = q;
+    updateTitle();
+    if (langChanged && lastResult && actor.getSnapshot().context.query === q)
+      render(lastResult);
+    else
+      run(q);
+  } else {
+    input.value = "";
+    podsEl.replaceChildren();
+    lastResult = null;
+    updateTitle();
+  }
+}
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q)
     return;
-  history.replaceState(null, "", canonicalSearch(q, lang));
-  run(q);
+  navigate(q, lang, true);
 });
+applyLang();
 var initial = new URLSearchParams(location.search).get("input");
 if (initial) {
   input.value = initial;
   run(initial);
 }
 updateTitle();
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("sw.js");
