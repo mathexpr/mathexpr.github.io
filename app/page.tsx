@@ -108,7 +108,18 @@ export default function Page() {
       setResult({
         ok: true,
         pods: [
-          { title: "Input", tex: `\\text{${query.replace(/([\\{}])/g, "\\$1")}}`, text: query },
+          {
+            title: "Input",
+            tex: query
+              .split("")
+              .map((c) =>
+                c === "^"
+                  ? "\\text{\\textasciicircum}"
+                  : `\\text{${c.replace(/([\\{}_])/g, "\\$1")}}`,
+              )
+              .join(""),
+            text: query,
+          },
           { title: "", tex: "", text: "" },
           { title: "", tex: "", text: "" },
         ],
