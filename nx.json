@@ -2,12 +2,46 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
-    "sharedGlobals": []
+    "sharedGlobals": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/knip.json",
+      "{workspaceRoot}/project.json",
+      "{workspaceRoot}/tsconfig.json"
+    ]
   },
   "targetDefaults": {
-    "build": { "dependsOn": ["^build"], "cache": true },
-    "test": { "dependsOn": ["build"], "cache": true },
-    "lint": { "cache": true },
-    "typecheck": { "dependsOn": ["^build"], "cache": true }
+    "build": {
+      "dependsOn": ["^build"],
+      "cache": true
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "cache": true
+    },
+    "lint": {
+      "cache": true
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "cache": true
+    },
+    "format": {
+      "cache": false
+    },
+    "check-format": {
+      "cache": false
+    },
+    "e2e": {
+      "cache": false
+    },
+    "serve": {
+      "cache": false
+    },
+    "dev": {
+      "cache": false
+    }
   }
 }
