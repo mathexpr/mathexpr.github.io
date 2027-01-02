@@ -130,7 +130,7 @@ export function parse(input: string): Ast {
         );
       }
       const fname = name === "Gamma" ? "gamma" : name;
-      if (name === "pi" || FUNCTIONS.has(fname)) {
+      if (name === "pi" || name === "tau" || FUNCTIONS.has(fname)) {
         pos += name.length;
         if (FUNCTIONS.has(fname)) {
           skip();

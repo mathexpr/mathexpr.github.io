@@ -76,7 +76,13 @@ export function approxValue(a: Ast, env?: ReadonlyMap<string, number>): number |
     case "num":
       return a.v.toNumber();
     case "var":
-      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : (env?.get(a.name) ?? null);
+      return a.name === "pi"
+        ? Math.PI
+        : a.name === "tau"
+          ? 2 * Math.PI
+          : a.name === "e"
+            ? Math.E
+            : (env?.get(a.name) ?? null);
     case "neg": {
       const v = approxValue(a.a, env);
       return v === null ? null : -v;

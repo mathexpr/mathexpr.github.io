@@ -135,7 +135,7 @@ export function parse(input) {
                 throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
             }
             const fname = name === "Gamma" ? "gamma" : name;
-            if (name === "pi" || FUNCTIONS.has(fname)) {
+            if (name === "pi" || name === "tau" || FUNCTIONS.has(fname)) {
                 pos += name.length;
                 if (FUNCTIONS.has(fname)) {
                     skip();

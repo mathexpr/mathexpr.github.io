@@ -13,7 +13,8 @@ export function toPoly(a) {
         case "num":
             return Poly.constant(a.v);
         case "var":
-            return Poly.variable(a.name);
+            // tau is exactly 2pi.
+            return a.name === "tau" ? Poly.variable("pi").scale(Rat.of(2)) : Poly.variable(a.name);
         case "neg":
             return toPoly(a.a).neg();
         case "add":

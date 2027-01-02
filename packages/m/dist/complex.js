@@ -68,13 +68,15 @@ export function complexValue(a, env) {
         case "var":
             return a.name === "pi"
                 ? cx(Math.PI)
-                : a.name === "e"
-                    ? cx(Math.E)
-                    : a.name === "i"
-                        ? cx(0, 1)
-                        : env?.has(a.name)
-                            ? cx(env.get(a.name))
-                            : null;
+                : a.name === "tau"
+                    ? cx(2 * Math.PI)
+                    : a.name === "e"
+                        ? cx(Math.E)
+                        : a.name === "i"
+                            ? cx(0, 1)
+                            : env?.has(a.name)
+                                ? cx(env.get(a.name))
+                                : null;
         case "neg": {
             const v = complexValue(a.a, env);
             return v === null ? null : cx(-v.re, -v.im);

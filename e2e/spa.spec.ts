@@ -25,7 +25,7 @@ test("input updates the title and renders pods", async ({ page }) => {
 
 test("equation solving pod shows the assumption", async ({ page }) => {
   await page.goto("/?i=ax%5E2%2Bbx%2Bc%3D0");
-  await expect(page.locator(".pod h2", { hasText: "Results" })).toBeVisible();
+  await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("\\sqrt{b^{2} - 4ac}");
   await expect(page).toHaveTitle("ax^2+bx+c=0 - Math");
 });
@@ -68,7 +68,7 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
   await expect(page.locator(".examples")).toContainText("ax^3+bx^2+cx+d=0");
   await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
   await page.click(".examples a[href*='ax%5E3']");
-  await expect(page.locator(".pod h2", { hasText: "Results" })).toBeVisible();
+  await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("aligned");
 });
 

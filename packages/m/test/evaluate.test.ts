@@ -237,8 +237,8 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(pod("[[a,b],[c,d]]", "Eigenvalues")!.text).toContain("sqrt(a^2 - 2ad + 4bc + d^2)");
   });
   test("linear systems via solve()", () => {
-    expect(pod("solve(x+y=3, x-y=1)", "Results")!.text).toContain("x = 2");
-    expect(pod("solve(x+y=3,x-y=1)", "Results")!.text).toContain("x = 2");
+    expect(pod("solve(x+y=3, x-y=1)", "Solutions")!.text).toContain("x = 2");
+    expect(pod("solve(x+y=3,x-y=1)", "Solutions")!.text).toContain("x = 2");
     expect(ev("solve(x+y=3)").ok).toBe(false);
     expect(ev("solve(x^2=1)").ok).toBe(false);
   });
@@ -257,21 +257,21 @@ describe("evaluate pods: algebra and calculus", () => {
 
 describe("evaluate pods: equations", () => {
   test("linear and quadratic, numeric and symbolic", () => {
-    expect(pod("2x+4=0", "Results")!.text).toBe("x = -2");
-    expect(pod("2x=0", "Results")!.text).toBe("x = 0");
-    expect(pod("ax+b=0", "Results")!.text).toContain("assuming a != 0");
-    expect(pod("ax^2+bx+c=0", "Results")!.tex).toContain("\\sqrt{b^{2} - 4ac}");
-    expect(pod("x^2+2x+1=0", "Results")!.text).toBe("x = -1");
-    expect(pod("x^2-1=0", "Results")).toBeDefined();
+    expect(pod("2x+4=0", "Solutions")!.text).toBe("x = -2");
+    expect(pod("2x=0", "Solutions")!.text).toBe("x = 0");
+    expect(pod("ax+b=0", "Solutions")!.text).toContain("assuming a != 0");
+    expect(pod("ax^2+bx+c=0", "Solutions")!.tex).toContain("\\sqrt{b^{2} - 4ac}");
+    expect(pod("x^2+2x+1=0", "Solutions")!.text).toBe("x = -1");
+    expect(pod("x^2-1=0", "Solutions")).toBeDefined();
   });
   test("cubic, quartic, quintic", () => {
-    expect(pod("x^3-6x^2+11x-6=0", "Results")!.text).toBe("x = 1\nx = 2\nx = 3");
-    expect(pod("ax^3+bx^2+cx+d=0", "Results")!.text).toContain("assuming a != 0");
-    const quartic = pod("ax^4+bx^3+cx^2+dx+e=0", "Results")!.text;
+    expect(pod("x^3-6x^2+11x-6=0", "Solutions")!.text).toBe("x = 1\nx = 2\nx = 3");
+    expect(pod("ax^3+bx^2+cx+d=0", "Solutions")!.text).toContain("assuming a != 0");
+    const quartic = pod("ax^4+bx^3+cx^2+dx+e=0", "Solutions")!.text;
     expect(quartic.split("\n")).toHaveLength(4);
     expect(quartic).toContain("assuming a != 0");
-    expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Results")!.text).toContain("Abel-Ruffini");
-    expect(pod("x^5-x=0", "Results")!.text).toContain("0");
+    expect(pod("ax^5+bx^4+cx^3+dx^2+ex+f=0", "Solutions")!.text).toContain("Abel-Ruffini");
+    expect(pod("x^5-x=0", "Solutions")!.text).toContain("0");
   });
 });
 
@@ -300,6 +300,18 @@ describe("evaluate pods: factorial and errors", () => {
     for (const s of ["(10^100)!", "10!"]) {
       expect(ev(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
     }
+  });
+  test("tau is 2pi", () => {
+    expect(titles("tau")).toEqual([
+      "Input",
+      "Decimal approximation",
+      "Symbol",
+      "Definition",
+      "Continued fraction",
+    ]);
+    expect(pod("tau", "Definition")!.text).toContain("tau = 2pi");
+    expect(pod("tau/2", "Result")!.text).toBe("pi");
+    expect(pod("exp(i*tau)", "Result")!.text).toBe("1");
   });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
@@ -381,13 +393,15 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("abs(1+i)", "Result")!.text).toBe("sqrt(2)");
   });
   test("equations with i in the coefficients", () => {
-    expect(pod("x+i=0", "Results")!.text).toBe("x = -i");
-    expect(pod("ix+1=0", "Results")!.text).toBe("x = i");
-    expect(pod("x^2+i=0", "Results")!.text.split("\n")).toHaveLength(2);
-    expect(pod("solve(x+y=i, x-y=1)", "Results")!.text).toBe("x = 1/2 + (1/2)i\ny = -1/2 + (1/2)i");
+    expect(pod("x+i=0", "Solutions")!.text).toBe("x = -i");
+    expect(pod("ix+1=0", "Solutions")!.text).toBe("x = i");
+    expect(pod("x^2+i=0", "Solutions")!.text.split("\n")).toHaveLength(2);
+    expect(pod("solve(x+y=i, x-y=1)", "Solutions")!.text).toBe(
+      "x = 1/2 + (1/2)i\ny = -1/2 + (1/2)i",
+    );
   });
   test("cubic solutions are one per line", () => {
-    const r = pod("ax^3+bx^2+cx+d=0", "Results")!;
+    const r = pod("ax^3+bx^2+cx+d=0", "Solutions")!;
     expect(r.text.split("\n")).toHaveLength(3);
     expect(r.tex).toContain("\\begin{aligned}");
     expect(r.tex.split("\\\\")).toHaveLength(3);

@@ -363,7 +363,7 @@ function evaluateInner(input: string): CasResult {
             tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "),
             text: input.trim(),
           },
-          { title: "Results", tex: sol.tex, text: sol.text },
+          { title: "Solutions", tex: sol.tex, text: sol.text },
         ],
       };
     }
@@ -479,10 +479,10 @@ function evaluateInner(input: string): CasResult {
       const f = factorTex(diff);
       if (f) pods.push({ title: "Factored form", tex: `${f} = 0`, text: f });
       const roots = symbolicSolve(diff);
-      if (roots) pods.push({ title: "Results", tex: roots.tex, text: roots.text });
-      // Input first, then Results, then the forms.
+      if (roots) pods.push({ title: "Solutions", tex: roots.tex, text: roots.text });
+      // Input first, then Solutions, then the forms.
       const rank = (title: string): number =>
-        title === "Input" ? 0 : title === "Results" ? 1 : title === "Expanded form" ? 2 : 3;
+        title === "Input" ? 0 : title === "Solutions" ? 1 : title === "Expanded form" ? 2 : 3;
       pods.sort((x, y) => rank(x.title) - rank(y.title));
       return { ok: true, pods };
     }
@@ -777,6 +777,30 @@ function evaluateInner(input: string): CasResult {
             title: "Continued fraction",
             tex: "[3; 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1, \\ldots]",
             text: "[3; 7, 15, 1, 292, ...]",
+          },
+        ],
+      };
+    }
+    if (ast.t === "var" && ast.name === "tau") {
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: "\\tau", text: "tau" },
+          {
+            title: "Decimal approximation",
+            tex: "6.28318530717958647693\\ldots",
+            text: "6.28318530717958647693...",
+          },
+          { title: "Symbol", tex: "\\tau", text: "tau" },
+          {
+            title: "Definition",
+            tex: "\\tau = 2\\pi\\text{, ratio of a circle's circumference to its radius}",
+            text: "tau = 2pi, ratio of circumference to radius",
+          },
+          {
+            title: "Continued fraction",
+            tex: "[6; 3, 1, 1, 7, 2, 146, 3, 6, 1, \\ldots]",
+            text: "[6; 3, 1, 1, 7, 2, 146, ...]",
           },
         ],
       };
@@ -1327,7 +1351,7 @@ function evaluateInner(input: string): CasResult {
       pods.push(conversion);
     const rank = (title: string): number => {
       if (title === "Input") return 0;
-      if (title === "Result" || title === "Results") return 1;
+      if (title === "Result" || title === "Solutions") return 1;
       if (title === "Gamma form" || title === "Factorial form") return 2;
       if (title === "Plots") return 3;
       if (title === "Geometric figure") return 4;

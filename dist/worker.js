@@ -225,7 +225,7 @@ function parse(input) {
         throw new CasError(`${name} is a function of the formal language; write ${name}(...) with parentheses`);
       }
       const fname = name === "Gamma" ? "gamma" : name;
-      if (name === "pi" || FUNCTIONS.has(fname)) {
+      if (name === "pi" || name === "tau" || FUNCTIONS.has(fname)) {
         pos += name.length;
         if (FUNCTIONS.has(fname)) {
           skip();
@@ -276,6 +276,8 @@ function decimalToRat(text) {
 function texAtom(v) {
   if (v === "pi")
     return "\\pi";
+  if (v === "tau")
+    return "\\tau";
   if (v === "lambda")
     return "\\lambda";
   if (/^[a-zA-Z]$/.test(v))
@@ -770,7 +772,7 @@ function approxValue(a, env) {
     case "num":
       return a.v.toNumber();
     case "var":
-      return a.name === "pi" ? Math.PI : a.name === "e" ? Math.E : env?.get(a.name) ?? null;
+      return a.name === "pi" ? Math.PI : a.name === "tau" ? 2 * Math.PI : a.name === "e" ? Math.E : env?.get(a.name) ?? null;
     case "neg": {
       const v = approxValue(a.a, env);
       return v === null ? null : -v;
@@ -880,7 +882,7 @@ function complexValue(a, env) {
     case "num":
       return cx2(a.v.toNumber());
     case "var":
-      return a.name === "pi" ? cx2(Math.PI) : a.name === "e" ? cx2(Math.E) : a.name === "i" ? cx2(0, 1) : env?.has(a.name) ? cx2(env.get(a.name)) : null;
+      return a.name === "pi" ? cx2(Math.PI) : a.name === "tau" ? cx2(2 * Math.PI) : a.name === "e" ? cx2(Math.E) : a.name === "i" ? cx2(0, 1) : env?.has(a.name) ? cx2(env.get(a.name)) : null;
     case "neg": {
       const v = complexValue(a.a, env);
       return v === null ? null : cx2(-v.re, -v.im);
@@ -1177,7 +1179,7 @@ function toPoly(a) {
     case "num":
       return Poly.constant(a.v);
     case "var":
-      return Poly.variable(a.name);
+      return a.name === "tau" ? Poly.variable("pi").scale(Rat.of(2)) : Poly.variable(a.name);
     case "neg":
       return toPoly(a.a).neg();
     case "add":
@@ -1854,7 +1856,7 @@ function astDerivative(a, v) {
     case "num":
       return num(0);
     case "var":
-      return num(a.name === v ? 1 : a.name === "pi" || a.name === "e" ? 0 : 0);
+      return num(a.name === v ? 1 : a.name === "pi" || a.name === "tau" || a.name === "e" ? 0 : 0);
     case "neg":
       return { t: "neg", a: astDerivative(a.a, v) };
     case "add":
@@ -3522,7 +3524,7 @@ function integralPod(v, exprTex, exprText, resultTex, resultText) {
 }
 function freeVariables(a, out = new Set) {
   if (a.t === "var") {
-    if (a.name !== "pi" && a.name !== "e" && a.name !== "i")
+    if (a.name !== "pi" && a.name !== "tau" && a.name !== "e" && a.name !== "i")
       out.add(a.name);
   } else if (a.t === "call") {
     if ((a.name === "sum" || a.name === "product" || a.name === "limit") && a.args?.length) {
@@ -11137,7 +11139,7 @@ function evaluateInner(input) {
             tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "),
             text: input.trim()
           },
-          { title: "Results", tex: sol.tex, text: sol.text }
+          { title: "Solutions", tex: sol.tex, text: sol.text }
         ]
       };
     }
@@ -11228,8 +11230,8 @@ function evaluateInner(input) {
         pods.push({ title: "Factored form", tex: `${f} = 0`, text: f });
       const roots = symbolicSolve(diff);
       if (roots)
-        pods.push({ title: "Results", tex: roots.tex, text: roots.text });
-      const rank = (title) => title === "Input" ? 0 : title === "Results" ? 1 : title === "Expanded form" ? 2 : 3;
+        pods.push({ title: "Solutions", tex: roots.tex, text: roots.text });
+      const rank = (title) => title === "Input" ? 0 : title === "Solutions" ? 1 : title === "Expanded form" ? 2 : 3;
       pods.sort((x, y) => rank(x.title) - rank(y.title));
       return { ok: true, pods };
     }
@@ -11491,6 +11493,30 @@ function evaluateInner(input) {
             title: "Continued fraction",
             tex: "[3; 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1, \\ldots]",
             text: "[3; 7, 15, 1, 292, ...]"
+          }
+        ]
+      };
+    }
+    if (ast.t === "var" && ast.name === "tau") {
+      return {
+        ok: true,
+        pods: [
+          { title: "Input", tex: "\\tau", text: "tau" },
+          {
+            title: "Decimal approximation",
+            tex: "6.28318530717958647693\\ldots",
+            text: "6.28318530717958647693..."
+          },
+          { title: "Symbol", tex: "\\tau", text: "tau" },
+          {
+            title: "Definition",
+            tex: "\\tau = 2\\pi\\text{, ratio of a circle's circumference to its radius}",
+            text: "tau = 2pi, ratio of circumference to radius"
+          },
+          {
+            title: "Continued fraction",
+            tex: "[6; 3, 1, 1, 7, 2, 146, 3, 6, 1, \\ldots]",
+            text: "[6; 3, 1, 1, 7, 2, 146, ...]"
           }
         ]
       };
@@ -11912,7 +11938,7 @@ function evaluateInner(input) {
     const rank = (title) => {
       if (title === "Input")
         return 0;
-      if (title === "Result" || title === "Results")
+      if (title === "Result" || title === "Solutions")
         return 1;
       if (title === "Gamma form" || title === "Factorial form")
         return 2;

@@ -101,7 +101,7 @@ export function astDerivative(a, v) {
         case "num":
             return num(0);
         case "var":
-            return num(a.name === v ? 1 : a.name === "pi" || a.name === "e" ? 0 : 0);
+            return num(a.name === v ? 1 : a.name === "pi" || a.name === "tau" || a.name === "e" ? 0 : 0);
         case "neg":
             return { t: "neg", a: astDerivative(a.a, v) };
         case "add":
