@@ -90,7 +90,7 @@ function render(result: CasResult): void {
       for (const step of pod.details) {
         const item = document.createElement("li");
         item.className = "pod-step";
-        item.textContent = `\\[${step}\\]`;
+        item.textContent = `\\[${translateAnnotation(step, lang)}\\]`;
         list.append(item);
       }
       details.append(list);
