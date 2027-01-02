@@ -288,7 +288,7 @@ describe("evaluate pods: factorial and errors", () => {
     expect(JSON.stringify(r)).not.toContain("factorial function");
     expect(r.pods.some((p) => p.title === "Gamma form")).toBe(false);
     const result = r.pods[1]!;
-    expect(result.text).toBe("162940433245933737341793465...735616000...000");
+    expect(result.text).toBe("162940433245933737341793465...73561600...0");
     // Supplementary counts are a note in scientific notation,
     // with TeX lines for rendering.
     expect(result.note).toBe(

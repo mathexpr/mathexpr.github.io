@@ -688,7 +688,6 @@ function evaluateInner(input) {
                 const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
                 const fd = factorialDigits(n);
                 const first = fd.firstDigits.slice(0, 27);
-                const zeroRun = "0".repeat(3);
                 const scientific = (value) => {
                     const digits = value.toString();
                     if (digits.length <= 6)
@@ -707,8 +706,8 @@ function evaluateInner(input) {
                         { title: "Input", tex: astTex(ast), text: input.trim() },
                         {
                             title: "Result",
-                            tex: `${first}\\ldots${lastDigits}${zeroRun}\\ldots${zeroRun}`,
-                            text: `${first}...${lastDigits}${zeroRun}...${zeroRun}`,
+                            tex: `${first}\\ldots${lastDigits}00\\ldots0`,
+                            text: `${first}...${lastDigits}00...0`,
                             note: `(${scientific(fd.numberLength)} decimal digits)\n(${scientific(info.trailingZeros)} trailing zeroes)`,
                             noteTex: [
                                 `\\left(${scientificTex(fd.numberLength)}\\ \\text{decimal digits}\\right)`,

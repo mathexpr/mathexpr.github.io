@@ -42,7 +42,7 @@ m.evaluate("(10^100)!"); // JSON result pods, exactly what the SPA displays
     {
       "title": "Result",
       "tex": "162940433245933737341793465\\ldots735616000\\ldots000",
-      "text": "162940433245933737341793465...735616000...000",
+      "text": "162940433245933737341793465...73561600...0",
       "note": "(9.95657×10^101 decimal digits)\n(2.49999×10^99 trailing zeroes)",
       "noteTex": [
         "\\left(9.95657\\times 10^{101}\\ \\text{decimal digits}\\right)",
@@ -105,7 +105,7 @@ Ordinary differential equations in prime notation are solved with a step-by-step
 
 - The factorial extends to the complex plane as `z! = Gamma(z + 1)`; `gamma(z)` (also `Gamma(z)`) is recognized.
 - A top-level gamma input shows its Factorial form (`gamma(6)` shows `5!`, `gamma(z)` shows `(z - 1)!`, and even the poles convert: `gamma(0)` shows `(-1)!`); a factorial shows its Gamma form only when the argument is not a natural number (`x!` shows `Gamma(x + 1)`, `(1/2)!` shows `Gamma(3/2)`, `(-1)!` shows `Gamma(0)`; a pure natural factorial such as `5!` needs no Gamma form).
-- A huge natural factorial is a Result in abbreviated digit form (`(10^100)!` gives `162940433245933737341793465...735616000...000`: first 27 digits, last non-zero digits, trailing zeroes), with the digit count and trailing-zero count in scientific notation appended as a small TeX-rendered note (`(9.95657×10^101 decimal digits)`, `(2.49999×10^99 trailing zeroes)`).
+- A huge natural factorial is a Result in abbreviated digit form (`(10^100)!` gives `162940433245933737341793465...73561600...0`: first 27 digits, last non-zero digits, trailing zeroes), with the digit count and trailing-zero count in scientific notation appended as a small TeX-rendered note (`(9.95657×10^101 decimal digits)`, `(2.49999×10^99 trailing zeroes)`).
 - `i! = Gamma(1+i) approx 0.498015668118 - 0.154949828302i`, `(1/2)! = sqrt(pi)/2`, `gamma(1/2) = sqrt(pi)`; `(-1)!`, `gamma(0)` and the other poles are explicitly undefined.
 
 ### Zeta
