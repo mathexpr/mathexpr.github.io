@@ -82,9 +82,9 @@ describe("evaluate pods: numbers", () => {
     expect(ev("1+1==").ok).toBe(false);
     expect(titles("10!").slice(0, 2)).toEqual(["Input", "Result"]);
     const t = titles("12");
-    expect(t.indexOf("Previous prime")).toBe(t.indexOf("Prime factorization") + 1);
+    expect(t.indexOf("Divisors")).toBe(t.indexOf("Prime factorization") + 1);
+    expect(t.indexOf("Previous prime")).toBe(t.indexOf("Divisors") + 1);
     expect(t.indexOf("Next prime")).toBe(t.indexOf("Previous prime") + 1);
-    expect(t.indexOf("Divisors")).toBe(t.indexOf("Next prime") + 1);
   });
   test("non-integer exact values keep Decimal approximation", () => {
     expect(pod("sqrt(2)", "Decimal approximation")!.text).toContain("1.4142135623730951");
