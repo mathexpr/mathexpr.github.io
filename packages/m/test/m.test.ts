@@ -38,9 +38,9 @@ describe("m.evaluate", () => {
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
       "Prime factorization",
+      "Divisors",
       "Previous prime",
       "Next prime",
-      "Divisors",
       "Roman numerals",
       "Binary form",
     ]);

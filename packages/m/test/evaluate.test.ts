@@ -19,9 +19,9 @@ describe("evaluate pods: numbers", () => {
     expect(titles("12")).toEqual([
       "Input",
       "Prime factorization",
+      "Divisors",
       "Previous prime",
       "Next prime",
-      "Divisors",
       "Roman numerals",
       "Binary form",
     ]);
