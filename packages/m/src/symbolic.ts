@@ -595,6 +595,58 @@ function integMul(a: Ast, v: string, depth: number): Ast | null {
         divAst({ t: "pow", a: sinF, b: numAst(Rat.of(2)) }, numAst(lin.k.mul(Rat.of(2)))),
       );
   }
+  // sin(u)^2 / cos(u)^2 written as a product.
+  if (
+    f.t === "call" &&
+    g.t === "call" &&
+    f.name === g.name &&
+    (f.name === "sin" || f.name === "cos") &&
+    JSON.stringify(f.a) === JSON.stringify(g.a)
+  )
+    return scale(integ({ t: "pow", a: f, b: numAst(Rat.of(2)) }, v, depth + 1));
+  // e^(a x) e^(b x) = e^((a+b) x).
+  const expArg = (x: Ast): Ast | null =>
+    x.t === "call" && x.name === "exp"
+      ? x.a
+      : x.t === "pow" && x.a.t === "var" && x.a.name === "e"
+        ? x.b
+        : null;
+  const ea = expArg(f),
+    eb = expArg(g);
+  if (ea !== null && eb !== null) {
+    const sum = addAst(ea, eb);
+    const lin = linearCoeffs(sum, v);
+    if (lin !== null) return scale(divAst({ t: "call", name: "exp", a: sum }, numAst(lin.k)));
+    if (constRat(sum) !== null) return scale(mulAst({ t: "call", name: "exp", a: sum }, varAst(v)));
+  }
+  // e^(a x) sin(b x) / cos(b x): the standard closed form.
+  const expF =
+    f.t === "call" && f.name === "exp"
+      ? f
+      : g.t === "call" && g.name === "exp"
+        ? g
+        : f.t === "pow" && f.a.t === "var" && f.a.name === "e"
+          ? { t: "call" as const, name: "exp", a: f.b }
+          : g.t === "pow" && g.a.t === "var" && g.a.name === "e"
+            ? { t: "call" as const, name: "exp", a: g.b }
+            : null;
+  const trigF = sinF ?? cosF;
+  if (expF && trigF) {
+    const la = linearCoeffs(expF.a, v);
+    const lb = linearCoeffs(trigF.a, v);
+    if (la !== null && lb !== null && la.b.isZero() && lb.b.isZero()) {
+      const a = la.k,
+        b = lb.k;
+      const denom = a.mul(a).add(b.mul(b));
+      const sinT: Ast = { t: "call", name: "sin", a: trigF.a };
+      const cosT: Ast = { t: "call", name: "cos", a: trigF.a };
+      const combo =
+        trigF.name === "sin"
+          ? subAst(mulAst(numAst(a), sinT), mulAst(numAst(b), cosT))
+          : addAst(mulAst(numAst(a), cosT), mulAst(numAst(b), sinT));
+      return scale(divAst(mulAst(expF, combo), numAst(denom)));
+    }
+  }
   // Polynomial times an elementary factor: integration by parts.
   for (const [pAst, eAst] of [
     [f, g],

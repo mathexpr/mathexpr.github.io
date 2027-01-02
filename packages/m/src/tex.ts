@@ -7,6 +7,8 @@ export function texAtom(v: string): string {
   if (v === "pi") return "\\pi";
   if (v === "lambda") return "\\lambda";
   if (/^[a-zA-Z]$/.test(v)) return v;
+  const subscript = v.match(/^([a-zA-Z])_(\d+)$/);
+  if (subscript) return `${subscript[1]}_{${subscript[2]}}`;
   // composite atoms carry their structure in the name; render it as math,
   // never as \\mathrm{...} with raw parentheses/carets inside.
   try {

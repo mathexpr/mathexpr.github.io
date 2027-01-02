@@ -2889,6 +2889,22 @@ function render(result) {
       note.textContent = pod.note;
       section.append(note);
     }
+    if (pod.details?.length) {
+      const details = document.createElement("details");
+      details.className = "pod-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Step-by-step solution";
+      details.append(summary);
+      const list = document.createElement("ol");
+      for (const step of pod.details) {
+        const item = document.createElement("li");
+        item.className = "pod-step";
+        item.textContent = `\\[${step}\\]`;
+        list.append(item);
+      }
+      details.append(list);
+      section.append(details);
+    }
     if (pod.plot) {
       const ys = pod.plot.flatMap((pt) => pt ? [pt.y] : []);
       const ymin = Math.min(...ys, 0), ymax = Math.max(...ys, 0);

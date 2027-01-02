@@ -31,6 +31,7 @@ export {
 } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
 export { identifySequence, parseSequence, sequencePods } from "./sequence.ts";
+export { odePods } from "./ode.ts";
 export {
   complexValue,
   factorialComplex,

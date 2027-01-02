@@ -24,6 +24,7 @@ export { intValue, approxValue } from "./values.js";
 export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./factorial.js";
 export { evaluate } from "./evaluate.js";
 export { identifySequence, parseSequence, sequencePods } from "./sequence.js";
+export { odePods } from "./ode.js";
 export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./complex.js";
 export { containsTrigFunction, samplePlot } from "./plot.js";
 export { bernoulli, zetaComplex, zetaExact } from "./zeta.js";

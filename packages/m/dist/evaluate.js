@@ -15,6 +15,7 @@ import { factorInteger, nextPrime, previousPrime } from "./prime.js";
 import { R0, R1, Rat } from "./rat.js";
 import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.js";
 import { astDerivative, astIntegral, mainVariable, simplifyAst } from "./symbolic.js";
+import { odePods } from "./ode.js";
 import { parseSequence, sequencePods } from "./sequence.js";
 import { astText, astTex } from "./tex.js";
 import { casResultSchema } from "./schema.js";
@@ -399,6 +400,9 @@ function evaluateInner(input) {
             if (!topLevelEquals && stripped)
                 body = stripped;
         }
+        const ode = odePods(body);
+        if (ode !== null)
+            return { ok: true, pods: ode };
         const sequence = parseSequence(body);
         if (sequence !== null)
             return { ok: true, pods: sequencePods(body, sequence) };

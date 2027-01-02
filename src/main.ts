@@ -39,6 +39,24 @@ function render(result: CasResult): void {
       note.textContent = pod.note;
       section.append(note);
     }
+    if (pod.details?.length) {
+      // Step-by-step solution: a full-width details disclosure,
+      // each step typeset on its own line.
+      const details = document.createElement("details");
+      details.className = "pod-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Step-by-step solution";
+      details.append(summary);
+      const list = document.createElement("ol");
+      for (const step of pod.details) {
+        const item = document.createElement("li");
+        item.className = "pod-step";
+        item.textContent = `\\[${step}\\]`;
+        list.append(item);
+      }
+      details.append(list);
+      section.append(details);
+    }
     if (pod.plot) {
       // Null entries break the curve (tan(x) asymptotes): draw one
       // path per segment between breaks.

@@ -280,6 +280,9 @@ function texAtom(v) {
     return "\\lambda";
   if (/^[a-zA-Z]$/.test(v))
     return v;
+  const subscript = v.match(/^([a-zA-Z])_(\d+)$/);
+  if (subscript)
+    return `${subscript[1]}_{${subscript[2]}}`;
   try {
     return astTex(parse(v));
   } catch {
@@ -2280,6 +2283,32 @@ function integMul(a, v, depth) {
     if (lin !== null)
       return scale(divAst({ t: "pow", a: sinF, b: numAst(Rat.of(2)) }, numAst(lin.k.mul(Rat.of(2)))));
   }
+  if (f.t === "call" && g.t === "call" && f.name === g.name && (f.name === "sin" || f.name === "cos") && JSON.stringify(f.a) === JSON.stringify(g.a))
+    return scale(integ({ t: "pow", a: f, b: numAst(Rat.of(2)) }, v, depth + 1));
+  const expArg = (x) => x.t === "call" && x.name === "exp" ? x.a : x.t === "pow" && x.a.t === "var" && x.a.name === "e" ? x.b : null;
+  const ea = expArg(f), eb = expArg(g);
+  if (ea !== null && eb !== null) {
+    const sum = addAst(ea, eb);
+    const lin = linearCoeffs(sum, v);
+    if (lin !== null)
+      return scale(divAst({ t: "call", name: "exp", a: sum }, numAst(lin.k)));
+    if (constRat(sum) !== null)
+      return scale(mulAst({ t: "call", name: "exp", a: sum }, varAst(v)));
+  }
+  const expF = f.t === "call" && f.name === "exp" ? f : g.t === "call" && g.name === "exp" ? g : f.t === "pow" && f.a.t === "var" && f.a.name === "e" ? { t: "call", name: "exp", a: f.b } : g.t === "pow" && g.a.t === "var" && g.a.name === "e" ? { t: "call", name: "exp", a: g.b } : null;
+  const trigF = sinF ?? cosF;
+  if (expF && trigF) {
+    const la = linearCoeffs(expF.a, v);
+    const lb = linearCoeffs(trigF.a, v);
+    if (la !== null && lb !== null && la.b.isZero() && lb.b.isZero()) {
+      const a = la.k, b = lb.k;
+      const denom = a.mul(a).add(b.mul(b));
+      const sinT = { t: "call", name: "sin", a: trigF.a };
+      const cosT = { t: "call", name: "cos", a: trigF.a };
+      const combo = trigF.name === "sin" ? subAst(mulAst(numAst(a), sinT), mulAst(numAst(b), cosT)) : addAst(mulAst(numAst(a), cosT), mulAst(numAst(b), sinT));
+      return scale(divAst(mulAst(expF, combo), numAst(denom)));
+    }
+  }
   for (const [pAst, eAst] of [
     [f, g],
     [g, f]
@@ -3853,6 +3882,836 @@ function factorInteger(n0, maxIterations = 4000000) {
   return { factors, complete: unfactored === null, proven, unfactored };
 }
 
+// packages/m/dist/ode.js
+var R02 = Rat.of(0);
+var R12 = Rat.of(1);
+var num = (v) => ({ t: "num", v: typeof v === "number" ? Rat.of(v) : v });
+var vr = (name) => ({ t: "var", name });
+var add = (a, b) => simplifyAst({ t: "add", a, b });
+var sub = (a, b) => simplifyAst({ t: "sub", a, b });
+var mul = (a, b) => simplifyAst({ t: "mul", a, b });
+var div = (a, b) => simplifyAst({ t: "div", a, b });
+var pow = (a, b) => simplifyAst({ t: "pow", a, b });
+var call = (name, a) => ({ t: "call", name, a });
+var neg = (a) => simplifyAst({ t: "neg", a });
+var isZeroAst = (a) => a.t === "num" && a.v.isZero();
+function addTerm(p, key, c) {
+  const next = (p.terms.get(key) ?? R02).add(c);
+  if (next.isZero())
+    p.terms.delete(key);
+  else
+    p.terms.set(key, next);
+}
+function polyAst2(p) {
+  let acc = num(R02);
+  for (const [key, c] of p.sortedTerms()) {
+    const abs = c.sign() < 0 ? c.neg() : c;
+    let term = num(abs);
+    for (const [name, e] of parseKey(key)) {
+      const atom = /^[a-zA-Z][a-zA-Z0-9_]*$/.test(name) ? vr(name) : parse(name);
+      term = mul(term, e === 1 ? atom : pow(atom, num(e)));
+    }
+    acc = c.sign() < 0 ? sub(acc, term) : add(acc, term);
+  }
+  return acc;
+}
+function constRat2(a) {
+  const s = simplifyAst(a);
+  return s.t === "num" ? s.v : null;
+}
+function polyConst(p) {
+  return p.constantValue();
+}
+function sqrtRat(r) {
+  if (r.sign() < 0)
+    return mul(sqrtRat(r.neg()), vr("i"));
+  let { n, d } = r, coeffN = 1n, coeffD = 1n;
+  for (let p = 2n;p * p <= n; p++)
+    while (n % (p * p) === 0n) {
+      n /= p * p;
+      coeffN *= p;
+    }
+  for (let p = 2n;p * p <= d; p++)
+    while (d % (p * p) === 0n) {
+      d /= p * p;
+      coeffD *= p;
+    }
+  const coeff = new Rat(coeffN, coeffD);
+  const radicand = n * d;
+  const total = coeff.div(Rat.of(Number(d)));
+  return mul(num(total), radicand === 1n ? num(R12) : call("sqrt", num(Rat.of(Number(radicand)))));
+}
+function ratSolve(matrix, rhs) {
+  const n = rhs.length;
+  const a = matrix.map((row, i) => [...row, rhs[i]]);
+  for (let col = 0, row = 0;col < n && row < n; col++, row++) {
+    let pivot = -1;
+    for (let i = row;i < n; i++)
+      if (!a[i][col].isZero()) {
+        pivot = i;
+        break;
+      }
+    if (pivot < 0)
+      return null;
+    [a[row], a[pivot]] = [a[pivot], a[row]];
+    const pv = a[row][col];
+    for (let j = col;j <= n; j++)
+      a[row][j] = a[row][j].div(pv);
+    for (let i = 0;i < n; i++) {
+      if (i === row || a[i][col].isZero())
+        continue;
+      const f = a[i][col];
+      for (let j = col;j <= n; j++)
+        a[i][j] = a[i][j].sub(f.mul(a[row][j]));
+    }
+  }
+  return a.map((row) => row[n]);
+}
+function splitTopLevel(s) {
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0;i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(" || ch === "[")
+      depth++;
+    else if (ch === ")" || ch === "]")
+      depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(s.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(s.slice(start));
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+function placeholder(s, v) {
+  return s.replaceAll(`d^2y/d${v}^2`, "V").replaceAll(`dy/d${v}`, "U").replace(/y'''/g, "W").replace(/y''/g, "V").replace(/y'/g, "U").replace(new RegExp(`y\\(\\s*${v}\\s*\\)`, "g"), "y");
+}
+function diffOde(a, v) {
+  switch (a.t) {
+    case "num":
+      return num(R02);
+    case "var":
+      if (a.name === v)
+        return num(R12);
+      if (a.name === "y")
+        return vr("U");
+      if (a.name === "U")
+        return vr("V");
+      if (a.name === "V")
+        return vr("W");
+      return num(R02);
+    case "neg":
+      return neg(diffOde(a.a, v));
+    case "add":
+    case "sub":
+      return simplifyAst({ t: a.t, a: diffOde(a.a, v), b: diffOde(a.b, v) });
+    case "mul":
+      return add(mul(diffOde(a.a, v), a.b), mul(a.a, diffOde(a.b, v)));
+    case "div":
+      return div(sub(mul(diffOde(a.a, v), a.b), mul(a.a, diffOde(a.b, v))), pow(a.b, num(2)));
+    case "pow": {
+      const e = constRat2(a.b);
+      if (e !== null)
+        return mul(mul(num(e), pow(a.a, num(e.sub(R12)))), diffOde(a.a, v));
+      return astDerivative(a, v);
+    }
+    case "call":
+      return mul(astDerivative(call(a.name, vr(v)), v), diffOde(a.a, v));
+    default:
+      return num(R02);
+  }
+}
+function rationalAst(a) {
+  switch (a.t) {
+    case "div": {
+      const x = rationalAst(a.a), y = rationalAst(a.b);
+      return { num: mul(x.num, y.den), den: mul(x.den, y.num) };
+    }
+    case "mul": {
+      const x = rationalAst(a.a), y = rationalAst(a.b);
+      return { num: mul(x.num, y.num), den: mul(x.den, y.den) };
+    }
+    case "add":
+    case "sub": {
+      const x = rationalAst(a.a), y = rationalAst(a.b);
+      const numPart = a.t === "add" ? add(mul(x.num, y.den), mul(y.num, x.den)) : sub(mul(x.num, y.den), mul(y.num, x.den));
+      return { num: numPart, den: mul(x.den, y.den) };
+    }
+    case "neg": {
+      const x = rationalAst(a.a);
+      return { num: neg(x.num), den: x.den };
+    }
+    case "pow": {
+      const e = constRat2(a.b);
+      if (e !== null && e.d === 1n) {
+        const x = rationalAst(a.a);
+        const n = Number(e.n);
+        return n >= 0 ? { num: pow(x.num, num(n)), den: pow(x.den, num(n)) } : { num: pow(x.den, num(-n)), den: pow(x.num, num(-n)) };
+      }
+      return { num: a, den: num(R12) };
+    }
+    default:
+      return { num: a, den: num(R12) };
+  }
+}
+function linearOde(equation, v) {
+  const eq = equation.indexOf("=");
+  if (eq < 0)
+    return null;
+  let lhsText = equation.slice(0, eq).trim();
+  const rhsText = equation.slice(eq + 1).trim();
+  const outer = lhsText.match(/^\((.*)\)'\s*(?:\/\s*(.+))?$/s);
+  let lhs;
+  if (outer && /y'/.test(outer[1])) {
+    lhs = diffOde(parse(placeholder(outer[1], v)), v);
+    if (outer[2])
+      lhs = div(lhs, parse(placeholder(outer[2], v)));
+  } else
+    lhs = parse(placeholder(lhsText, v));
+  const rhs = parse(placeholder(rhsText, v));
+  const diff = sub(lhs, rhs);
+  let poly;
+  try {
+    poly = toPoly(rationalAst(diff).num);
+  } catch {
+    return null;
+  }
+  const names = ["y", "U", "V", "W"];
+  const coeffs = [new Poly, new Poly, new Poly, new Poly];
+  const rest = new Poly;
+  for (const [key, c] of poly.terms) {
+    const mono = parseKey(key);
+    const yFactors = names.filter((name) => (mono.get(name) ?? 0) > 0);
+    const yDegree = names.reduce((sum, name) => sum + (mono.get(name) ?? 0), 0);
+    if (yDegree > 1)
+      return null;
+    const target = yFactors.length === 1 ? coeffs[names.indexOf(yFactors[0])] : rest;
+    const reduced = new Map(mono);
+    if (yFactors.length === 1)
+      reduced.delete(yFactors[0]);
+    const reducedKey = [...reduced.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([name, e]) => `${name}\x02${e}`).join("\x01");
+    addTerm(target, reducedKey, c);
+  }
+  let order = 3;
+  while (order > 0 && coeffs[order].isZero())
+    order--;
+  if (order === 0)
+    return null;
+  const rhsPoly = new Poly;
+  for (const [key, c] of rest.terms)
+    addTerm(rhsPoly, key, c.neg());
+  return { order, coeffs: coeffs.slice(0, order + 1), rhs: rhsPoly, v };
+}
+function equationTex(coeffs, variable) {
+  const terms = [];
+  for (let e = coeffs.length - 1;e >= 0; e--) {
+    const c = coeffs[e];
+    if (c.isZero())
+      continue;
+    const abs = c.sign() < 0 ? c.neg() : c;
+    const factor = e === 0 ? "" : e === 1 ? variable : `${variable}^{${e}}`;
+    const coeff = factor && abs.isOne() ? "" : texOf(num(abs));
+    terms.push(`${terms.length === 0 ? c.sign() < 0 ? "-" : "" : c.sign() < 0 ? " - " : " + "}${coeff}${factor}`);
+  }
+  return terms.length ? terms.join("") : "0";
+}
+function simplifyExp(a) {
+  const factors = [];
+  const flatten = (x, sign) => {
+    if (x.t === "mul") {
+      flatten(x.a, sign);
+      flatten(x.b, sign);
+    } else if (x.t === "div") {
+      flatten(x.a, sign);
+      flatten(x.b, sign === 1 ? -1 : 1);
+    } else
+      factors.push({ ast: x, sign });
+  };
+  if (a.t === "mul" || a.t === "div") {
+    flatten(a, 1);
+    let exponent = num(R02);
+    const rest = [];
+    let denominator = num(R12);
+    for (const { ast, sign } of factors) {
+      const expArg = ast.t === "call" && ast.name === "exp" ? ast.a : ast.t === "pow" && ast.a.t === "var" && ast.a.name === "e" ? ast.b : null;
+      if (expArg !== null)
+        exponent = sign === 1 ? add(exponent, expArg) : sub(exponent, expArg);
+      else if (sign === 1)
+        rest.push(simplifyExp(ast));
+      else
+        denominator = mul(denominator, simplifyExp(ast));
+    }
+    try {
+      exponent = polyAst2(toPoly(exponent));
+    } catch {}
+    let out = isZeroAst(exponent) ? num(R12) : pow(vr("e"), exponent);
+    for (const factor of rest)
+      out = mul(out, factor);
+    return isZeroAst(sub(denominator, num(R12))) ? out : div(out, denominator);
+  }
+  switch (a.t) {
+    case "call":
+      return a.name === "exp" ? pow(vr("e"), simplifyExp(a.a)) : { ...a, a: simplifyExp(a.a) };
+    case "add":
+    case "sub":
+    case "pow":
+      return simplifyAst({ t: a.t, a: simplifyExp(a.a), b: simplifyExp(a.b) });
+    case "neg":
+      return neg(simplifyExp(a.a));
+    default:
+      return a;
+  }
+}
+function simplifyPoly(a) {
+  try {
+    return polyAst2(toPoly(a));
+  } catch {
+    return a;
+  }
+}
+function texOf(a) {
+  return astTex(a);
+}
+function solutionTex(basis, particular, constants) {
+  const terms = [];
+  basis.forEach((b, i) => {
+    const c = constants[i];
+    if (c !== null && c !== undefined) {
+      if (!c.isZero())
+        terms.push(mul(num(c), b));
+    } else
+      terms.push(mul(vr(`C_${i + 1}`), b));
+  });
+  if (!isZeroAst(particular))
+    terms.push(particular);
+  if (terms.length === 0)
+    return "0";
+  return texOf(terms.reduce((acc, t) => add(acc, t)));
+}
+function solutionText(basis, particular, constants) {
+  const terms = [];
+  basis.forEach((b, i) => {
+    const c = constants[i];
+    if (c !== null && c !== undefined) {
+      if (!c.isZero())
+        terms.push(mul(num(c), b));
+    } else
+      terms.push(mul(vr(`C_${i + 1}`), b));
+  });
+  if (!isZeroAst(particular))
+    terms.push(particular);
+  if (terms.length === 0)
+    return "0";
+  return astText(terms.reduce((acc, t) => add(acc, t)));
+}
+function polynomialParticular(coeffs, rhs, v) {
+  if (rhs.variables().some((name) => name !== v))
+    return null;
+  const degree = Math.max(0, rhs.degree());
+  let mult = 0;
+  while (mult < coeffs.length && coeffs[mult].isZero())
+    mult++;
+  const exponents = Array.from({ length: degree + 1 }, (_, i) => mult + i);
+  const apply = (e) => {
+    const out = new Poly;
+    coeffs.forEach((c, order) => {
+      if (c.isZero() || e < order)
+        return;
+      let falling = R12;
+      for (let i = 0;i < order; i++)
+        falling = falling.mul(Rat.of(e - i));
+      const key = e - order === 0 ? "" : `${v}\x02${e - order}`;
+      addTerm(out, key, c.mul(falling));
+    });
+    return out;
+  };
+  const rows = [];
+  const target = [];
+  for (let e = 0;e <= degree; e++) {
+    rows.push(exponents.map((exp) => {
+      const p = apply(exp);
+      const key = e === 0 ? "" : `${v}\x02${e}`;
+      return p.terms.get(key) ?? R02;
+    }));
+    target.push(rhs.terms.get(e === 0 ? "" : `${v}\x02${e}`) ?? R02);
+  }
+  const solved = ratSolve(rows, target);
+  if (solved === null)
+    return null;
+  let particular = num(R02);
+  exponents.forEach((e, i) => {
+    if (!solved[i].isZero())
+      particular = add(particular, mul(num(solved[i]), pow(vr(v), num(e))));
+  });
+  return {
+    particular,
+    steps: [
+      `\\text{Particular solution by undetermined coefficients: } y_p = ${texOf(particular)}`
+    ]
+  };
+}
+function variationParticular(basis, rhs, lead, v) {
+  if (basis.length !== 2)
+    return null;
+  const [y1, y2] = basis;
+  let wronskian = sub(mul(y1, astDerivative(y2, v)), mul(astDerivative(y1, v), y2));
+  const samples = [0.3, 0.7, 1.1].map((x) => approxValue(wronskian, new Map([[v, x]])));
+  if (samples.every((w) => w !== null && Math.abs(w - samples[0]) < 0.000000001)) {
+    const w = samples[0];
+    for (let d = 1;d <= 1000; d++) {
+      const n = Math.round(w * d);
+      if (Math.abs(n / d - w) < 0.000000001) {
+        wronskian = num(new Rat(BigInt(n), BigInt(d)));
+        break;
+      }
+    }
+  }
+  const w = approxValue(wronskian, new Map([[v, 0.7]]));
+  if (w === null || w === 0)
+    return null;
+  const f = div(rhs, num(lead));
+  const i1 = astIntegral(div(mul(y2, f), wronskian), v);
+  const i2 = astIntegral(div(mul(y1, f), wronskian), v);
+  if (i1 === null || i2 === null)
+    return null;
+  const particular = simplifyPoly(simplifyExp(sub(mul(y2, i2), mul(y1, i1))));
+  return {
+    particular,
+    steps: [
+      `\\text{Particular solution by variation of parameters, Wronskian } W = ${texOf(simplifyAst(wronskian))}`,
+      `y_p = -y_1 \\int \\frac{y_2 f}{W}\\,d${v} + y_2 \\int \\frac{y_1 f}{W}\\,d${v} = ${texOf(particular)}`
+    ]
+  };
+}
+function solveLinear(ode) {
+  const { order, coeffs, rhs, v } = ode;
+  const rhsAst = polyAst2(rhs);
+  const homogeneous = rhs.isZero();
+  const constantCoeffs = coeffs.map(polyConst);
+  const steps = [];
+  const classParts = [
+    `${["", "first", "second", "third"][order]}-order`,
+    "linear",
+    homogeneous ? "homogeneous" : "nonhomogeneous"
+  ];
+  if (constantCoeffs.every((c) => c !== null))
+    classParts.push("constant coefficients");
+  const classification = classParts.join(" ");
+  if (order === 2 && constantCoeffs[2] !== null && !constantCoeffs[2].isZero() && constantCoeffs[1]?.isZero() && constantCoeffs[0]?.isZero() && !homogeneous) {
+    const f = div(rhsAst, num(constantCoeffs[2]));
+    const once = astIntegral(f, v);
+    const twice = once === null ? null : astIntegral(once, v);
+    if (once !== null && twice !== null) {
+      steps.push(`\\text{Integrate both sides: } y' = ${texOf(once)} + C_2`, `\\text{Integrate again: } y = ${texOf(twice)} + C_2 ${v} + C_1`);
+      return { classification, basis: [num(R12), vr(v)], particular: twice, steps };
+    }
+  }
+  if (order === 1 && constantCoeffs.every((c) => c !== null)) {
+    const [a0, a1] = constantCoeffs;
+    const rate = a0.div(a1).neg();
+    const basis = [
+      rate.isZero() ? num(R12) : rate.isOne() ? pow(vr("e"), vr(v)) : pow(vr("e"), mul(num(rate), vr(v)))
+    ];
+    steps.push(`\\text{Integrating factor } \\mu = e^{\\int ${texOf(num(a0.div(a1)))}\\,d${v}} = ${texOf(call("exp", mul(num(a0.div(a1)), vr(v))))}`);
+    let particular = num(R02);
+    if (!homogeneous) {
+      const inner = astIntegral(mul(call("exp", mul(num(a0.div(a1)), vr(v))), div(rhsAst, num(a1))), v);
+      if (inner === null)
+        return null;
+      particular = simplifyPoly(simplifyExp(mul(basis[0], inner)));
+      steps.push(`y_p = ${texOf(particular)}`);
+    }
+    return { classification, basis, particular, steps };
+  }
+  if (order === 2 && constantCoeffs.every((c) => c !== null)) {
+    const [a0, a1, a2] = constantCoeffs;
+    const disc = a1.mul(a1).sub(Rat.of(4).mul(a2).mul(a0));
+    steps.push(`\\text{Characteristic equation: } ${equationTex([a0, a1, a2], "r")} = 0`);
+    let basis;
+    if (disc.sign() > 0) {
+      const root = sqrtRat(disc);
+      const r1 = simplifyPoly(div(add(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
+      const r2 = simplifyPoly(div(sub(num(a1.neg()), root), num(Rat.of(2).mul(a2))));
+      steps.push(`r = ${texOf(r1)},\\quad r = ${texOf(r2)}`);
+      basis = [
+        pow(vr("e"), simplifyPoly(mul(r1, vr(v)))),
+        pow(vr("e"), simplifyPoly(mul(r2, vr(v))))
+      ];
+      basis = basis.map((b, i) => {
+        const r = i === 0 ? r1 : r2;
+        const rc = constRat2(r);
+        if (rc?.isZero())
+          return num(R12);
+        if (rc?.isOne())
+          return pow(vr("e"), vr(v));
+        if (rc !== null)
+          return pow(vr("e"), mul(num(rc), vr(v)));
+        return b;
+      });
+    } else if (disc.isZero()) {
+      const r = a1.neg().div(Rat.of(2).mul(a2));
+      steps.push(`r = ${texOf(num(r))} \\text{ (double root)}`);
+      const expTerm = r.isZero() ? num(R12) : pow(vr("e"), mul(num(r), vr(v)));
+      basis = [expTerm, mul(vr(v), expTerm)];
+    } else {
+      const alpha = a1.neg().div(Rat.of(2).mul(a2));
+      const betaAst = div(sqrtRat(disc.neg()), num(Rat.of(2).mul(a2)));
+      const beta = constRat2(betaAst);
+      steps.push(`r = ${alpha.isZero() ? "" : `${texOf(num(alpha))} `}\\pm ${beta?.isOne() ? "" : texOf(betaAst)}i`);
+      const envelope = alpha.isZero() ? num(R12) : pow(vr("e"), mul(num(alpha), vr(v)));
+      const arg = beta !== null ? mul(num(beta), vr(v)) : mul(betaAst, vr(v));
+      basis = [mul(envelope, call("cos", arg)), mul(envelope, call("sin", arg))];
+    }
+    steps.push(`\\text{Homogeneous solution: } y_h = C_1 ${texOf(basis[0])} + C_2 ${texOf(basis[1])}`);
+    let particular = num(R02);
+    if (!homogeneous) {
+      const found = polynomialParticular(constantCoeffs, rhs, v) ?? variationParticular(basis, rhsAst, a2, v);
+      if (found === null)
+        return null;
+      particular = found.particular;
+      steps.push(...found.steps);
+    }
+    return { classification, basis, particular, steps };
+  }
+  if (order === 3 && constantCoeffs.every((c) => c !== null)) {
+    const [a0, a1, a2, a3] = constantCoeffs;
+    const roots = [];
+    let coeffsLeft = [a0, a1, a2, a3];
+    for (let attempt = 0;attempt < 3; attempt++) {
+      const degree = coeffsLeft.length - 1;
+      let found = null;
+      for (let p = -24;p <= 24 && found === null; p++)
+        for (let q = 1;q <= 12; q++) {
+          const r = new Rat(BigInt(p), BigInt(q));
+          let value = R02;
+          coeffsLeft.forEach((c, i) => {
+            value = value.add(c.mul(r.pow(i)));
+          });
+          if (value.isZero()) {
+            found = r;
+            break;
+          }
+        }
+      if (found === null)
+        break;
+      roots.push(found);
+      const next = Array.from({ length: degree }, () => R02);
+      let carry = R02;
+      for (let i = degree;i >= 1; i--) {
+        carry = coeffsLeft[i].add(carry.mul(found));
+        next[i - 1] = carry;
+      }
+      coeffsLeft = next;
+    }
+    if (roots.length === 3) {
+      steps.push(`\\text{Characteristic roots: } ${roots.map((r) => `r = ${texOf(num(r))}`).join(",\\quad ")}`);
+      const seen = new Map;
+      const basis = roots.map((r) => {
+        const key = r.toString();
+        const multiplicity = seen.get(key) ?? 0;
+        seen.set(key, multiplicity + 1);
+        const expTerm = r.isZero() ? num(R12) : pow(vr("e"), mul(num(r), vr(v)));
+        return multiplicity === 0 ? expTerm : mul(pow(vr(v), num(multiplicity)), expTerm);
+      });
+      let particular = num(R02);
+      if (!homogeneous) {
+        const found = polynomialParticular(constantCoeffs, rhs, v);
+        if (found === null)
+          return null;
+        particular = found.particular;
+        steps.push(...found.steps);
+      }
+      return { classification, basis, particular, steps };
+    }
+    return null;
+  }
+  if (order === 2 && coeffs[0].isZero()) {
+    const a2 = coeffs[2];
+    const a1 = coeffs[1];
+    const a2Terms = [...a2.terms.entries()];
+    const a1Terms = [...a1.terms.entries()];
+    if (a2Terms.length === 1 && a1Terms.length <= 1 && rhs.variables().every((name) => name === v)) {
+      const [key, lead] = a2Terms[0];
+      const exponent = parseKey(key).get(v) ?? 0;
+      const a1Coeff = a1Terms.length === 0 ? R02 : a1Terms[0][1];
+      const a1Exponent = a1Terms.length === 0 ? exponent - 1 : parseKey(a1Terms[0][0]).get(v) ?? 0;
+      if (exponent >= 1 && a1Exponent === exponent - 1 && !lead.isZero()) {
+        const k = a1Coeff.div(lead);
+        const shifted = (shift) => {
+          const out = new Poly;
+          for (const [key, c] of rhs.terms) {
+            const e = (parseKey(key).get(v) ?? 0) + shift;
+            addTerm(out, e === 0 ? "" : `${v}\x02${e}`, c.div(lead));
+          }
+          return polyAst2(out);
+        };
+        const standardRhs = shifted(-exponent);
+        steps.push(`\\text{Standard form: } y'' + \\frac{${texOf(num(k))}}{${v}}y' = ${texOf(standardRhs)}`, `\\text{Integrating factor } ${v}^{${texOf(num(k))}}\\text{: } \\left(${v}^{${texOf(num(k))}}y'\\right)' = ${texOf(k.d === 1n ? shifted(Number(k.n) - exponent) : mul(pow(vr(v), num(k)), standardRhs))}`);
+        const outputs = [...rhs.terms.keys()].map((key) => parseKey(key).get(v) ?? 0).sort((a, b) => a - b);
+        const exponents = outputs.map((e) => e + 2 - exponent);
+        const operatorCoeff = (exp) => lead.mul(Rat.of(exp * (exp - 1))).add(a1Coeff.mul(Rat.of(exp)));
+        if (exponents.some((exp) => operatorCoeff(exp).isZero()))
+          return null;
+        const rows = outputs.map((e) => exponents.map((exp) => exp + exponent - 2 === e ? operatorCoeff(exp) : R02));
+        const target = outputs.map((e) => rhs.terms.get(e === 0 ? "" : `${v}\x02${e}`) ?? R02);
+        const solved = outputs.length === 0 ? [] : ratSolve(rows, target);
+        if (solved === null)
+          return null;
+        let particular = num(R02);
+        exponents.forEach((e, i) => {
+          if (!solved[i].isZero())
+            particular = add(particular, mul(num(solved[i]), pow(vr(v), num(e))));
+        });
+        const second = k.isOne() ? call("ln", call("abs", vr(v))) : pow(vr(v), num(R12.sub(k)));
+        steps.push(`\\text{Integrate twice; homogeneous solutions } 1 \\text{ and } ${texOf(second)}`, `\\text{Particular solution: } y_p = ${texOf(particular)}`);
+        return { classification, basis: [num(R12), second], particular, steps };
+      }
+    }
+  }
+  if (order === 2 && homogeneous) {
+    const term = (p, e) => {
+      const entries = [...p.terms.entries()];
+      if (entries.length === 0)
+        return R02;
+      if (entries.length !== 1)
+        return null;
+      const [key, c] = entries[0];
+      return (parseKey(key).get(v) ?? 0) === e && p.variables().every((name) => name === v) ? c : null;
+    };
+    const a2 = term(coeffs[2], 2);
+    const a1 = term(coeffs[1], 1);
+    const a0 = term(coeffs[0], 0);
+    if (a2 !== null && a1 !== null && a0 !== null && !a2.isZero()) {
+      const b = a1.sub(a2);
+      const disc = b.mul(b).sub(Rat.of(4).mul(a2).mul(a0));
+      steps.push(`\\text{Euler equation: try } y = ${v}^m\\text{, indicial equation } ${equationTex([a0, b, a2], "m")} = 0`);
+      if (disc.sign() >= 0) {
+        const root = sqrtRat(disc);
+        const m1 = simplifyPoly(div(add(num(b.neg()), root), num(Rat.of(2).mul(a2))));
+        const m2 = simplifyPoly(div(sub(num(b.neg()), root), num(Rat.of(2).mul(a2))));
+        steps.push(`m = ${texOf(m1)},\\quad m = ${texOf(m2)}`);
+        const basis = disc.isZero() ? [pow(vr(v), m1), mul(call("ln", call("abs", vr(v))), pow(vr(v), m1))] : [pow(vr(v), m1), pow(vr(v), m2)];
+        return { classification, basis, particular: num(R02), steps };
+      }
+      const alpha = b.neg().div(Rat.of(2).mul(a2));
+      const beta = div(sqrtRat(disc.neg()), num(Rat.of(2).mul(a2)));
+      steps.push(`m = ${texOf(num(alpha))} \\pm ${texOf(beta)}i`);
+      const envelope = pow(vr(v), num(alpha));
+      const arg = mul(beta, call("ln", call("abs", vr(v))));
+      return {
+        classification,
+        basis: [mul(envelope, call("cos", arg)), mul(envelope, call("sin", arg))],
+        particular: num(R02),
+        steps
+      };
+    }
+  }
+  return null;
+}
+function limitRat(a, v, at) {
+  const exact = constRat2(substitute(a, v, num(at)));
+  if (exact !== null)
+    return exact;
+  const center = at.toNumber();
+  const atCenter = approxValue(a, new Map([[v, center]]));
+  if (atCenter !== null && Number.isFinite(atCenter)) {
+    for (let d = 1;d <= 1e4; d++) {
+      const n = Math.round(atCenter * d);
+      if (Math.abs(n / d - atCenter) < 0.000000001)
+        return new Rat(BigInt(n), BigInt(d));
+    }
+  }
+  const values = [];
+  for (const eps of [0.0001, 0.000001, 0.00000001]) {
+    for (const sgn of [1, -1]) {
+      const value = approxValue(a, new Map([[v, center + sgn * eps]]));
+      if (value !== null && Number.isFinite(value))
+        values.push(value);
+    }
+  }
+  if (values.length === 0)
+    return null;
+  const last = values[values.length - 1];
+  if (Math.abs(last) > 1e6)
+    return "singular";
+  if (Math.abs(last) < 0.000001)
+    return R02;
+  for (let d = 1;d <= 1e4; d++) {
+    const n = Math.round(last * d);
+    if (Math.abs(n / d - last) < 0.000000001)
+      return new Rat(BigInt(n), BigInt(d));
+  }
+  return null;
+}
+function applyInitialConditions(solution, ics, v) {
+  const n = solution.basis.length;
+  const constants = Array.from({ length: n }, () => null);
+  if (ics.length === 0)
+    return { constants, steps: [] };
+  const rows = [];
+  const rhs = [];
+  const steps = [];
+  const derivative = (a, order) => {
+    let out = a;
+    for (let i = 0;i < order; i++)
+      out = simplifyAst(astDerivative(out, v));
+    return out;
+  };
+  for (const ic of ics) {
+    const row = Array.from({ length: n }, () => R02);
+    let particularValue = limitRat(derivative(solution.particular, ic.order), v, ic.at);
+    if (particularValue === "singular" || particularValue === null)
+      return null;
+    let singular = false;
+    for (let i = 0;i < n; i++) {
+      const value = limitRat(derivative(solution.basis[i], ic.order), v, ic.at);
+      if (value === "singular") {
+        const constraint = Array.from({ length: n }, () => R02);
+        constraint[i] = R12;
+        rows.push(constraint);
+        rhs.push(R02);
+        steps.push(`\\text{The term } C_${i + 1} ${texOf(solution.basis[i])}\\text{ is singular at } ${v} = ${texOf(num(ic.at))}\\text{, so finiteness gives } C_${i + 1} = 0`);
+        singular = true;
+      } else if (value === null)
+        return null;
+      else
+        row[i] = value;
+    }
+    rows.push(row);
+    rhs.push(ic.value.sub(particularValue));
+    if (!singular)
+      steps.push(`${ic.text.replaceAll("'", "'")}\\text{: } ${row.map((c, i) => c.isZero() ? null : c.isOne() ? `C_${i + 1}` : `${texOf(num(c))}C_${i + 1}`).filter(Boolean).join(" + ")} = ${texOf(num(ic.value.sub(particularValue)))}`);
+  }
+  const solved = solveRows(rows, rhs, n);
+  if (solved === null)
+    return null;
+  solved.forEach((value, i) => {
+    constants[i] = value;
+  });
+  steps.push(constants.map((c, i) => c === null ? null : `C_${i + 1} = ${texOf(num(c))}`).filter(Boolean).join(",\\quad "));
+  return { constants, steps };
+}
+function solveRows(rows, rhs, n) {
+  const a = rows.map((row, i) => [...row, rhs[i]]);
+  const pivotColOfRow = [];
+  let row = 0;
+  for (let col = 0;col < n && row < a.length; col++) {
+    let pivot = -1;
+    for (let i = row;i < a.length; i++)
+      if (!a[i][col].isZero()) {
+        pivot = i;
+        break;
+      }
+    if (pivot < 0)
+      continue;
+    [a[row], a[pivot]] = [a[pivot], a[row]];
+    const pv = a[row][col];
+    for (let j = col;j <= n; j++)
+      a[row][j] = a[row][j].div(pv);
+    for (let i = 0;i < a.length; i++) {
+      if (i === row || a[i][col].isZero())
+        continue;
+      const f = a[i][col];
+      for (let j = col;j <= n; j++)
+        a[i][j] = a[i][j].sub(f.mul(a[row][j]));
+    }
+    pivotColOfRow.push(col);
+    row++;
+  }
+  for (const r of a)
+    if (r.slice(0, n).every((c) => c.isZero()) && !r[n].isZero())
+      return null;
+  const out = Array.from({ length: n }, () => null);
+  pivotColOfRow.forEach((col, i) => {
+    out[col] = a[i][n];
+  });
+  return out;
+}
+function inputTex(input) {
+  return input.replace(/\^(\d+)/g, "^{$1}").replaceAll("(", "\\left(").replaceAll(")", "\\right)").replaceAll(",", ",\\ ");
+}
+function odePods(input) {
+  if (!/y'''|y''|y'|dy\/d|d\^2y\/d/.test(input))
+    return null;
+  const v = /\bt\b/.test(input) && !/\bx\b/.test(input) ? "t" : "x";
+  const parts = splitTopLevel(input);
+  const ics = [];
+  const equationParts = [];
+  for (const part of parts) {
+    const ic = part.match(/^y('{0,3})\(\s*([^)]+)\)\s*=\s*(.+)$/);
+    if (ic) {
+      const at = constRat2(parse(ic[2]));
+      const value = constRat2(parse(ic[3]));
+      if (at === null || value === null)
+        return null;
+      ics.push({ order: ic[1].length, at, value, text: part });
+    } else
+      equationParts.push(part);
+  }
+  if (equationParts.length !== 1)
+    return null;
+  let ode;
+  try {
+    ode = linearOde(equationParts[0], v);
+  } catch {
+    return null;
+  }
+  const pods = [{ title: "Input", tex: inputTex(input.trim()), text: input.trim() }];
+  if (ode === null) {
+    pods.push({
+      title: "ODE classification",
+      tex: "\\text{nonlinear or not identified}",
+      text: "nonlinear or not identified"
+    });
+    return pods;
+  }
+  const solution = solveLinear(ode);
+  if (solution === null) {
+    pods.push({
+      title: "ODE classification",
+      tex: `\\text{${ode.order === 2 ? "second" : ode.order === 1 ? "first" : "third"}-order linear}`,
+      text: "linear ODE; no closed-form solution identified"
+    });
+    return pods;
+  }
+  const applied = applyInitialConditions(solution, ics, v);
+  const constants = applied?.constants ?? solution.basis.map(() => null);
+  const steps = [...new Set([...solution.steps, ...applied?.steps ?? []])];
+  steps.push(`y = ${solutionTex(solution.basis, solution.particular, constants)}`);
+  pods.push({
+    title: "ODE classification",
+    tex: `\\text{${solution.classification}}`,
+    text: solution.classification
+  });
+  pods.push({
+    title: "Solution",
+    tex: `y = ${solutionTex(solution.basis, solution.particular, constants)}`,
+    text: `y = ${solutionText(solution.basis, solution.particular, constants)}`,
+    details: steps
+  });
+  if (constants.every((c) => c !== null)) {
+    let expr = solution.particular;
+    solution.basis.forEach((b, i) => {
+      expr = add(expr, mul(num(constants[i]), b));
+    });
+    const points = [];
+    for (let i = 0;i <= 200; i++) {
+      const x = -5 + i / 20;
+      const y = approxValue(expr, new Map([[v, x]]));
+      points.push(y !== null && Number.isFinite(y) && Math.abs(y) < 1e6 ? { x, y } : null);
+    }
+    if (points.some((p) => p !== null))
+      pods.push({
+        title: "Plots",
+        tex: `y = ${solutionTex(solution.basis, solution.particular, constants)}`,
+        text: `plot of y = ${solutionText(solution.basis, solution.particular, constants)}`,
+        plot: points
+      });
+  }
+  return pods;
+}
+
 // packages/m/dist/sequence.js
 function parseSequence(input) {
   const body = input.trim();
@@ -3931,7 +4790,7 @@ function coeffTerm(coeff, factorTex, factorText) {
 var aTex = (sub) => `a_{${sub}}`;
 var initialTex = (terms, count) => terms.slice(0, count).map((t, i) => `${aTex(`${i}`)} = ${ratTex(t)}`).join(",\\quad ");
 var initialText = (terms, count) => terms.slice(0, count).map((t, i) => `a_${i} = ${ratText(t)}`).join(", ");
-function solveLinear(matrix, rhs) {
+function solveLinear2(matrix, rhs) {
   const n = rhs.length;
   const rows = matrix.map((row, i) => [...row, rhs[i]]);
   for (let col = 0;col < n; col++) {
@@ -4016,7 +4875,7 @@ function polynomialSequence(terms) {
     if (diffs.every((d) => d.n === diffs[0].n && d.d === diffs[0].d)) {
       if (terms.length < degree + 3 && degree > 0)
         return null;
-      const coeffs = solveLinear(Array.from({ length: degree + 1 }, (_, n) => Array.from({ length: degree + 1 }, (_, e) => Rat.of(n).pow(e))), terms.slice(0, degree + 1));
+      const coeffs = solveLinear2(Array.from({ length: degree + 1 }, (_, n) => Array.from({ length: degree + 1 }, (_, e) => Rat.of(n).pow(e))), terms.slice(0, degree + 1));
       if (coeffs === null)
         return null;
       const valueAt = (n) => coeffs.reduce((s, c, e) => s.add(c.mul(Rat.of(n).pow(e))), R0);
@@ -4133,7 +4992,7 @@ function linearRecurrenceSequence(terms) {
   for (let order = 2;order <= 4; order++) {
     if (terms.length < 2 * order + 1)
       continue;
-    const coeffs = solveLinear(Array.from({ length: order }, (_, i) => {
+    const coeffs = solveLinear2(Array.from({ length: order }, (_, i) => {
       const n = order + i;
       return Array.from({ length: order }, (_, k) => terms[n - 1 - k]);
     }), terms.slice(order, 2 * order));
@@ -9753,7 +10612,8 @@ var podSchema = object({
   tex: string2(),
   text: string2(),
   plot: array(plotPointSchema.nullable()).optional(),
-  note: string2().optional()
+  note: string2().optional(),
+  details: array(string2()).optional()
 });
 var casResultSchema = object({
   ok: boolean2(),
@@ -10082,6 +10942,9 @@ function evaluateInner(input) {
       if (!topLevelEquals && stripped)
         body = stripped;
     }
+    const ode = odePods(body);
+    if (ode !== null)
+      return { ok: true, pods: ode };
     const sequence = parseSequence(body);
     if (sequence !== null)
       return { ok: true, pods: sequencePods(body, sequence) };

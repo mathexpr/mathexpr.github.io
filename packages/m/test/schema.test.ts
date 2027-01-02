@@ -5,10 +5,20 @@ describe("zod schema for evaluate JSON", () => {
   test("accepts a well-formed result", () => {
     const r = parseCasResult({
       ok: true,
-      pods: [{ title: "Input", tex: "x", text: "x", plot: [{ x: 0, y: 1 }], note: "small text" }],
+      pods: [
+        {
+          title: "Input",
+          tex: "x",
+          text: "x",
+          plot: [{ x: 0, y: 1 }],
+          note: "small text",
+          details: ["step one"],
+        },
+      ],
     });
     expect(r.pods[0]!.plot).toEqual([{ x: 0, y: 1 }]);
     expect(r.pods[0]!.note).toBe("small text");
+    expect(r.pods[0]!.details).toEqual(["step one"]);
   });
   test("rejects malformed results", () => {
     expect(() => parseCasResult(null)).toThrow();

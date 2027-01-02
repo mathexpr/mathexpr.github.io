@@ -24,6 +24,18 @@
   .pod-body {
     overflow-x: auto;
   }
+  .pod-details {
+    width: 100%;
+  }
+  .pod-details summary {
+    @apply cursor-pointer text-[#555];
+  }
+  .pod-details ol {
+    @apply m-0 list-decimal pl-6;
+  }
+  .pod-step {
+    overflow-x: auto;
+  }
   .pod-note {
     @apply text-[0.85em] text-[#555];
     white-space: pre-line;

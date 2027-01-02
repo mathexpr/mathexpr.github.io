@@ -12,6 +12,7 @@ export { intValue, approxValue } from "./values.ts";
 export { factorialInfo, factorialDigits, lastNonZeroDigitOfFactorial, lastNonZeroDigitsOfFactorial, } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
 export { identifySequence, parseSequence, sequencePods } from "./sequence.ts";
+export { odePods } from "./ode.ts";
 export { complexValue, factorialComplex, formatComplex, formatGaussian, gammaComplex, gaussianValue, } from "./complex.ts";
 export type { Complex, Gaussian } from "./complex.ts";
 export { containsTrigFunction, samplePlot } from "./plot.ts";

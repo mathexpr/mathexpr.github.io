@@ -102,3 +102,19 @@ test("sequence identification and huge factorial note", async ({ page }) => {
     .evaluate((el) => getComputedStyle(el).fontSize);
   expect(parseFloat(noteSize)).toBeLessThan(parseFloat(bodySize));
 });
+
+test("ODE step-by-step solution in a details disclosure", async ({ page }) => {
+  await page.goto("/?i=y%27%27%20%3D%20-y");
+  await expect(page.locator(".pod h2").first()).toHaveText("Input");
+  await expect(page.locator("#pods")).toContainText("second-order linear homogeneous");
+  const details = page.locator(".pod-details");
+  await expect(details).toBeVisible();
+  await details.locator("summary").click();
+  await expect(details).toContainText("Characteristic equation");
+  const width = await details.evaluate((el) => el.getBoundingClientRect().width);
+  const podWidth = await page
+    .locator(".pod")
+    .last()
+    .evaluate((el) => el.getBoundingClientRect().width);
+  expect(width).toBeGreaterThan(podWidth * 0.9);
+});

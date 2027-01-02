@@ -25,6 +25,7 @@ import { factorInteger, nextPrime, previousPrime, type AdjacentPrime } from "./p
 import { R0, R1, Rat } from "./rat.ts";
 import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.ts";
 import { astDerivative, astIntegral, mainVariable, simplifyAst } from "./symbolic.ts";
+import { odePods } from "./ode.ts";
 import { parseSequence, sequencePods } from "./sequence.ts";
 import { astText, astTex } from "./tex.ts";
 import { casResultSchema, type CasResult } from "./schema.ts";
@@ -398,6 +399,8 @@ function evaluateInner(input: string): CasResult {
       }
       if (!topLevelEquals && stripped) body = stripped;
     }
+    const ode = odePods(body);
+    if (ode !== null) return { ok: true, pods: ode };
     const sequence = parseSequence(body);
     if (sequence !== null) return { ok: true, pods: sequencePods(body, sequence) };
     const eq = body.indexOf("=");
