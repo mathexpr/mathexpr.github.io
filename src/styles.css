@@ -80,6 +80,7 @@
      are left-aligned inside the centered column. */
   .pod-body mjx-container {
     flex: 0 1 auto;
+    width: fit-content;
     max-width: 100%;
     overflow-x: auto;
     margin-block: 0 !important;
