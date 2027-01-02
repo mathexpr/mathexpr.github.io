@@ -1064,6 +1064,18 @@ function evaluateInner(input: string): CasResult {
         }
       }
     }
+    // Expression simplification (cancellation, common denominators,
+    // exponent laws): x^2*x^3 = x^5, x/x = 1, 1/x + 1/y = (x+y)/(xy),
+    // exp(x)*exp(x) = exp(2x), sqrt(x)^2 = x.
+    if (!pods.some((pod) => pod.title === "Simplified form" || pod.title === "Result")) {
+      const simplified = simplifyAst(ast);
+      const simplifiedText = astText(simplified);
+      if (simplifiedText !== astText(ast) && !pods.some((pod) => pod.text === simplifiedText)) {
+        if (simplified.t === "num")
+          pods.push({ title: "Result", tex: simplified.v.tex(), text: simplifiedText });
+        else pods.push({ title: "Simplified form", tex: astTex(simplified), text: simplifiedText });
+      }
+    }
     // Constant complex expressions: exact form when there is one
     // (sqrt(i) = (1+i)/sqrt(2), exp(i*pi) = -1, sin(i) = i sinh(1)),
     // otherwise the gamma/factorial value written with its numeric
@@ -1401,19 +1413,20 @@ function evaluateInner(input: string): CasResult {
       if (title === "Plots") return 3;
       if (title === "Geometric figure") return 4;
       if (title === "Alternate form") return 5;
-      if (title === "Expanded form") return 6;
-      if (title === "Roots" || title.startsWith("Real roots")) return 7;
+      if (title === "Simplified form") return 6;
+      if (title === "Expanded form") return 7;
+      if (title === "Roots" || title.startsWith("Real roots")) return 8;
       // Derivative and integral share a rank so each variable's pair
       // stays together in push order.
-      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral")) return 8;
-      if (title === "Taylor series") return 9;
-      if (title === "Prime factorization") return 10;
-      if (title === "Previous prime") return 11;
-      if (title === "Next prime") return 12;
-      if (title === "Divisors") return 13;
-      if (title === "Roman numerals") return 14;
-      if (title === "Binary form") return 15;
-      if (title === "Decimal approximation") return 16;
+      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral")) return 9;
+      if (title === "Taylor series") return 10;
+      if (title === "Prime factorization") return 11;
+      if (title === "Previous prime") return 12;
+      if (title === "Next prime") return 13;
+      if (title === "Divisors") return 14;
+      if (title === "Roman numerals") return 15;
+      if (title === "Binary form") return 16;
+      if (title === "Decimal approximation") return 17;
       return 99;
     };
     pods.sort((x, y) => rank(x.title) - rank(y.title));

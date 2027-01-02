@@ -328,6 +328,17 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("log(e)", "Decimal approximation")!.text).toBe("1");
     expect(pod("ln(e)", "Decimal approximation")!.text).toBe("1");
   });
+  test("expression simplification: reduction, common denominator, exponent laws", () => {
+    expect(pod("2/4", "Result")!.text).toBe("1/2");
+    expect(pod("1/2+1/3", "Result")!.text).toBe("5/6");
+    expect(pod("x^2*x^3", "Simplified form")!.text).toBe("x^5");
+    expect(pod("(x^2)^3", "Simplified form")!.text).toBe("x^6");
+    expect(pod("x^3/x", "Simplified form")!.text).toBe("x^2");
+    expect(pod("x/x", "Result")!.text).toBe("1");
+    expect(pod("1/x+1/y", "Simplified form")!.text).toBe("(y + x)/(x*y)");
+    expect(pod("exp(x)*exp(x)", "Simplified form")!.text).toBe("exp(2x)");
+    expect(pod("sqrt(x)^2", "Simplified form")!.text).toBe("x");
+  });
   test("errors are JSON, never thrown", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);

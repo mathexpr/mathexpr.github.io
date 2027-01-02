@@ -293,6 +293,23 @@ export function astDerivative(a: Ast, v: string): Ast {
 export function simplifyAst(a: Ast): Ast {
   const isNum = (x: Ast, n: number): boolean =>
     x.t === "num" && x.v.n === BigInt(n) && x.v.d === 1n;
+  // Structural equality (Rat values compare by numerator/denominator).
+  const astKey = (x: Ast): string => {
+    switch (x.t) {
+      case "num":
+        return `#${x.v.n}/${x.v.d}`;
+      case "var":
+        return `$${x.name}`;
+      case "call":
+        return `${x.name}(${astKey(x.a)})`;
+      case "neg":
+      case "fact":
+        return `${x.t}(${astKey(x.a)})`;
+      default:
+        return `${x.t}(${astKey(x.a)},${astKey(x.b)})`;
+    }
+  };
+  const sameAst = (x: Ast, y: Ast): boolean => astKey(x) === astKey(y);
   switch (a.t) {
     case "num":
     case "var":
@@ -333,10 +350,22 @@ export function simplifyAst(a: Ast): Ast {
       }
       if (a.t === "add") {
         if (isNum(x, 0)) return y;
+        if (sameAst(x, y)) return simplifyAst({ t: "mul", a: { t: "num", v: Rat.of(2) }, b: x });
         if (isNum(y, 0)) return x;
         if (y.t === "neg") return simplifyAst({ t: "sub", a: x, b: y.a });
         if (y.t === "num" && y.v.sign() < 0)
           return simplifyAst({ t: "sub", a: x, b: { t: "num", v: y.v.neg() } });
+        // Common denominator: a/b + c/d = (ad + cb)/(bd).
+        if (x.t === "div" && y.t === "div" && !sameAst(x.b, y.b))
+          return simplifyAst({
+            t: "div",
+            a: {
+              t: "add",
+              a: { t: "mul", a: x.a, b: y.b },
+              b: { t: "mul", a: y.a, b: x.b },
+            },
+            b: { t: "mul", a: x.b, b: y.b },
+          });
         if (y.t === "mul" && y.a.t === "num" && y.a.v.sign() < 0)
           return simplifyAst({
             t: "sub",
@@ -368,6 +397,18 @@ export function simplifyAst(a: Ast): Ast {
           return simplifyAst({ t: "mul", a: { t: "num", v: y.v.mul(x.a.v) }, b: x.b });
         if (x.t === "num" && y.t === "div")
           return simplifyAst({ t: "div", a: { t: "mul", a: x, b: y.a }, b: y.b });
+        // Exponent laws: a^m a^n = a^(m+n), a a^n = a^(n+1),
+        // exp(u) exp(v) = exp(u+v), sqrt(u) sqrt(u) = u.
+        if (x.t === "pow" && y.t === "pow" && sameAst(x.a, y.a))
+          return simplifyAst({ t: "pow", a: x.a, b: { t: "add", a: x.b, b: y.b } });
+        if (y.t === "pow" && sameAst(x, y.a))
+          return simplifyAst({ t: "pow", a: x, b: { t: "add", a: y.b, b: { t: "num", v: R1 } } });
+        if (x.t === "pow" && sameAst(y, x.a))
+          return simplifyAst({ t: "pow", a: y, b: { t: "add", a: x.b, b: { t: "num", v: R1 } } });
+        if (x.t === "call" && x.name === "exp" && y.t === "call" && y.name === "exp")
+          return simplifyAst({ t: "call", name: "exp", a: { t: "add", a: x.a, b: y.a } });
+        if (x.t === "call" && x.name === "sqrt" && sameAst(x, y)) return x.a;
+        if (sameAst(x, y)) return simplifyAst({ t: "pow", a: x, b: { t: "num", v: Rat.of(2) } });
         return { t: "mul", a: x, b: y };
       }
       if (a.t === "div") {
@@ -377,6 +418,12 @@ export function simplifyAst(a: Ast): Ast {
         if (y.t === "neg") return simplifyAst({ t: "neg", a: { t: "div", a: x, b: y.a } });
         if (x.t === "div") return simplifyAst({ t: "div", a: x.a, b: { t: "mul", a: x.b, b: y } });
         if (y.t === "div") return simplifyAst({ t: "div", a: { t: "mul", a: x, b: y.b }, b: y.a });
+        // Cancellation and exponent laws: x/x = 1, a^m/a^n = a^(m-n).
+        if (sameAst(x, y)) return { t: "num", v: R1 };
+        if (x.t === "pow" && y.t === "pow" && sameAst(x.a, y.a))
+          return simplifyAst({ t: "pow", a: x.a, b: { t: "sub", a: x.b, b: y.b } });
+        if (x.t === "pow" && sameAst(y, x.a))
+          return simplifyAst({ t: "pow", a: y, b: { t: "sub", a: x.b, b: { t: "num", v: R1 } } });
         return { t: "div", a: x, b: y };
       }
       if (isNum(y, 0)) return { t: "num", v: R1 };
@@ -389,6 +436,12 @@ export function simplifyAst(a: Ast): Ast {
         if (k === 2) return { t: "num", v: R1.neg() };
         return { t: "neg", a: x };
       }
+      // (a^m)^n = a^(mn) for integer n; sqrt(u)^2 = u.
+      if (x.t === "call" && x.name === "sqrt" && isNum(y, 2)) return x.a;
+      if (x.t === "pow" && y.t === "num" && y.v.d === 1n)
+        return simplifyAst({ t: "pow", a: x.a, b: { t: "mul", a: x.b, b: y } });
+      if (x.t === "call" && x.name === "exp" && y.t === "num")
+        return simplifyAst({ t: "call", name: "exp", a: { t: "mul", a: y, b: x.a } });
       return { t: "pow", a: x, b: y };
     }
   }

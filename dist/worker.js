@@ -2070,6 +2070,22 @@ function astDerivative(a, v) {
 }
 function simplifyAst(a) {
   const isNum = (x, n) => x.t === "num" && x.v.n === BigInt(n) && x.v.d === 1n;
+  const astKey = (x) => {
+    switch (x.t) {
+      case "num":
+        return `#${x.v.n}/${x.v.d}`;
+      case "var":
+        return `$${x.name}`;
+      case "call":
+        return `${x.name}(${astKey(x.a)})`;
+      case "neg":
+      case "fact":
+        return `${x.t}(${astKey(x.a)})`;
+      default:
+        return `${x.t}(${astKey(x.a)},${astKey(x.b)})`;
+    }
+  };
+  const sameAst = (x, y) => astKey(x) === astKey(y);
   switch (a.t) {
     case "num":
     case "var":
@@ -2100,12 +2116,24 @@ function simplifyAst(a) {
       if (a.t === "add") {
         if (isNum(x, 0))
           return y;
+        if (sameAst(x, y))
+          return simplifyAst({ t: "mul", a: { t: "num", v: Rat.of(2) }, b: x });
         if (isNum(y, 0))
           return x;
         if (y.t === "neg")
           return simplifyAst({ t: "sub", a: x, b: y.a });
         if (y.t === "num" && y.v.sign() < 0)
           return simplifyAst({ t: "sub", a: x, b: { t: "num", v: y.v.neg() } });
+        if (x.t === "div" && y.t === "div" && !sameAst(x.b, y.b))
+          return simplifyAst({
+            t: "div",
+            a: {
+              t: "add",
+              a: { t: "mul", a: x.a, b: y.b },
+              b: { t: "mul", a: y.a, b: x.b }
+            },
+            b: { t: "mul", a: x.b, b: y.b }
+          });
         if (y.t === "mul" && y.a.t === "num" && y.a.v.sign() < 0)
           return simplifyAst({
             t: "sub",
@@ -2146,6 +2174,18 @@ function simplifyAst(a) {
           return simplifyAst({ t: "mul", a: { t: "num", v: y.v.mul(x.a.v) }, b: x.b });
         if (x.t === "num" && y.t === "div")
           return simplifyAst({ t: "div", a: { t: "mul", a: x, b: y.a }, b: y.b });
+        if (x.t === "pow" && y.t === "pow" && sameAst(x.a, y.a))
+          return simplifyAst({ t: "pow", a: x.a, b: { t: "add", a: x.b, b: y.b } });
+        if (y.t === "pow" && sameAst(x, y.a))
+          return simplifyAst({ t: "pow", a: x, b: { t: "add", a: y.b, b: { t: "num", v: R1 } } });
+        if (x.t === "pow" && sameAst(y, x.a))
+          return simplifyAst({ t: "pow", a: y, b: { t: "add", a: x.b, b: { t: "num", v: R1 } } });
+        if (x.t === "call" && x.name === "exp" && y.t === "call" && y.name === "exp")
+          return simplifyAst({ t: "call", name: "exp", a: { t: "add", a: x.a, b: y.a } });
+        if (x.t === "call" && x.name === "sqrt" && sameAst(x, y))
+          return x.a;
+        if (sameAst(x, y))
+          return simplifyAst({ t: "pow", a: x, b: { t: "num", v: Rat.of(2) } });
         return { t: "mul", a: x, b: y };
       }
       if (a.t === "div") {
@@ -2161,6 +2201,12 @@ function simplifyAst(a) {
           return simplifyAst({ t: "div", a: x.a, b: { t: "mul", a: x.b, b: y } });
         if (y.t === "div")
           return simplifyAst({ t: "div", a: { t: "mul", a: x, b: y.b }, b: y.a });
+        if (sameAst(x, y))
+          return { t: "num", v: R1 };
+        if (x.t === "pow" && y.t === "pow" && sameAst(x.a, y.a))
+          return simplifyAst({ t: "pow", a: x.a, b: { t: "sub", a: x.b, b: y.b } });
+        if (x.t === "pow" && sameAst(y, x.a))
+          return simplifyAst({ t: "pow", a: y, b: { t: "sub", a: x.b, b: { t: "num", v: R1 } } });
         return { t: "div", a: x, b: y };
       }
       if (isNum(y, 0))
@@ -2177,6 +2223,12 @@ function simplifyAst(a) {
           return { t: "num", v: R1.neg() };
         return { t: "neg", a: x };
       }
+      if (x.t === "call" && x.name === "sqrt" && isNum(y, 2))
+        return x.a;
+      if (x.t === "pow" && y.t === "num" && y.v.d === 1n)
+        return simplifyAst({ t: "pow", a: x.a, b: { t: "mul", a: x.b, b: y } });
+      if (x.t === "call" && x.name === "exp" && y.t === "num")
+        return simplifyAst({ t: "call", name: "exp", a: { t: "mul", a: y, b: x.a } });
       return { t: "pow", a: x, b: y };
     }
   }
@@ -11842,6 +11894,16 @@ function evaluateInner(input) {
         }
       }
     }
+    if (!pods.some((pod) => pod.title === "Simplified form" || pod.title === "Result")) {
+      const simplified = simplifyAst(ast);
+      const simplifiedText = astText(simplified);
+      if (simplifiedText !== astText(ast) && !pods.some((pod) => pod.text === simplifiedText)) {
+        if (simplified.t === "num")
+          pods.push({ title: "Result", tex: simplified.v.tex(), text: simplifiedText });
+        else
+          pods.push({ title: "Simplified form", tex: astTex(simplified), text: simplifiedText });
+      }
+    }
     let approxInResult = false;
     if (freeVariables(ast).size === 0 && !pods.some((pod) => pod.title === "Result")) {
       const exact = exactComplexForm(ast);
@@ -12106,28 +12168,30 @@ function evaluateInner(input) {
         return 4;
       if (title === "Alternate form")
         return 5;
-      if (title === "Expanded form")
+      if (title === "Simplified form")
         return 6;
-      if (title === "Roots" || title.startsWith("Real roots"))
+      if (title === "Expanded form")
         return 7;
-      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral"))
+      if (title === "Roots" || title.startsWith("Real roots"))
         return 8;
-      if (title === "Taylor series")
+      if (title.startsWith("Derivative") || title.startsWith("Indefinite integral"))
         return 9;
-      if (title === "Prime factorization")
+      if (title === "Taylor series")
         return 10;
-      if (title === "Previous prime")
+      if (title === "Prime factorization")
         return 11;
-      if (title === "Next prime")
+      if (title === "Previous prime")
         return 12;
-      if (title === "Divisors")
+      if (title === "Next prime")
         return 13;
-      if (title === "Roman numerals")
+      if (title === "Divisors")
         return 14;
-      if (title === "Binary form")
+      if (title === "Roman numerals")
         return 15;
-      if (title === "Decimal approximation")
+      if (title === "Binary form")
         return 16;
+      if (title === "Decimal approximation")
+        return 17;
       return 99;
     };
     pods.sort((x, y) => rank(x.title) - rank(y.title));
