@@ -98,7 +98,7 @@ describe("evaluate pods: numbers", () => {
   });
   test("constants and elementary functions", () => {
     expect(titles("pi")).toContain("Continued fraction");
-    expect(pod("abs(-3)", "Decimal approximation")!.text).toBe("3");
+    expect(pod("abs(-3)", "Result")!.text).toBe("3");
     // Constant expressions get a Result, not an Expanded form;
     // Expanded form is for algebraic expressions only.
     expect(pod("gcd(12,18)", "Result")!.text).toBe("6");
@@ -320,13 +320,13 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("1/0", "Result")!.text).toBe("(undefined)");
     expect(pod("0/0", "Note")).toBeUndefined();
     expect(titles("|x|")).toContain("Input");
-    expect(pod("|-3|", "Decimal approximation")!.text).toBe("3");
+    expect(pod("|-3|", "Result")!.text).toBe("3");
     expect(pod("e^(i pi)", "Result")!.text).toBe("-1");
     expect(pod("e^(i pi)", "Decimal approximation")).toBeUndefined();
     expect(pod("csc(x)", "Derivative")!.text).toContain("csc(x)*cot(x)");
     expect(pod("sinh(x)", "Derivative")!.text).toContain("cosh(x)");
-    expect(pod("log(e)", "Decimal approximation")!.text).toBe("1");
-    expect(pod("ln(e)", "Decimal approximation")!.text).toBe("1");
+    expect(pod("log(e)", "Result")!.text).toBe("1");
+    expect(pod("ln(e)", "Result")!.text).toBe("1");
   });
   test("expression simplification: reduction, common denominator, exponent laws", () => {
     expect(pod("2/4", "Result")!.text).toBe("1/2");
@@ -336,7 +336,7 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("x^3/x", "Simplified form")!.text).toBe("x^2");
     expect(pod("x/x", "Result")!.text).toBe("1");
     expect(pod("1/x+1/y", "Simplified form")!.text).toBe("(y + x)/(x*y)");
-    expect(pod("exp(x)*exp(x)", "Simplified form")!.text).toBe("exp(2x)");
+    expect(pod("exp(x)*exp(x)", "Simplified form")!.text).toBe("exp(2*x)");
     expect(pod("sqrt(x)^2", "Simplified form")!.text).toBe("x");
   });
   test("errors are JSON, never thrown", () => {
