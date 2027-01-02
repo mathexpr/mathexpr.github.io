@@ -147,6 +147,12 @@ const phrasesJa: [RegExp, string][] = [
   [/Assume a solution of the form:/g, "次の形の解を仮定する:"],
   [/Differentiate both sides with respect to ([a-z]):/g, "両辺を$1で微分する:"],
   [/Solve the characteristic equation:/g, "特性方程式を解く:"],
+  [/Evaluate the integrals:/g, "両辺の積分を実行する:"],
+  [/Simplify the equation:/g, "式を整理する:"],
+  [/Rewrite the equation:/g, "式を書き直す:"],
+  [/Solve the equation for y:/g, "yについて解く:"],
+  [/General solution:/g, "一般解:"],
+  [/Solve the indicial equation:/g, "決定方程式を解く:"],
   [/Try/g, "代入"],
   [/ and /g, " と "],
 ];
@@ -164,13 +170,21 @@ export function translateAnnotation(text: string, lang: Lang): string {
           ? "3階"
           : "";
     const parts = [
-      text.includes("constant coefficients") ? "定数係数" : "",
+      text.includes("constant coefficients")
+        ? "定数係数"
+        : text.includes("variable coefficients")
+          ? "変数係数"
+          : "",
       order,
       text.includes("nonhomogeneous") ? "非斉次" : text.includes("homogeneous") ? "斉次" : "",
+      text.includes("nonlinear") ? "非線形" : "",
       text.includes("separable") ? "変数分離型" : text.includes("linear") ? "線形" : "",
       "常微分方程式",
     ];
-    return text.replace(/[a-z-]+(?: [a-z-]+)* ordinary differential equation(?: with constant coefficients)?/, parts.join(""));
+    return text.replace(
+      /[a-z-]+(?: [a-z-]+)* ordinary differential equation(?: with (?:constant|variable) coefficients)?/,
+      parts.join(""),
+    );
   }
   let out = text;
   for (const [re, ja] of phrasesJa) out = out.replace(re, ja);

@@ -247,7 +247,7 @@ export default function Page() {
                 ))
               : pod.note && <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>}
             {pod.details?.length ? (
-              <details className="pod-details">
+              <details key={`${input}-${lang}`} className="pod-details">
                 <summary>{ui[lang].stepByStep}</summary>
                 <ol>
                   {pod.details.map((step, j) => {

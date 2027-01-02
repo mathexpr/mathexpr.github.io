@@ -522,7 +522,7 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
     `\\text{Separate the variables: } \\frac{dy}{${texOf(g)}} = ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
     `\\text{Integrate both sides: } \\int \\frac{dy}{${texOf(g)}} = \\int ${isZeroAst(sub(f, num(R1))) ? "" : texOf(f)}\\,d${v}`,
   ];
-  const classification = "first-order separable ordinary differential equation";
+  const classification = "first-order nonlinear separable ordinary differential equation";
   // g(y) = a y + b: logarithmic integral, exponential solution.
   let gPoly: Poly | null = null;
   try {
@@ -535,19 +535,19 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
     const b = gPoly.terms.get("") ?? R0;
     if (!a.isZero()) {
       steps.push(
-        `${a.isOne() ? "" : `\\frac{1}{${texOf(num(a))}}`}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`,
-        `\\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`,
+        `\\text{Evaluate the integrals: } ${a.isOne() ? "" : `\\frac{1}{${texOf(num(a))}}`}\\ln\\left|${texOf(g)}\\right| = ${texOf(F)} + C`,
+        `\\text{Simplify the equation: } \\ln\\left|${texOf(g)}\\right| = ${texOf(simplifyPoly(mul(num(a), F)))} + C_1`,
         `\\text{Exponentiate and rename the constant: } ${texOf(g)} = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}}`,
       );
       const basis = [pow(vr("e"), simplifyPoly(mul(num(a), F)))];
       const particular = b.isZero() ? num(R0) : num(b.div(a).neg());
       if (!b.isZero())
         steps.push(
-          `y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`,
+          `\\text{Solve the equation for y: } y = C_1 e^{${texOf(simplifyPoly(mul(num(a), F)))}} ${particular.t === "num" && particular.v.sign() < 0 ? "-" : "+"} ${texOf(num(b.div(a).sign() < 0 ? b.div(a).neg() : b.div(a)))}`,
         );
       // y' = f(v)(a y + b) is also a first-order linear ODE.
       return {
-        classification: "first-order linear ordinary differential equation",
+        classification: `first-order linear ${b.isZero() ? "homogeneous" : "nonhomogeneous"} ordinary differential equation ${constRat(f) !== null ? "with constant coefficients" : "with variable coefficients"}`,
         basis,
         particular,
         steps,
@@ -558,8 +558,8 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
   if (gPoly !== null && gPoly.terms.size === 1 && gPoly.degree() === 2) {
     const k = [...gPoly.terms.values()][0]!;
     steps.push(
-      `-\\frac{1}{${texOf(num(k))}y} = ${texOf(F)} + C`,
-      `y = -\\frac{1}{${texOf(num(k))}\\left(${texOf(F)} + C_1\\right)}`,
+      `\\text{Evaluate the integrals: } -\\frac{1}{${texOf(num(k))}y} = ${texOf(F)} + C`,
+      `\\text{Solve the equation for y: } y = -\\frac{1}{${texOf(num(k))}\\left(${texOf(F)} + C_1\\right)}`,
     );
     const particular = div(num(R1.neg()), mul(num(k), add(F, vr("C_1"))));
     return { classification, basis: [], particular, steps };
@@ -567,9 +567,9 @@ function solveSeparable(equation: string, v: string): OdeSolution | null {
   // g(y) = 1/y.
   if (g.t === "div" && isZeroAst(sub(g.a, num(R1))) && g.b.t === "var" && g.b.name === "y") {
     steps.push(
-      `\\int y\\,dy = \\int ${texOf(f)}\\,d${v}`,
-      `\\frac{y^2}{2} = ${texOf(F)} + C`,
-      `y = \\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`,
+      `\\text{Rewrite the equation: } \\int y\\,dy = \\int ${texOf(f)}\\,d${v}`,
+      `\\text{Evaluate the integrals: } \\frac{y^2}{2} = ${texOf(F)} + C`,
+      `\\text{Solve the equation for y: } y = \\pm\\sqrt{${texOf(simplifyPoly(mul(num(2), F)))} + C_1}`,
     );
     const particular = call("sqrt", add(simplifyPoly(mul(num(2), F)), vr("C_1")));
     return {
@@ -596,8 +596,11 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
     homogeneous ? "homogeneous" : "nonhomogeneous",
   ];
   classParts.push("ordinary differential equation");
-  if (constantCoeffs.every((c) => c !== null))
-    classParts.push("with constant coefficients");
+  classParts.push(
+    constantCoeffs.every((c) => c !== null)
+      ? "with constant coefficients"
+      : "with variable coefficients",
+  );
   const classification = classParts.join(" ");
 
   // y'' = f(v): integrate twice.
@@ -694,7 +697,7 @@ function solveLinear(ode: LinearOde): OdeSolution | null {
       const betaAst = div(sqrtRat(disc.neg()), num(Rat.of(2).mul(a2)));
       const beta = constRat(betaAst);
       steps.push(
-        `r = ${alpha.isZero() ? "" : `${texOf(num(alpha))} `}\\pm ${beta?.isOne() ? "" : texOf(betaAst)}i`,
+        `\\text{Solve the characteristic equation: } r = ${alpha.isZero() ? "" : `${texOf(num(alpha))} `}\\pm ${beta?.isOne() ? "" : texOf(betaAst)}i`,
       );
       const envelope = alpha.isZero() ? num(R1) : pow(vr("e"), mul(num(alpha), vr(v)));
       const arg = beta !== null ? mul(num(beta), vr(v)) : mul(betaAst, vr(v));
@@ -1062,7 +1065,7 @@ export function odePods(input: string): Pod[] | null {
   const constants = applied?.constants ?? solution.basis.map(() => null);
   const steps = [...new Set([...solution.steps, ...(applied?.steps ?? [])])];
   steps.push(
-    `y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`,
+    `\\text{General solution: } y = ${solution.customTex ?? solutionTex(solution.basis, solution.particular, constants)}`,
   );
   pods.push({
     title: "ODE classification",
