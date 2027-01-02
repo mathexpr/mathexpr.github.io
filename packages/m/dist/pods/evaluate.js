@@ -117,6 +117,13 @@ function exactComplexForm(ast) {
     // e^z is exp(z): e^(i pi) = -1 exactly.
     if (ast.t === "pow" && ast.a.t === "var" && ast.a.name === "e")
         return exactComplexForm({ t: "call", name: "exp", a: ast.b });
+    // i^i = e^(-pi/2), principal value.
+    if (ast.t === "pow" &&
+        ast.a.t === "var" &&
+        ast.a.name === "i" &&
+        ast.b.t === "var" &&
+        ast.b.name === "i")
+        return { tex: "e^{-\\pi/2}", text: "e^(-pi/2)" };
     if (ast.t !== "call")
         return null;
     let arg;
@@ -808,7 +815,11 @@ function evaluateInner(input) {
                 /* not a rational function we can decompose */
             }
         }
-        if (ast.t === "pow" && ast.a.t === "var" && ast.b.t === "var" && ast.a.name === ast.b.name) {
+        if (ast.t === "pow" &&
+            ast.a.t === "var" &&
+            ast.b.t === "var" &&
+            ast.a.name === ast.b.name &&
+            !["i", "e", "pi", "tau", "phi"].includes(ast.a.name)) {
             const v = ast.a.name;
             const points = [];
             for (let i = 1; i <= 200; i++) {
@@ -1106,6 +1117,7 @@ function evaluateInner(input) {
                 pods.push({ title: "Result", tex: c.tex(), text: c.toString() });
             else if (gaussian !== null &&
                 (!gaussian.im.isZero() || containsImaginaryUnit(ast)) &&
+                exactComplexForm(ast) === null &&
                 !pods.some((pod) => pod.title === "Result")) {
                 const formatted = formatGaussian(gaussian);
                 pods.push({ title: "Result", tex: formatted.tex, text: formatted.text });
@@ -1141,7 +1153,8 @@ function evaluateInner(input) {
         // Expression simplification (cancellation, common denominators,
         // exponent laws): x^2*x^3 = x^5, x/x = 1, 1/x + 1/y = (x+y)/(xy),
         // exp(x)*exp(x) = exp(2x), sqrt(x)^2 = x.
-        if (!pods.some((pod) => pod.title === "Simplified form" || pod.title === "Result")) {
+        if (exactComplexForm(ast) === null &&
+            !pods.some((pod) => pod.title === "Simplified form" || pod.title === "Result")) {
             const simplified = simplifyAst(ast);
             const simplifiedText = astText(simplified);
             if (simplifiedText !== astText(ast) && !pods.some((pod) => pod.text === simplifiedText)) {

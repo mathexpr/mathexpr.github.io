@@ -459,6 +459,27 @@ export function simplifyAst(a: Ast): Ast {
         if (k === 2) return { t: "num", v: R1.neg() };
         return { t: "neg", a: x };
       }
+      // i^(k i) = e^(-k pi/2), principal value: i^i = e^(-pi/2).
+      if (x.t === "var" && x.name === "i") {
+        const k =
+          y.t === "var" && y.name === "i"
+            ? R1
+            : y.t === "mul" && y.a.t === "num" && y.b.t === "var" && y.b.name === "i"
+              ? y.a.v
+              : y.t === "mul" && y.b.t === "num" && y.a.t === "var" && y.a.name === "i"
+                ? y.b.v
+                : null;
+        if (k !== null)
+          return {
+            t: "pow",
+            a: { t: "var", name: "e" },
+            b: simplifyAst({
+              t: "mul",
+              a: { t: "num", v: k.mul(new Rat(-1n, 2n)) },
+              b: { t: "var", name: "pi" },
+            }),
+          };
+      }
       // (a^m)^n = a^(mn) for integer n; sqrt(u)^2 = u.
       if (x.t === "call" && x.name === "sqrt" && isNum(y, 2)) return x.a;
       if (x.t === "pow" && y.t === "num" && y.v.d === 1n)
