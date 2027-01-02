@@ -114,9 +114,9 @@ describe("evaluate pods: numbers", () => {
     expect(ev("2pi").ok).toBe(true);
     expect(ev("5!").pods.some((p) => p.text === "120")).toBe(true);
   });
-  test("division by zero and huge exponents are notes, not crashes", () => {
+  test("division by zero is (undefined), huge exponents are notes", () => {
     expect(ev("1/0").ok).toBe(true);
-    expect(pod("1/0", "Note")!.text).toContain("division by zero");
+    expect(pod("1/0", "Result")!.text).toBe("(undefined)");
     expect(pod("x^100000", "Note")!.text).toContain("exponent too large");
   });
 });
@@ -419,7 +419,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     const r = pod("ax^3+bx^2+cx+d=0", "Solutions")!;
     expect(r.text.split("\n")).toHaveLength(3);
     expect(r.tex).toContain("\\] \\[");
-    expect(r.tex.split("\\\\")).toHaveLength(3);
+    expect(r.tex.split("\\] \\[")).toHaveLength(3);
   });
   test("trig expressions get a Plots pod", () => {
     for (const s of ["sin(x)", "cos(x)", "sin(x)+cos(2x)", "tan(x)", "x*sin(x)"]) {
