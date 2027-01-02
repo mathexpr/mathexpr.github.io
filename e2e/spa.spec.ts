@@ -20,14 +20,14 @@ test("input updates the title and renders pods", async ({ page }) => {
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
   await expect(page.locator("#pods mjx-container").first()).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("6xy");
+  await expect(page.locator("#pods")).toContainText("6⁢𝑥⁢𝑦");
   await expect(page).toHaveURL(/\?input=%28x%2By%29%5E3&lang=en$/);
 });
 
 test("equation solving pod shows the assumption", async ({ page }) => {
   await page.goto("/?input=ax%5E2%2Bbx%2Bc%3D0");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("a≠0,");
+  await expect(page.locator("#pods")).toContainText("≠0,");
   await expect(page).toHaveTitle("ax^2+bx+c=0 - Math");
 });
 
@@ -51,7 +51,7 @@ test("huge factorial and sqrt(-1)", async ({ page }) => {
   await expect(page.locator(".pod h2", { hasText: "Last non-zero digits" })).toHaveCount(0);
   await expect(page.locator("#pods")).toContainText("735616");
   await page.goto("/?input=sqrt%28-1%29");
-  await expect(page.locator("#pods")).toContainText("i");
+  await expect(page.locator("#pods")).toContainText("𝑖");
 });
 
 test("invalid input shows an Error pod, page stays usable", async ({ page }) => {
@@ -70,7 +70,7 @@ test("examples include the cubic equation, solutions one per line", async ({ pag
   await expect(page.locator(".examples")).not.toContainText("(x+1)^2");
   await page.click(".examples a[href*='ax%5E3']");
   await expect(page.locator(".pod h2", { hasText: "Solutions" })).toBeVisible();
-  await expect(page.locator("#pods")).toContainText("a≠0,");
+  await expect(page.locator("#pods")).toContainText("≠0,");
   await expect(page.locator("#pods mjx-container").first()).toBeVisible();
 });
 

@@ -8,7 +8,12 @@ import type { CasResult, Pod } from "m";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { podTitle, translateAnnotation, ui, type Lang } from "../src/i18n.ts";
 
-declare const MathJax: { typesetPromise: (elements?: HTMLElement[]) => Promise<void> } | undefined;
+declare const MathJax:
+  | {
+      typesetPromise: (elements?: HTMLElement[]) => Promise<void>;
+      startup?: { promise: Promise<void> };
+    }
+  | undefined;
 
 const EXAMPLES = [
   "(10^100)!",
@@ -30,10 +35,7 @@ const EXAMPLES = [
 const strictEncode = (value: string): string =>
   encodeURIComponent(value)
     .replaceAll("%20", "+")
-    .replace(
-    /[!'()*]/g,
-    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
-  );
+    .replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 const canonicalSearch = (i: string | null, l: Lang): string => {
   if (!i) return l === "ja" ? "?lang=ja" : "";
   return `?input=${strictEncode(i)}&lang=${l}`;
@@ -129,6 +131,7 @@ export default function Page() {
       if (push) history.pushState(null, "", canonicalSearch(q, nextLang) || location.pathname);
       if (q) {
         setInput(q);
+        document.title = `${q} - Math`;
         if (queryRef.current !== q) run(q);
       } else {
         setInput("");
@@ -167,9 +170,23 @@ export default function Page() {
     document.title = q ? `${q} - Math` : "Math";
   }, [input]);
 
+  // Typeset after every render; MathJax loads async from the
+  // local copy, so wait for it (and its startup) instead of
+  // leaving raw LaTeX on the page after navigation.
   useEffect(() => {
-    if (result && podsRef.current && typeof MathJax !== "undefined")
-      void MathJax.typesetPromise([podsRef.current]);
+    if (!result) return;
+    let cancelled = false;
+    const typeset = async () => {
+      for (let i = 0; i < 200 && typeof MathJax === "undefined"; i++)
+        await new Promise((r) => setTimeout(r, 50));
+      if (cancelled || typeof MathJax === "undefined") return;
+      await MathJax.startup?.promise;
+      if (!cancelled && podsRef.current) await MathJax.typesetPromise([podsRef.current]);
+    };
+    void typeset();
+    return () => {
+      cancelled = true;
+    };
   }, [result, lang]);
 
   return (
