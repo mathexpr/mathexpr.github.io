@@ -3,8 +3,16 @@ import { describe, expect, test } from "vitest";
 import { evaluate } from "../src/evaluate.ts";
 import { parseCasResult } from "../src/schema.ts";
 
-const pod = (input: string, title: string) => evaluate(input).pods.find((p) => p.title === title);
-const titles = (input: string) => evaluate(input).pods.map((p) => p.title);
+// evaluate is deterministic; memoize per input so repeated pod
+// lookups on expensive inputs ((10^100)!, large integers) run once.
+const cache = new Map<string, ReturnType<typeof evaluate>>();
+const ev = (input: string) => {
+  let r = cache.get(input);
+  if (!r) cache.set(input, (r = evaluate(input)));
+  return r;
+};
+const pod = (input: string, title: string) => ev(input).pods.find((p) => p.title === title);
+const titles = (input: string) => ev(input).pods.map((p) => p.title);
 
 describe("evaluate pods: numbers", () => {
   test("integer pods are ordered, without Result/Decimal approximation", () => {
@@ -41,7 +49,7 @@ describe("evaluate pods: numbers", () => {
     expect(pod("360", "Divisors")!.text.startsWith("1, 2, 3, 4, 5, 6")).toBe(true);
     expect(pod("2^10", "Prime factorization")!.text).toContain("2^{10}");
     expect(pod("360", "Prime factorization")!.text).toContain("2^{3}");
-    expect(evaluate("97").pods.some((p) => p.text.includes("is prime"))).toBe(true);
+    expect(ev("97").pods.some((p) => p.text.includes("is prime"))).toBe(true);
     // Large integers always get a Prime factorization pod: the
     // 17-digit repunit is composite, the 19-digit one is prime.
     expect(pod("11111111111111111", "Prime factorization")!.text).toBe(
@@ -85,11 +93,11 @@ describe("evaluate pods: numbers", () => {
     expect(pod("sum(k, k, 1, 10)", "Result")!.text).toBe("55");
     expect(pod("(x+1)^2", "Expanded form")!.text).toBe("x^2 + 2x + 1");
     expect(pod("limit(sin(x)/x, x, 0)", "Limit (approx.)")!.text).toBe("1");
-    expect(evaluate("2pi").ok).toBe(true);
-    expect(evaluate("5!").pods.some((p) => p.text === "120")).toBe(true);
+    expect(ev("2pi").ok).toBe(true);
+    expect(ev("5!").pods.some((p) => p.text === "120")).toBe(true);
   });
   test("division by zero and huge exponents are notes, not crashes", () => {
-    expect(evaluate("1/0").ok).toBe(true);
+    expect(ev("1/0").ok).toBe(true);
     expect(pod("1/0", "Note")!.text).toContain("division by zero");
     expect(pod("x^100000", "Note")!.text).toContain("exponent too large");
   });
@@ -114,18 +122,16 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(d.tex).toBe("\\frac{d}{dx}\\left(x^{3}\\right) = 3x^{2}");
     const i = pod("x^3", "Indefinite integral")!;
     expect(i.tex).toBe("\\int \\left(x^{3}\\right) \\, dx = \\frac{1}{4}x^{4} + C");
-    expect(evaluate("integrate(x^2)").pods[0]!.title).toBe("Input");
-    expect(evaluate("integrate(x^2)").pods[1]!.tex).toMatch(/^\\int .* = .* \+ C$/);
+    expect(ev("integrate(x^2)").pods[0]!.title).toBe("Input");
+    expect(ev("integrate(x^2)").pods[1]!.tex).toMatch(/^\\int .* = .* \+ C$/);
     // Indefinite integrals for elementary functions, sin included.
     expect(pod("sin(x)", "Indefinite integral")!.text).toBe("integral (sin(x)) dx = -cos(x) + C");
     expect(pod("cos(x)", "Indefinite integral")!.text).toContain("sin(x) + C");
     expect(pod("exp(x)", "Indefinite integral")!.text).toContain("exp(x) + C");
     expect(pod("1/x", "Indefinite integral")!.text).toContain("ln(abs(x)) + C");
     expect(pod("integrate(sin(x))", "Indefinite integral")!.text).toContain("-cos(x) + C");
-    expect(evaluate("differentiate(x^3)").pods[1]!.tex).toMatch(
-      /^\\frac\{d\}\{dx\}.* = 3x\^\{2\}$/,
-    );
-    expect(evaluate("sin(x)").pods.find((p) => p.title.startsWith("Derivative"))!.tex).toMatch(
+    expect(ev("differentiate(x^3)").pods[1]!.tex).toMatch(/^\\frac\{d\}\{dx\}.* = 3x\^\{2\}$/);
+    expect(ev("sin(x)").pods.find((p) => p.title.startsWith("Derivative"))!.tex).toMatch(
       /^\\frac\{d\}\{dx\}\\left\(\\sin\\left\(x\\right\)\\right\) = \\cos/,
     );
   });
@@ -142,7 +148,7 @@ describe("evaluate pods: algebra and calculus", () => {
       ["sin(x)", "x"],
     ];
     for (const [input, v] of cases) {
-      const calculus = evaluate(input).pods.filter(
+      const calculus = ev(input).pods.filter(
         (p) => p.title === "Derivative" || p.title === "Indefinite integral",
       );
       expect(
@@ -156,10 +162,10 @@ describe("evaluate pods: algebra and calculus", () => {
         `${input}: calculus pods not only for ${v}: ${calculus.map((p) => p.text)}`,
       ).toBe(true);
     }
-    expect(evaluate("(x+y)^3").pods.some((p) => p.text.includes("d/dy"))).toBe(false);
+    expect(ev("(x+y)^3").pods.some((p) => p.text.includes("d/dy"))).toBe(false);
     expect(pod("(x+y)^3", "Derivative")!.text).toContain("3x^2 + 6xy + 3y^2");
-    expect(evaluate("differentiate((x+y)^3)").pods[1]!.tex).toMatch(/d\}\{dx\}/);
-    expect(evaluate("integrate((y+z)^2)").pods[1]!.tex).toMatch(/d y|dy/);
+    expect(ev("differentiate((x+y)^3)").pods[1]!.tex).toMatch(/d\}\{dx\}/);
+    expect(ev("integrate((y+z)^2)").pods[1]!.tex).toMatch(/d y|dy/);
   });
   test("commands factor/expand/differentiate/integrate", () => {
     expect(pod("factor(x^2-1)", "Result")!.tex).toContain("x - 1");
@@ -167,7 +173,7 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(pod("expand((x+1)^2)", "Result")!.tex).toContain("x^{2} + 2x + 1");
     expect(titles("differentiate(x^3)")).toContain("Derivative");
     expect(titles("integrate(x^2)")).toEqual(["Input", "Indefinite integral", "Plots"]);
-    expect(evaluate("expand((x+1)^3)").ok).toBe(true);
+    expect(ev("expand((x+1)^3)").ok).toBe(true);
   });
   test("series expansions render correct TeX", () => {
     expect(pod("sin(x)", "Taylor series")!.tex).toBe(
@@ -195,7 +201,7 @@ describe("evaluate pods: algebra and calculus", () => {
       true,
     );
     expect(
-      evaluate("x^3-6x^2+11x-6").pods.some(
+      ev("x^3-6x^2+11x-6").pods.some(
         (p) => p.title === "Roots" && p.text === "x = 1\nx = 2\nx = 3",
       ),
     ).toBe(true);
@@ -204,7 +210,7 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(pod("[[1,2],[3,4]]", "Determinant")!.text).toBe("-2");
     expect(titles("[[1,2],[3,4]]")).toContain("Inverse");
     expect(pod("[[1,2],[3,4]]", "Trace")!.text).toBe("5");
-    expect(evaluate("[[1,2,3],[4,5,6]]").ok).toBe(false);
+    expect(ev("[[1,2,3],[4,5,6]]").ok).toBe(false);
     expect(pod("[[x,1],[0,x]]", "Determinant")!.text).toBe("x^2");
     expect(pod("[[2,1],[1,2]]", "Characteristic polynomial")!.text).toBe("lambda^2 - 4lambda + 3");
     expect(pod("[[2,1],[1,2]]", "Eigenvalues")!.text).toBe("lambda1 = 1, lambda2 = 3");
@@ -215,8 +221,8 @@ describe("evaluate pods: algebra and calculus", () => {
   test("linear systems via solve()", () => {
     expect(pod("solve(x+y=3, x-y=1)", "Results")!.text).toContain("x = 2");
     expect(pod("solve(x+y=3,x-y=1)", "Results")!.text).toContain("x = 2");
-    expect(evaluate("solve(x+y=3)").ok).toBe(false);
-    expect(evaluate("solve(x^2=1)").ok).toBe(false);
+    expect(ev("solve(x+y=3)").ok).toBe(false);
+    expect(ev("solve(x^2=1)").ok).toBe(false);
   });
   test("x^x pod structure", () => {
     expect(titles("x^x").slice(0, 4)).toEqual([
@@ -225,9 +231,9 @@ describe("evaluate pods: algebra and calculus", () => {
       "Roots",
       "Properties as a real function",
     ]);
-    expect(evaluate("x^x").pods[0]!.tex).toBe("x^{x}");
-    expect(evaluate("(x^x)^x").pods[0]!.tex).toContain("\\left(x^{x}\\right)^{x}");
-    expect(evaluate("e^x").ok).toBe(true);
+    expect(ev("x^x").pods[0]!.tex).toBe("x^{x}");
+    expect(ev("(x^x)^x").pods[0]!.tex).toContain("\\left(x^{x}\\right)^{x}");
+    expect(ev("e^x").ok).toBe(true);
   });
 });
 
@@ -281,7 +287,7 @@ describe("evaluate pods: factorial and errors", () => {
     expect(pod("(10^100)!", "Last non-zero digits")!.text.endsWith("735616")).toBe(true);
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
     for (const s of ["(10^100)!", "10!"]) {
-      expect(evaluate(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
+      expect(ev(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
     }
   });
   test("errors are JSON, never thrown", () => {
@@ -417,7 +423,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     // i! already states Gamma(1 + i) in its Result; no duplicate pod.
     expect(pod("i!", "Gamma form")).toBeUndefined();
     // Huge natural factorial: Result after Input, no Gamma form.
-    const huge = evaluate("(10^100)!");
+    const huge = ev("(10^100)!");
     expect(huge.pods[1]!.title).toBe("Result");
     expect(huge.pods.some((p) => p.title === "Gamma form")).toBe(false);
     // Poles convert too: both sides are undefined.

@@ -31,15 +31,19 @@ describe("m.expand", () => {
 
 describe("m.evaluate", () => {
   test("returns JSON pods", () => {
-    const r = m.evaluate("(10^100)!");
+    // Cheap input: the huge-factorial pod shape is covered once in
+    // evaluate.test.ts, not re-evaluated here.
+    const r = m.evaluate("42");
     expect(r.ok).toBe(true);
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
-      "Result",
-      "Power of 10 representation",
-      "Last non-zero digits",
+      "Prime factorization",
+      "Previous prime",
+      "Next prime",
+      "Divisors",
+      "Roman numerals",
+      "Binary form",
     ]);
-    expect(r.pods[1]!.text).toBe("162940433245...000000000000");
     // the result is plain JSON, exactly what the SPA renders
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);
     expect(m.evaluate("factor x^2-1").ok).toBe(false);

@@ -103,6 +103,7 @@ pnpm install
 pnpm run build        # m (tsc) + SPA bundle (bun) + tailwind CSS
 pnpm run serve        # serve the repository root on http://localhost:4173
 pnpm test             # vitest: m module tests (packages/m/test) + SPA tests (test/)
+pnpm run test:changed # only tests related to uncommitted changes
 pnpm --filter m test  # the m module's tests alone, standalone
 pnpm run test:coverage
 pnpm run test:e2e     # playwright (needs: pnpm exec playwright install chromium)
@@ -113,7 +114,7 @@ pnpm run typecheck    # TypeScript 7
 pnpm exec nx run-many -t build   # same tasks through nx (math, m projects)
 ```
 
-The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise. The repository root `test/` holds only the SPA tests (the xstate state machine); `pnpm test` at the root runs both suites, and `pnpm run test:coverage` reports v8 coverage. `pnpm run test:e2e` runs the playwright E2E tests in `e2e/` against a locally served build. Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but deliberately not run: it is heavy, so it stays opt-in and local. `pnpm run lint` (oxlint), `pnpm run format:check` (oxfmt), `pnpm run knip`, and `pnpm run typecheck` (TypeScript 7) cover static checks; nx runs the same tasks per project (`math`, `m`).
+The `m` module's tests live inside the module, in `packages/m/test/`, mirroring `packages/m/src/` file by file (`src/parser.ts` → `test/parser.test.ts`, and so on for every source file): each test file imports its module directly, so the module is tested standalone (`pnpm --filter m test`, also `nx run m:test`) with no dependency on the SPA. They cover the public `m` API, pod behaviour, the zod schema, and fast-check property tests (expansion idempotence/commutativity, derivative of integral, exact factorial digits, schema-valid evaluate JSON), distributed into the mirrored file of the module they exercise. The repository root `test/` holds only the SPA tests (the xstate state machine); `pnpm test` at the root runs both suites, `pnpm run test:changed` runs only the tests related to uncommitted changes, and `pnpm run test:coverage` reports v8 coverage. Test workers are reused across files (`isolate: false`): the tests are pure and share no mutable fixtures, so per-file isolation was pure startup cost. `pnpm run test:e2e` runs the playwright E2E tests in `e2e/` against a locally served build. Stryker mutation testing is configured (`stryker.config.json`, `pnpm run test:mutation`) but deliberately not run: it is heavy, so it stays opt-in and local. `pnpm run lint` (oxlint), `pnpm run format:check` (oxfmt), `pnpm run knip`, and `pnpm run typecheck` (TypeScript 7) cover static checks; nx runs the same tasks per project (`math`, `m`).
 
 ## Input language (formal language only)
 
