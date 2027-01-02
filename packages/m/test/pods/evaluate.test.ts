@@ -354,8 +354,10 @@ describe("evaluate pods: factorial and errors", () => {
     expect(t.indexOf("Previous prime")).toBe(t.indexOf("Divisors") + 1);
   });
   test("Divisors count and y = f(x) graph", () => {
-    expect(pod("42", "Divisors")!.text).toBe("1, 2, 3, 6, 7, 14, 21, 42 (8 divisors)");
-    expect(pod("7", "Divisors")!.text).toBe("1, 7 (2 divisors)");
+    expect(pod("42", "Divisors")!.text).toBe("1, 2, 3, 6, 7, 14, 21, 42");
+    expect(pod("42", "Divisors")!.note).toBe("(8 divisors)");
+    expect(pod("42", "Divisors")!.noteInline).toBe(true);
+    expect(pod("7", "Divisors")!.note).toBe("(2 divisors)");
     expect(pod("y=x", "Plots")!.plot!.filter(Boolean).length).toBeGreaterThan(2);
     expect(pod("y=x^2", "Plots")).toBeDefined();
     expect(pod("x=y", "Plots")).toBeDefined();
@@ -495,7 +497,9 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("sin(a*x)", "Plots")).toBeUndefined();
   });
   test("complex factorial and gamma", () => {
-    expect(pod("i!", "Result")!.text).toBe("Gamma(1 + i) approx 0.498015668118356 - 0.154949828301811i");
+    expect(pod("i!", "Result")!.text).toBe(
+      "Gamma(1 + i) approx 0.498015668118356 - 0.154949828301811i",
+    );
     expect(pod("(1/2)!", "Result")!.text).toBe("(1/2)*sqrt(pi)");
     expect(pod("gamma(1/2)", "Result")!.text).toBe("sqrt(pi)");
     expect(pod("gamma(-1/2)", "Result")!.text).toBe("(-2)*sqrt(pi)");

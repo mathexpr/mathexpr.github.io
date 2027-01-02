@@ -24,6 +24,7 @@ export const podSchema = z.object({
   // contains mathematics (e.g. scientific notation); rendered
   // small under the body instead of the plain-text note.
   noteTex: z.array(z.string()).optional(),
+  noteInline: z.boolean().optional(),
   // Step-by-step solution lines (TeX), rendered in a details
   // disclosure under the body, e.g. for differential equations.
   details: z.array(z.string()).optional(),

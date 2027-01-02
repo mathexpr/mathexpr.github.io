@@ -1492,8 +1492,10 @@ function evaluateInner(input: string): CasResult {
             },
             {
               title: "Divisors",
-              tex: `${divs.join(", ")} \\text{ (${divs.length} divisor${divs.length === 1 ? "" : "s"})}`,
-              text: `${divs.join(", ")} (${divs.length} divisor${divs.length === 1 ? "" : "s"})`,
+              tex: divs.join(", "),
+              text: divs.join(", "),
+              note: `(${divs.length} divisor${divs.length === 1 ? "" : "s"})`,
+              noteInline: true,
             },
           );
         }

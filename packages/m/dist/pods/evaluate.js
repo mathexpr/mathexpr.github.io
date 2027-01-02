@@ -1483,8 +1483,10 @@ function evaluateInner(input) {
                         text: `binary ${iv.toString(2)}, octal ${iv.toString(8)}, hexadecimal ${iv.toString(16).toUpperCase()}`,
                     }, {
                         title: "Divisors",
-                        tex: `${divs.join(", ")} \\text{ (${divs.length} divisor${divs.length === 1 ? "" : "s"})}`,
-                        text: `${divs.join(", ")} (${divs.length} divisor${divs.length === 1 ? "" : "s"})`,
+                        tex: divs.join(", "),
+                        text: divs.join(", "),
+                        note: `(${divs.length} divisor${divs.length === 1 ? "" : "s"})`,
+                        noteInline: true,
                     });
                 }
             }

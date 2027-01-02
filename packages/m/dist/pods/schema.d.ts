@@ -13,6 +13,7 @@ export declare const podSchema: z.ZodObject<{
     }, z.core.$strip>>>>;
     note: z.ZodOptional<z.ZodString>;
     noteTex: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    noteInline: z.ZodOptional<z.ZodBoolean>;
     details: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>;
 export declare const casResultSchema: z.ZodObject<{
@@ -27,6 +28,7 @@ export declare const casResultSchema: z.ZodObject<{
         }, z.core.$strip>>>>;
         note: z.ZodOptional<z.ZodString>;
         noteTex: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        noteInline: z.ZodOptional<z.ZodBoolean>;
         details: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>>;
     error: z.ZodOptional<z.ZodString>;

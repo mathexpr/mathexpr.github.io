@@ -148,7 +148,7 @@ describe("symbolicSolve", () => {
     expect(sym.text).not.toMatch(/\b(alpha|beta|gamma|Delta|omega)\b/);
     expect(sym.tex).not.toMatch(/(^|[^a-zA-Z])[pquv]([^a-zA-Z]|$)/);
     expect(sym.text).toContain("a != 0,\n");
-    expect(sym.tex.startsWith("a \\ne 0,")).toBe(true);
+    expect(sym.tex.startsWith("\\begin{aligned}a \\ne 0,")).toBe(true);
     expect(sym.text).toContain("sqrt(-3)");
     for (const letter of ["a", "b", "c", "d"]) expect(sym.text).toContain(letter);
     // Coefficient variables from the input may of course appear.

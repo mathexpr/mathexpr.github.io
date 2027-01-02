@@ -66,6 +66,9 @@
     @apply -mx-5 -mt-1 mb-1 bg-[#f5f5f5] px-5 py-1.5 text-[0.95rem] font-normal text-[#557f8f];
   }
   .pod-body {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
     font-size: 1.45rem;
     overflow-x: auto;
     /* overflow-x:auto clips vertically; pad so tall MathJax

@@ -257,14 +257,25 @@ export default function Page() {
         {result?.pods.map((pod, i) => (
           <section key={`${pod.title}-${i}`} className="pod">
             <h2>{podTitle(pod.title, lang)}:</h2>
-            <div className="pod-body">{`\\[${translateAnnotation(pod.tex, lang)}\\]`}</div>
+            <div className="pod-body">
+              {`\\[${translateAnnotation(pod.tex, lang)}\\]`}
+              {pod.noteInline && pod.note ? (
+                <span className="pod-note pod-note-inline">
+                  {" "}
+                  {translateAnnotation(pod.note, lang)}
+                </span>
+              ) : null}
+            </div>
             {pod.noteTex?.length
               ? pod.noteTex.map((line, j) => (
                   <div key={j} className="pod-note pod-note-tex">
                     {translateAnnotation(line, lang)}
                   </div>
                 ))
-              : pod.note && <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>}
+              : pod.note &&
+                !pod.noteInline && (
+                  <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>
+                )}
             {pod.details?.length ? (
               <details key={`${shown}-${lang}`} className="pod-details">
                 <summary>{ui[lang].stepByStep}</summary>
