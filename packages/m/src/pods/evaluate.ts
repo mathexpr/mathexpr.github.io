@@ -714,8 +714,8 @@ function evaluateInner(input: string): CasResult {
               text: `${first}...${lastDigits}00...0`,
               note: `(${scientific(fd.numberLength)} decimal digits)\n(${scientific(info.trailingZeros)} trailing zeroes)`,
               noteTex: [
-                `\\left(${scientificTex(fd.numberLength)}\\ \\text{decimal digits}\\right)`,
-                `\\left(${scientificTex(info.trailingZeros)}\\ \\text{trailing zeroes}\\right)`,
+                `(${`\\(${scientificTex(fd.numberLength)}\\)`} decimal digits)`,
+                `(${`\\(${scientificTex(info.trailingZeros)}\\)`} trailing zeroes)`,
               ],
             },
             {

@@ -261,7 +261,7 @@ export default function Page() {
             {pod.noteTex?.length
               ? pod.noteTex.map((line, j) => (
                   <div key={j} className="pod-note pod-note-tex">
-                    {`\\[${translateAnnotation(line, lang)}\\]`}
+                    {translateAnnotation(line, lang)}
                   </div>
                 ))
               : pod.note && <div className="pod-note">{translateAnnotation(pod.note, lang)}</div>}
