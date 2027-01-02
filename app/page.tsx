@@ -228,9 +228,9 @@ export default function Page() {
           id="compute"
           type="submit"
           aria-label={ui[lang].compute}
-          className="absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500"
+          className="absolute top-1/2 right-3 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-rose-500 via-amber-400 to-sky-500"
         >
-          <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
             <rect x="2" y="6" width="16" height="3" rx="1.5" fill="white" />
             <rect x="2" y="11" width="16" height="3" rx="1.5" fill="white" />
           </svg>
