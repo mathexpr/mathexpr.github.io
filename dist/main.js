@@ -2883,7 +2883,14 @@ function render(result) {
     body.className = "pod-body";
     body.textContent = `\\[${pod.tex}\\]`;
     section.append(h, body);
-    if (pod.note) {
+    if (pod.noteTex?.length) {
+      for (const line of pod.noteTex) {
+        const note = document.createElement("div");
+        note.className = "pod-note pod-note-tex";
+        note.textContent = `\\[${line}\\]`;
+        section.append(note);
+      }
+    } else if (pod.note) {
       const note = document.createElement("div");
       note.className = "pod-note";
       note.textContent = pod.note;

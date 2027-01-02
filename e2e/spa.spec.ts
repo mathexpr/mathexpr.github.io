@@ -47,7 +47,7 @@ test("integer pods are ordered with adjacent primes under Prime factorization", 
 
 test("huge factorial and sqrt(-1)", async ({ page }) => {
   await page.goto("/?i=%2810%5E100%29!");
-  await expect(page.locator(".pod h2", { hasText: "Last non-zero digits" })).toBeVisible();
+  await expect(page.locator(".pod h2", { hasText: "Last non-zero digits" })).toHaveCount(0);
   await expect(page.locator("#pods")).toContainText("735616");
   await page.goto("/?i=sqrt%28-1%29");
   await expect(page.locator("#pods")).toContainText("i");

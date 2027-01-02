@@ -18,6 +18,10 @@ export const podSchema = z.object({
     // Supplementary information, rendered as small plain text under
     // the main (TeX) body, e.g. digit counts for a huge factorial.
     note: z.string().optional(),
+    // The same supplementary information as TeX lines, when it
+    // contains mathematics (e.g. scientific notation); rendered
+    // small under the body instead of the plain-text note.
+    noteTex: z.array(z.string()).optional(),
     // Step-by-step solution lines (TeX), rendered in a details
     // disclosure under the body, e.g. for differential equations.
     details: z.array(z.string()).optional(),

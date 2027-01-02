@@ -10839,6 +10839,7 @@ var podSchema = object({
   text: string2(),
   plot: array(plotPointSchema.nullable()).optional(),
   note: string2().optional(),
+  noteTex: array(string2()).optional(),
   details: array(string2()).optional()
 });
 var casResultSchema = object({
@@ -11325,6 +11326,12 @@ function evaluateInner(input) {
             return digits;
           return `${digits[0]}.${digits.slice(1, 6)}×10^${digits.length - 1}`;
         };
+        const scientificTex = (value) => {
+          const digits = value.toString();
+          if (digits.length <= 6)
+            return digits;
+          return `${digits[0]}.${digits.slice(1, 6)}\\times 10^{${digits.length - 1}}`;
+        };
         return {
           ok: true,
           pods: [
@@ -11334,17 +11341,16 @@ function evaluateInner(input) {
               tex: `${first}\\ldots${lastDigits}${zeroRun}\\ldots${zeroRun}`,
               text: `${first}...${lastDigits}${zeroRun}...${zeroRun}`,
               note: `(${scientific(fd.numberLength)} decimal digits)
-(${scientific(info.trailingZeros)} trailing zeroes)`
+(${scientific(info.trailingZeros)} trailing zeroes)`,
+              noteTex: [
+                `\\left(${scientificTex(fd.numberLength)}\\ \\text{decimal digits}\\right)`,
+                `\\left(${scientificTex(info.trailingZeros)}\\ \\text{trailing zeroes}\\right)`
+              ]
             },
             {
               title: "Power of 10 representation",
               tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
               text: `10^(10^${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)})`
-            },
-            {
-              title: "Last non-zero digits",
-              tex: `\\ldots ${lastDigits}`,
-              text: `...${lastDigits}`
             }
           ]
         };

@@ -284,23 +284,18 @@ describe("evaluate pods: factorial and errors", () => {
   test("huge factorial: Result in abbreviated digit form, counts as a note", () => {
     const r = evaluate("(10^100)!");
     expect(r.ok).toBe(true);
-    expect(r.pods.map((p) => p.title)).toEqual([
-      "Input",
-      "Result",
-      "Power of 10 representation",
-      "Last non-zero digits",
-    ]);
+    expect(r.pods.map((p) => p.title)).toEqual(["Input", "Result", "Power of 10 representation"]);
     expect(JSON.stringify(r)).not.toContain("factorial function");
     expect(r.pods.some((p) => p.title === "Gamma form")).toBe(false);
     const result = r.pods[1]!;
     expect(result.text).toBe("162940433245933737341793465...735616000...000");
-    // Supplementary counts are a plain-text note, not TeX, in
-    // scientific notation.
+    // Supplementary counts are a note in scientific notation,
+    // with TeX lines for rendering.
     expect(result.note).toBe(
       "(9.95657\u00d710^101 decimal digits)\n(2.49999\u00d710^99 trailing zeroes)",
     );
-    expect(result.tex).not.toContain("text{");
-    expect(pod("(10^100)!", "Last non-zero digits")!.text.endsWith("735616")).toBe(true);
+    expect(result.noteTex![0]).toContain("9.95657\\times 10^{101}");
+    expect(result.noteTex![1]).toContain("2.49999\\times 10^{99}");
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
     for (const s of ["(10^100)!", "10!"]) {
       expect(ev(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
