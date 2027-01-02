@@ -39,6 +39,14 @@
     margin-left: 0 !important;
     margin-right: auto !important;
   }
+  /* No FOUC: raw LaTeX stays invisible until MathJax has
+     typeset it; space is reserved so nothing jumps. */
+  .pod-body:not(:has(mjx-container)),
+  .pod-step:not(:has(mjx-container)),
+  .pod-note:not(:has(mjx-container)) {
+    visibility: hidden;
+    min-height: 1.6em;
+  }
   .pod-details {
     width: 100%;
   }
