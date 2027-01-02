@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / isPrime
 
@@ -8,7 +8,7 @@
 
 > **isPrime**(`n`): `boolean`
 
-Defined in: [packages/m/src/prime.ts:316](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/prime.ts#L316)
+Defined in: [packages/m/src/numeric/prime.ts:316](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/prime.ts#L316)
 
 ## Parameters
 

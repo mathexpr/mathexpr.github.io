@@ -1,12 +1,12 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / Poly
 
 # Class: Poly
 
-Defined in: [packages/m/src/poly.ts:32](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L32)
+Defined in: [packages/m/src/algebra/poly.ts:32](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L32)
 
 ## Constructors
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/poly.ts:32](https://github.com/mathexpr/mathexpr.git
 
 > **terms**: `Map`\<`string`, [`Rat`](Rat.md)\>
 
-Defined in: [packages/m/src/poly.ts:33](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L33)
+Defined in: [packages/m/src/algebra/poly.ts:33](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L33)
 
 ## Methods
 
@@ -32,7 +32,7 @@ Defined in: [packages/m/src/poly.ts:33](https://github.com/mathexpr/mathexpr.git
 
 > **add**(`o`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:88](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L88)
+Defined in: [packages/m/src/algebra/poly.ts:88](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L88)
 
 #### Parameters
 
@@ -44,49 +44,49 @@ Defined in: [packages/m/src/poly.ts:88](https://github.com/mathexpr/mathexpr.git
 
 `Poly`
 
----
+***
 
 ### clone()
 
 > **clone**(): `Poly`
 
-Defined in: [packages/m/src/poly.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L47)
+Defined in: [packages/m/src/algebra/poly.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L47)
 
 #### Returns
 
 `Poly`
 
----
+***
 
 ### constantValue()
 
 > **constantValue**(): [`Rat`](Rat.md) \| `null`
 
-Defined in: [packages/m/src/poly.ts:55](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L55)
+Defined in: [packages/m/src/algebra/poly.ts:55](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L55)
 
 #### Returns
 
 [`Rat`](Rat.md) \| `null`
 
----
+***
 
 ### degree()
 
 > **degree**(): `number`
 
-Defined in: [packages/m/src/poly.ts:65](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L65)
+Defined in: [packages/m/src/algebra/poly.ts:65](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L65)
 
 #### Returns
 
 `number`
 
----
+***
 
 ### derivative()
 
 > **derivative**(`v`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:137](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L137)
+Defined in: [packages/m/src/algebra/poly.ts:137](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L137)
 
 #### Parameters
 
@@ -98,13 +98,13 @@ Defined in: [packages/m/src/poly.ts:137](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### integral()
 
 > **integral**(`v`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:148](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L148)
+Defined in: [packages/m/src/algebra/poly.ts:148](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L148)
 
 #### Parameters
 
@@ -116,25 +116,25 @@ Defined in: [packages/m/src/poly.ts:148](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### isZero()
 
 > **isZero**(): `boolean`
 
-Defined in: [packages/m/src/poly.ts:52](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L52)
+Defined in: [packages/m/src/algebra/poly.ts:52](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L52)
 
 #### Returns
 
 `boolean`
 
----
+***
 
 ### mul()
 
 > **mul**(`o`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:110](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L110)
+Defined in: [packages/m/src/algebra/poly.ts:110](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L110)
 
 #### Parameters
 
@@ -146,25 +146,25 @@ Defined in: [packages/m/src/poly.ts:110](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### neg()
 
 > **neg**(): `Poly`
 
-Defined in: [packages/m/src/poly.ts:96](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L96)
+Defined in: [packages/m/src/algebra/poly.ts:96](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L96)
 
 #### Returns
 
 `Poly`
 
----
+***
 
 ### pow()
 
 > **pow**(`k`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:124](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L124)
+Defined in: [packages/m/src/algebra/poly.ts:124](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L124)
 
 #### Parameters
 
@@ -176,13 +176,13 @@ Defined in: [packages/m/src/poly.ts:124](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### scale()
 
 > **scale**(`c`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:104](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L104)
+Defined in: [packages/m/src/algebra/poly.ts:104](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L104)
 
 #### Parameters
 
@@ -194,25 +194,25 @@ Defined in: [packages/m/src/poly.ts:104](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### sortedTerms()
 
 > **sortedTerms**(): \[`string`, [`Rat`](Rat.md)\][]
 
-Defined in: [packages/m/src/poly.ts:158](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L158)
+Defined in: [packages/m/src/algebra/poly.ts:158](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L158)
 
 #### Returns
 
 \[`string`, [`Rat`](Rat.md)\][]
 
----
+***
 
 ### sub()
 
 > **sub**(`o`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:101](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L101)
+Defined in: [packages/m/src/algebra/poly.ts:101](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L101)
 
 #### Parameters
 
@@ -224,49 +224,49 @@ Defined in: [packages/m/src/poly.ts:101](https://github.com/mathexpr/mathexpr.gi
 
 `Poly`
 
----
+***
 
 ### tex()
 
 > **tex**(): `string`
 
-Defined in: [packages/m/src/poly.ts:195](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L195)
+Defined in: [packages/m/src/algebra/poly.ts:195](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L195)
 
 #### Returns
 
 `string`
 
----
+***
 
 ### toString()
 
 > **toString**(): `string`
 
-Defined in: [packages/m/src/poly.ts:177](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L177)
+Defined in: [packages/m/src/algebra/poly.ts:177](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L177)
 
 #### Returns
 
 `string`
 
----
+***
 
 ### variables()
 
 > **variables**(): `string`[]
 
-Defined in: [packages/m/src/poly.ts:60](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L60)
+Defined in: [packages/m/src/algebra/poly.ts:60](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L60)
 
 #### Returns
 
 `string`[]
 
----
+***
 
 ### constant()
 
 > `static` **constant**(`c`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:37](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L37)
+Defined in: [packages/m/src/algebra/poly.ts:37](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L37)
 
 #### Parameters
 
@@ -278,13 +278,13 @@ Defined in: [packages/m/src/poly.ts:37](https://github.com/mathexpr/mathexpr.git
 
 `Poly`
 
----
+***
 
 ### variable()
 
 > `static` **variable**(`name`): `Poly`
 
-Defined in: [packages/m/src/poly.ts:42](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L42)
+Defined in: [packages/m/src/algebra/poly.ts:42](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L42)
 
 #### Parameters
 
@@ -296,13 +296,13 @@ Defined in: [packages/m/src/poly.ts:42](https://github.com/mathexpr/mathexpr.git
 
 `Poly`
 
----
+***
 
 ### zero()
 
 > `static` **zero**(): `Poly`
 
-Defined in: [packages/m/src/poly.ts:34](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/poly.ts#L34)
+Defined in: [packages/m/src/algebra/poly.ts:34](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/poly.ts#L34)
 
 #### Returns
 

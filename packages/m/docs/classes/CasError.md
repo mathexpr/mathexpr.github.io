@@ -1,12 +1,12 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / CasError
 
 # Class: CasError
 
-Defined in: [packages/m/src/budget.ts:4](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/budget.ts#L4)
+Defined in: [packages/m/src/core/budget.ts:4](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/core/budget.ts#L4)
 
 ## Extends
 
@@ -70,7 +70,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.cause`
 
----
+***
 
 ### message
 
@@ -82,7 +82,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.message`
 
----
+***
 
 ### name
 
@@ -94,7 +94,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.name`
 
----
+***
 
 ### stack?
 

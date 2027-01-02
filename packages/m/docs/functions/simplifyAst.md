@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / simplifyAst
 
@@ -8,7 +8,7 @@
 
 > **simplifyAst**(`a`): [`Ast`](../type-aliases/Ast.md)
 
-Defined in: [packages/m/src/symbolic.ts:316](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/symbolic.ts#L316)
+Defined in: [packages/m/src/calculus/symbolic.ts:316](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/calculus/symbolic.ts#L316)
 
 ## Parameters
 

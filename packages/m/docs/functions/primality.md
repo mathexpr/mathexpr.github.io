@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / primality
 
@@ -8,7 +8,7 @@
 
 > **primality**(`n0`): [`Primality`](../type-aliases/Primality.md)
 
-Defined in: [packages/m/src/prime.ts:298](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/prime.ts#L298)
+Defined in: [packages/m/src/numeric/prime.ts:298](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/prime.ts#L298)
 
 Primality of an integer: "prime" when proven (n < 2^64),
 "probable-prime" when Baillie-PSW plus extra Miller-Rabin bases

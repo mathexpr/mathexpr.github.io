@@ -1,12 +1,12 @@
 [**m**](../README.md)
 
----
+***
 
 [m](../README.md) / EigenResult
 
 # Interface: EigenResult
 
-Defined in: [packages/m/src/matrix.ts:43](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/matrix.ts#L43)
+Defined in: [packages/m/src/matrix/matrix.ts:43](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L43)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [packages/m/src/matrix.ts:43](https://github.com/mathexpr/mathexpr.g
 
 > **characteristicPolynomial**: `object`
 
-Defined in: [packages/m/src/matrix.ts:44](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/matrix.ts#L44)
+Defined in: [packages/m/src/matrix/matrix.ts:44](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L44)
 
 #### tex
 
@@ -24,26 +24,26 @@ Defined in: [packages/m/src/matrix.ts:44](https://github.com/mathexpr/mathexpr.g
 
 > **text**: `string`
 
----
+***
 
 ### eigenvalues
 
 > **eigenvalues**: [`EigenValue`](EigenValue.md)[]
 
-Defined in: [packages/m/src/matrix.ts:45](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/matrix.ts#L45)
+Defined in: [packages/m/src/matrix/matrix.ts:45](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L45)
 
----
+***
 
 ### note?
 
 > `optional` **note?**: `string`
 
-Defined in: [packages/m/src/matrix.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/matrix.ts#L47)
+Defined in: [packages/m/src/matrix/matrix.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L47)
 
----
+***
 
 ### pairs
 
 > **pairs**: [`EigenPair`](EigenPair.md)[]
 
-Defined in: [packages/m/src/matrix.ts:46](https://github.com/mathexpr/mathexpr.github.io/blob/0bc9d5519ac732bd8e7bf9e0b8a35b08e405c79e/packages/m/src/matrix.ts#L46)
+Defined in: [packages/m/src/matrix/matrix.ts:46](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L46)
