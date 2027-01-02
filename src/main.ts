@@ -32,6 +32,13 @@ function render(result: CasResult): void {
     body.className = "pod-body";
     body.textContent = `\\[${pod.tex}\\]`;
     section.append(h, body);
+    if (pod.note) {
+      // Supplementary information: small plain text, not TeX.
+      const note = document.createElement("div");
+      note.className = "pod-note";
+      note.textContent = pod.note;
+      section.append(note);
+    }
     if (pod.plot) {
       // Null entries break the curve (tan(x) asymptotes): draw one
       // path per segment between breaks.

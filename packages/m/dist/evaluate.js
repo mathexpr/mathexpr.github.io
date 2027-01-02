@@ -14,8 +14,9 @@ import { polyDivide } from "./polyops.js";
 import { factorInteger, nextPrime, previousPrime } from "./prime.js";
 import { R0, R1, Rat } from "./rat.js";
 import { numericRoots, solutionFromLines, symbolicSolve } from "./solve.js";
-import { astDerivative, mainVariable, simplifyAst } from "./symbolic.js";
-import { astTex } from "./tex.js";
+import { astDerivative, astIntegral, mainVariable, simplifyAst } from "./symbolic.js";
+import { parseSequence, sequencePods } from "./sequence.js";
+import { astText, astTex } from "./tex.js";
 import { casResultSchema } from "./schema.js";
 import { approxValue, intValue } from "./values.js";
 import { zetaExact } from "./zeta.js";
@@ -183,6 +184,22 @@ function conversionPod(ast, input) {
     const isFact = ast.t === "fact";
     if (!isFact && !(ast.t === "call" && ast.name === "gamma"))
         return null;
+    // A factorial of a natural number needs no Gamma form: 5! is
+    // already in its native notation. The reverse conversion is
+    // shown: gamma(6) gets its Factorial form 5!. Non-natural
+    // factorials keep the Gamma form ((1/2)! -> Gamma(3/2),
+    // x! -> Gamma(x + 1), and the poles (-1)! -> Gamma(0)).
+    if (isFact) {
+        try {
+            const value = intValue(ast.a);
+            if (value !== null && value >= 0n)
+                return null;
+        }
+        catch {
+            /* huge natural argument: still a natural factorial */
+            return null;
+        }
+    }
     let tex, text;
     try {
         const shifted = isFact
@@ -303,7 +320,7 @@ function evaluateInner(input) {
                 ok: true,
                 pods: [
                     {
-                        title: "Input interpretation",
+                        title: "Input",
                         tex: eqs.map((e) => `${e.tex()} = 0`).join(",\\quad "),
                         text: input.trim(),
                     },
@@ -315,9 +332,7 @@ function evaluateInner(input) {
             const rows = parseMatrix(input);
             const n = rows.length;
             const texMat = (m) => `\\begin{pmatrix}${m.map((r) => r.map((e) => e.tex()).join(" & ")).join(" \\\\ ")}\\end{pmatrix}`;
-            const pods = [
-                { title: "Input interpretation", tex: texMat(rows), text: input.trim() },
-            ];
+            const pods = [{ title: "Input", tex: texMat(rows), text: input.trim() }];
             const d = matrixDeterminant(rows);
             pods.push({ title: "Determinant", tex: d.tex(), text: d.toString() });
             if (n === 2) {
@@ -366,60 +381,109 @@ function evaluateInner(input) {
             return { ok: true, pods };
         }
         const body = input.trim();
+        const sequence = parseSequence(body);
+        if (sequence !== null)
+            return { ok: true, pods: sequencePods(body, sequence) };
         const eq = body.indexOf("=");
         if (eq > 0) {
             const lhs = parse(body.slice(0, eq)), rhs = parse(body.slice(eq + 1));
             const diff = toPoly(lhs).sub(toPoly(rhs));
-            const pods = [
-                { title: "Input interpretation", tex: `${astTex(lhs)} = ${astTex(rhs)}`, text: body },
-                { title: "Expanded form", tex: `${diff.tex()} = 0`, text: `${diff.toString()} = 0` },
-            ];
+            const pods = [{ title: "Input", tex: `${astTex(lhs)} = ${astTex(rhs)}`, text: body }];
+            const constant = diff.constantValue();
+            if (constant !== null) {
+                // A constant equation is simply true or false; Expanded
+                // form is for algebraic expressions only.
+                const truth = constant.isZero() ? "true" : "false";
+                pods.push({ title: "Result", tex: `\\text{${truth}}`, text: truth });
+                return { ok: true, pods };
+            }
+            pods.push({
+                title: "Expanded form",
+                tex: `${diff.tex()} = 0`,
+                text: `${diff.toString()} = 0`,
+            });
             const f = factorTex(diff);
             if (f)
                 pods.push({ title: "Factored form", tex: `${f} = 0`, text: f });
             const roots = symbolicSolve(diff);
             if (roots)
                 pods.push({ title: "Results", tex: roots.tex, text: roots.text });
+            // Input first, then Results, then the forms.
+            const rank = (title) => title === "Input" ? 0 : title === "Results" ? 1 : title === "Expanded form" ? 2 : 3;
+            pods.sort((x, y) => rank(x.title) - rank(y.title));
             return { ok: true, pods };
         }
         const ast = parse(body);
         if (ast.t === "call" && ["factor", "expand", "differentiate", "integrate"].includes(ast.name)) {
-            const poly = toPoly(ast.a);
             const calcVar = mainVariable(freeVariables(ast.a)) ?? "x";
-            const resultTex = ast.name === "factor"
-                ? (factorTex(poly) ?? poly.tex())
-                : ast.name === "differentiate"
-                    ? poly.variables().every((v) => /^[a-zA-Z]$/.test(v))
-                        ? poly.derivative(calcVar).tex()
-                        : astTex(simplifyAst(astDerivative(ast.a, calcVar)))
-                    : ast.name === "integrate"
-                        ? poly.integral(calcVar).tex()
-                        : poly.tex();
-            const pods = ast.name === "integrate"
-                ? [
-                    integralPod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.integral(calcVar).toString()),
-                ]
-                : ast.name === "differentiate"
-                    ? [
-                        {
-                            title: "Input interpretation",
-                            tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`,
-                            text: input.trim(),
-                        },
-                        derivativePod(calcVar, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1), resultTex, poly.variables().every((v) => /^[a-zA-Z]$/.test(v))
-                            ? poly.derivative(calcVar).toString()
-                            : resultTex),
-                    ]
-                    : [
-                        {
-                            title: "Input interpretation",
-                            tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`,
-                            text: input.trim(),
-                        },
-                        { title: "Result", tex: resultTex, text: resultTex },
-                    ];
-            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
-            if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
+            const innerText = body.slice(body.indexOf("(") + 1, -1);
+            const inputPod = {
+                title: "Input",
+                tex: `\\mathrm{${ast.name}}\\left(${astTex(ast.a)}\\right)`,
+                text: input.trim(),
+            };
+            let poly = null;
+            try {
+                poly = toPoly(ast.a);
+            }
+            catch {
+                /* non-polynomial argument, e.g. integrate(1/x) */
+            }
+            const pods = [inputPod];
+            if (ast.name === "integrate") {
+                const integral = astIntegral(ast.a, calcVar);
+                if (integral === null)
+                    pods.push({
+                        title: "Indefinite integral",
+                        tex: "\\text{not identified}",
+                        text: "not identified",
+                    });
+                else {
+                    // Polynomial antiderivatives keep the polynomial rendering.
+                    let resultTex = astTex(integral), resultText = astText(integral);
+                    try {
+                        const ip = toPoly(integral);
+                        if (ip.variables().every((v) => /^[a-zA-Z]$/.test(v))) {
+                            resultTex = ip.tex();
+                            resultText = ip.toString();
+                        }
+                    }
+                    catch {
+                        /* elementary form, not a polynomial */
+                    }
+                    pods.push(integralPod(calcVar, astTex(ast.a), innerText, resultTex, resultText));
+                }
+            }
+            else if (ast.name === "differentiate") {
+                const derivative = simplifyAst(astDerivative(ast.a, calcVar));
+                let resultTex = astTex(derivative), resultText = astText(derivative);
+                try {
+                    const dp = toPoly(derivative);
+                    if (dp.variables().every((v) => /^[a-zA-Z]$/.test(v))) {
+                        resultTex = dp.tex();
+                        resultText = dp.toString();
+                    }
+                }
+                catch {
+                    /* elementary form, not a polynomial */
+                }
+                pods.push(derivativePod(calcVar, astTex(ast.a), innerText, resultTex, resultText));
+            }
+            else {
+                if (poly === null)
+                    throw new CasError(`${ast.name} expects a polynomial`);
+                const resultTex = ast.name === "factor" ? (factorTex(poly) ?? poly.tex()) : poly.tex();
+                pods.push({
+                    title: "Result",
+                    tex: resultTex,
+                    text: ast.name === "factor" ? resultTex : poly.toString(),
+                });
+            }
+            const vars = poly?.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i" && v !== "e") ?? [];
+            if (poly !== null &&
+                vars.length === 1 &&
+                poly.variables().length === 1 &&
+                poly.degree() >= 1) {
                 const points = [];
                 for (let i = 0; i <= 100; i++) {
                     const x = -5 + i / 10;
@@ -437,52 +501,44 @@ function evaluateInner(input) {
                 });
             }
             else {
-                const plot = trigPlotPod(ast.a, astTex(ast.a), body.slice(body.indexOf("(") + 1, -1));
+                const plot = trigPlotPod(ast.a, astTex(ast.a), innerText);
                 if (plot)
                     pods.push(plot);
             }
             return { ok: true, pods };
         }
-        const pods = [{ title: "Input interpretation", tex: astTex(ast), text: input.trim() }];
-        // huge factorial: (10^100)! and friends
+        const pods = [{ title: "Input", tex: astTex(ast), text: input.trim() }];
+        // Huge factorial: (10^100)! and friends. The Result is the
+        // number itself in abbreviated digit form, first digits and
+        // trailing zeroes, with the exact total digit count and exact
+        // trailing-zero count as small supplementary text (the pod
+        // note), not as separate pods and not in TeX.
         if (ast.t === "fact") {
             const n = intValue(ast.a);
             if (n !== null && n > 5000n) {
                 const info = factorialInfo(n);
                 const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
                 const fd = factorialDigits(n);
-                const zeros = info.trailingZeros.toString();
-                const zerosSci = `${zeros[0]}.${zeros.slice(1, 6)}`;
-                const zerosExp = zeros.length - 1;
+                const tail = "0".repeat(12);
                 return {
                     ok: true,
                     pods: [
                         { title: "Input", tex: astTex(ast), text: input.trim() },
-                        conversionPod(ast, input),
+                        {
+                            title: "Result",
+                            tex: `${fd.firstDigits}\\ldots${tail}`,
+                            text: `${fd.firstDigits}...${tail}`,
+                            note: `decimal digits in total: ${fd.numberLength}\ntrailing zeroes: ${info.trailingZeros}`,
+                        },
                         {
                             title: "Power of 10 representation",
                             tex: `10^{10^{${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)}}}`,
                             text: `10^(10^${(Math.log10(Number(fd.numberLength.toString().slice(0, 15))) + fd.numberLength.toString().length - 15).toFixed(13)})`,
                         },
                         {
-                            title: "First few digits",
-                            tex: `${fd.firstDigits}\\ldots`,
-                            text: `${fd.firstDigits}...`,
-                        },
-                        {
-                            title: "Last few digits",
-                            tex: `\\ldots 000000\\ \\left(\\approx ${zerosSci} \\times 10^{${zerosExp}}\\ \\text{trailing zeroes}\\right)`,
-                            text: `...000000 (approx. ${zerosSci}e${zerosExp} trailing zeroes)`,
-                        },
-                        {
                             title: "Last non-zero digits",
                             tex: `\\ldots ${lastDigits}`,
                             text: `...${lastDigits}`,
-                        },
-                        {
-                            title: "Number length",
-                            tex: `${fd.numberLength.toString()[0]}.${fd.numberLength.toString().slice(1, 6)} \\times 10^{${fd.numberLength.toString().length - 1}} \\text{ decimal digits}`,
-                            text: `${fd.numberLength} digits`,
                         },
                     ],
                 };
@@ -558,11 +614,14 @@ function evaluateInner(input) {
                                     : `${v} + ${r.neg().tex()}`;
                             return `\\frac{${coeff.tex()}}{${denom}}`;
                         });
-                        pods.push({
-                            title: "Partial fraction decomposition",
-                            tex: parts.join(" + ").replaceAll("+ -", "- "),
-                            text: parts.join(" + "),
-                        });
+                        const decomposed = parts.join(" + ").replaceAll("+ -", "- ");
+                        // A decomposition identical to the input (1/x) is no pod.
+                        if (decomposed !== astTex(ast))
+                            pods.push({
+                                title: "Partial fraction decomposition",
+                                tex: decomposed,
+                                text: parts.join(" + "),
+                            });
                     }
                 }
             }
@@ -688,7 +747,11 @@ function evaluateInner(input) {
         catch (e) {
             if (!(e instanceof CasError))
                 throw e;
-            pods.push({ title: "Note", tex: `\\text{${e.message}}`, text: e.message });
+            // "not a polynomial" is an internal limitation, not a fact
+            // about the input; calculus pods below cover 1/x and friends.
+            // Genuine notes (division by zero, exponent too large) stay.
+            if (!e.message.startsWith("not a polynomial"))
+                pods.push({ title: "Note", tex: `\\text{${e.message}}`, text: e.message });
         }
         if (poly !== null) {
             const expanded = poly.tex();
@@ -710,17 +773,22 @@ function evaluateInner(input) {
             const exactGamma = (ast.t === "fact" || (ast.t === "call" && ast.name === "gamma")) &&
                 ((poly.variables().length === 1 && poly.variables()[0] === "sqrt(pi)") ||
                     (ast.t === "call" && poly.constantValue() !== null));
-            if (expanded !== astTex(ast) &&
+            // Expanded form is for algebraic expressions (with free
+            // variables) only: 1+1 gets a Result, not an Expanded form.
+            if (freeVariables(ast).size > 0 &&
+                expanded !== astTex(ast) &&
                 !singleAtom &&
                 (gaussian === null || (gaussian.im.isZero() && !containsImaginaryUnit(ast))) &&
                 !exactGamma &&
                 !exactZeta)
                 pods.push({ title: "Expanded form", tex: expanded, text: poly.toString() });
-            const factored = !exactZeta && (gaussian === null || gaussian.im.isZero()) ? factorTex(poly) : null;
+            const factored = freeVariables(ast).size > 0 && !exactZeta && (gaussian === null || gaussian.im.isZero())
+                ? factorTex(poly)
+                : null;
             if (factored !== null && factored !== expanded && !singleAtom)
                 pods.push({ title: "Alternate form", tex: factored, text: factored });
             // i is the imaginary unit, a constant coefficient, not a variable.
-            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i");
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i" && v !== "e");
             const algebraic = poly.variables().every((v) => /^[a-zA-Z]$/.test(v));
             if (algebraic && vars.length >= 1 && poly.degree() >= 1) {
                 // Every algebraic polynomial gets calculus pods, but only for
@@ -791,11 +859,17 @@ function evaluateInner(input) {
                 }
             }
             const c = poly.constantValue();
-            if (c !== null && pods.length === 1 && exactInt === null)
+            if (c !== null &&
+                ast.t !== "num" &&
+                freeVariables(ast).size === 0 &&
+                !pods.some((pod) => pod.title === "Result"))
+                // 1+1, 5!, gcd(12,18): the value is the Result, directly
+                // after Input. A bare number (42) gets number properties
+                // instead, with no Result restating itself.
                 pods.push({ title: "Result", tex: c.tex(), text: c.toString() });
             else if (gaussian !== null &&
                 (!gaussian.im.isZero() || containsImaginaryUnit(ast)) &&
-                pods.length === 1) {
+                !pods.some((pod) => pod.title === "Result")) {
                 const formatted = formatGaussian(gaussian);
                 pods.push({ title: "Result", tex: formatted.tex, text: formatted.text });
                 if (ast.t === "var" && ast.name === "i")
@@ -882,24 +956,40 @@ function evaluateInner(input) {
                     approxInResult = true;
                 }
             }
+            else if (poly !== null && ast.t !== "num") {
+                // Constant exact form with atoms: sqrt(2), sin(1), 2pi.
+                pods.push({ title: "Result", tex: poly.tex(), text: poly.toString() });
+            }
         }
-        if (ast.t === "call" || (poly !== null && poly.variables().some((v) => v.includes("(")))) {
+        // Derivative and indefinite integral for non-polynomial
+        // expressions (sin(x), 1/x, x*sin(x), ...): both pods, for the
+        // main variable, whenever the rules identify them. Polynomial
+        // expressions already got their pair above.
+        if (!pods.some((pod) => pod.title === "Derivative")) {
             const v = mainVariable(freeVariables(ast));
             if (v !== null) {
+                const render = (x) => {
+                    try {
+                        const xp = toPoly(x);
+                        if (xp.variables().every((name) => /^[a-zA-Z]$/.test(name)))
+                            return { tex: xp.tex(), text: xp.toString() };
+                    }
+                    catch {
+                        /* elementary form, not a polynomial */
+                    }
+                    return { tex: astTex(x), text: astText(x) };
+                };
                 try {
-                    const d = simplifyAst(astDerivative(ast, v));
-                    const dp = (() => {
-                        try {
-                            return toPoly(d).tex();
-                        }
-                        catch {
-                            return astTex(d);
-                        }
-                    })();
-                    pods.push(derivativePod(v, astTex(ast), input.trim(), dp, dp));
+                    const d = render(simplifyAst(astDerivative(ast, v)));
+                    pods.push(derivativePod(v, astTex(ast), input.trim(), d.tex, d.text));
                 }
                 catch {
                     /* not differentiable here */
+                }
+                const integral = astIntegral(ast, v);
+                if (integral !== null) {
+                    const r = render(integral);
+                    pods.push(integralPod(v, astTex(ast), input.trim(), r.tex, r.text));
                 }
             }
         }
@@ -931,7 +1021,7 @@ function evaluateInner(input) {
             });
         }
         if (poly !== null) {
-            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v));
+            const vars = poly.variables().filter((v) => /^[a-zA-Z]$/.test(v) && v !== "i" && v !== "e");
             if (vars.length === 1 && poly.variables().length === 1 && poly.degree() >= 1) {
                 const points = [];
                 for (let i = 0; i <= 100; i++) {
@@ -1057,15 +1147,16 @@ function evaluateInner(input) {
                 }
             }
             if (iv !== null && iv >= 1n && digits <= 300) {
-                // Adjacent primes are always shown for a positive integer
-                // (up to 300 digits; beyond that each Baillie-PSW candidate
-                // test costs tens of milliseconds and the search would
-                // exceed the worker budget), including when the input is
-                // itself prime (its neighbours,
-                // not itself) and when no previous prime exists (n <= 2).
-                // Above 2^64 the neighbour is a Baillie-PSW probable prime
-                // and is labelled as such; a search that runs out of span
-                // says so instead of omitting the pod.
+                // Adjacent primes are shown for a positive integer (up to
+                // 300 digits; beyond that each Baillie-PSW candidate test
+                // costs tens of milliseconds and the search would exceed
+                // the worker budget), including when the input is itself
+                // prime (its neighbours, not itself). When no adjacent
+                // prime exists (no previous prime for n <= 2) the pod is
+                // simply omitted, never shown as "none". Above 2^64 the
+                // neighbour is a Baillie-PSW probable prime and is labelled
+                // as such; a search that runs out of span says so, since
+                // that is unknown, not none.
                 const adjacentPod = (title, result, direction) => {
                     if (result.prime !== null) {
                         const note = result.proven ? "" : " (probable prime, Baillie-PSW)";
@@ -1077,12 +1168,17 @@ function evaluateInner(input) {
                             text: `${result.prime}${note}`,
                         };
                     }
-                    const message = result.complete
-                        ? `none (no prime ${direction} ${iv})`
-                        : `none found within 1000000 ${direction} ${iv} (search incomplete)`;
+                    if (result.complete)
+                        return null;
+                    const message = `none found within 1000000 ${direction} ${iv} (search incomplete)`;
                     return { title, tex: `\\text{${message}}`, text: message };
                 };
-                pods.push(adjacentPod("Previous prime", previousPrime(iv), "below"), adjacentPod("Next prime", nextPrime(iv), "above"));
+                for (const pod of [
+                    adjacentPod("Previous prime", previousPrime(iv), "below"),
+                    adjacentPod("Next prime", nextPrime(iv), "above"),
+                ])
+                    if (pod !== null)
+                        pods.push(pod);
             }
         }
         // An exact integer needs neither a decimal approximation nor a
@@ -1106,8 +1202,6 @@ function evaluateInner(input) {
             pods.push({ title: "Result", tex: astTex(ast), text: input.trim() });
         // Wolfram Alpha order for a bare expression:
         // Input / Plots / Geometric figure / Alternate form / Roots / ...
-        if (pods[0]?.title === "Input interpretation")
-            pods[0].title = "Input";
         if (poly !== null &&
             poly.degree() === 2 &&
             poly.variables().length === 1 &&
@@ -1135,7 +1229,7 @@ function evaluateInner(input) {
         const rank = (title) => {
             if (title === "Input")
                 return 0;
-            if (title === "Result")
+            if (title === "Result" || title === "Results")
                 return 1;
             if (title === "Gamma form" || title === "Factorial form")
                 return 2;
@@ -1176,10 +1270,19 @@ function evaluateInner(input) {
     }
     catch (e) {
         const message = e instanceof Error ? e.message : String(e);
-        return {
-            ok: false,
-            pods: [{ title: "Error", tex: `\\text{${message.replaceAll("_", "\\_")}}`, text: message }],
-            error: message,
-        };
+        // Input is always the first pod, even when it does not parse.
+        const pods = [];
+        if (input.trim())
+            pods.push({
+                title: "Input",
+                tex: `\\text{${input.trim().replaceAll("\\", "\\textbackslash{}").replaceAll("_", "\\_").replaceAll("^", "\\^{}").replaceAll("{", "\\{").replaceAll("}", "\\}").replaceAll("$", "\\$").replaceAll("#", "\\#").replaceAll("%", "\\%").replaceAll("&", "\\&")}}`,
+                text: input.trim(),
+            });
+        pods.push({
+            title: "Error",
+            tex: `\\text{${message.replaceAll("_", "\\_")}}`,
+            text: message,
+        });
+        return { ok: false, pods, error: message };
     }
 }

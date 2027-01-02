@@ -42,17 +42,19 @@ import {
   type AdjacentPrime,
   type Factorization,
 } from "./prime.ts";
-import { astDerivative, simplifyAst } from "./symbolic.ts";
-import { astTex } from "./tex.ts";
+import { astDerivative, astIntegral, simplifyAst } from "./symbolic.ts";
+import { astText, astTex } from "./tex.ts";
 
 export class m {
   /**
    * Evaluate an M language input and return the full result as JSON:
-   * `{ ok, pods: [{ title, tex, text, plot? }], error? }`.
+   * `{ ok, pods: [{ title, tex, text, plot?, note? }], error? }`.
    * This is exactly what the SPA displays: each pod is one titled
    * section, `tex` its TeX source, `text` a plain-text form, and
    * `plot` optional `{ x, y }` points (a null entry is a break in
-   * the curve, e.g. tan(x) at an asymptote). Errors are reported in the
+   * the curve, e.g. tan(x) at an asymptote), and `note` optional
+   * supplementary plain text rendered small under the body.
+   * Errors are reported in the
    * JSON (`ok: false` with an Error pod), never thrown.
    */
   static evaluate(input: string): CasResult {
@@ -97,13 +99,23 @@ export class m {
   }
 
   /**
-   * Integrate a polynomial expression with respect to a variable
-   * (default "x"), returning plain text with "+ C" appended.
-   * Throws CasError when the expression is not a polynomial.
+   * Integrate an expression with respect to a variable (default
+   * "x"), returning plain text with "+ C" appended: polynomials,
+   * sin/cos/tan/exp/ln of a linear argument, 1/x, a^x, rational
+   * functions with distinct linear factors, and more.
+   * Throws CasError when no elementary antiderivative is identified.
    */
   static integrate(input: string, variable = "x"): string {
     resetBudget();
-    return `${toPoly(parse(input)).integral(variable).toString()} + C`;
+    const integral = astIntegral(parse(input), variable);
+    if (integral === null) throw new CasError(`indefinite integral of ${input} not identified`);
+    try {
+      const poly = toPoly(integral);
+      if (poly.variables().every((v) => /^[a-zA-Z]$/.test(v))) return `${poly.toString()} + C`;
+    } catch {
+      /* elementary form, not a polynomial */
+    }
+    return `${astText(integral)} + C`;
   }
 
   /**

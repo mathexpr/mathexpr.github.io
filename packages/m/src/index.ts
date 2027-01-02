@@ -17,8 +17,8 @@ export { CasError } from "./budget.ts";
 export { Rat } from "./rat.ts";
 export { Poly } from "./poly.ts";
 export { parse } from "./parser.ts";
-export { astTex } from "./tex.ts";
-export { simplifyAst, astDerivative } from "./symbolic.ts";
+export { astText, astTex } from "./tex.ts";
+export { simplifyAst, astDerivative, astIntegral } from "./symbolic.ts";
 export { toPoly } from "./convert.ts";
 export { polyDivide, polyGcd } from "./polyops.ts";
 export { factorTex } from "./factor.ts";
@@ -30,6 +30,7 @@ export {
   lastNonZeroDigitsOfFactorial,
 } from "./factorial.ts";
 export { evaluate } from "./evaluate.ts";
+export { identifySequence, parseSequence, sequencePods } from "./sequence.ts";
 export {
   complexValue,
   factorialComplex,

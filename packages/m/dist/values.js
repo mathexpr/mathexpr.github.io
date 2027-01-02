@@ -107,6 +107,8 @@ export function approxValue(a, env) {
                 sin: Math.sin,
                 cos: Math.cos,
                 tan: Math.tan,
+                arctan: Math.atan,
+                arcsin: Math.asin,
                 exp: Math.exp,
                 log: Math.log10,
                 ln: Math.log,

@@ -35,13 +35,11 @@ describe("m.evaluate", () => {
     expect(r.ok).toBe(true);
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
-      "Gamma form",
+      "Result",
       "Power of 10 representation",
-      "First few digits",
-      "Last few digits",
       "Last non-zero digits",
-      "Number length",
     ]);
+    expect(r.pods[1]!.text).toBe("162940433245...000000000000");
     // the result is plain JSON, exactly what the SPA renders
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);
     expect(m.evaluate("factor x^2-1").ok).toBe(false);
@@ -60,8 +58,8 @@ describe("m.factor, m.differentiate, m.integrate, m.parse", () => {
     expect(m.differentiate("exp(x)")).toContain("exp");
     expect(m.integrate("x^2")).toBe("1/3x^3 + C");
     expect(m.integrate("x^2+2x")).toBe("1/3x^3 + x^2 + C");
-    // sin(x) is an atom, integrated as a constant factor
-    expect(m.integrate("sin(x)")).toBe("sin(x)x + C");
+    expect(m.integrate("sin(x)")).toBe("-cos(x) + C");
+    expect(m.integrate("1/x")).toBe("ln(abs(x)) + C");
     expect(m.parse("x+1").t).toBe("add");
     expect(m.parse("2x").t).toBe("mul");
     expect(() => m.parse(")(")).toThrow(CasError);

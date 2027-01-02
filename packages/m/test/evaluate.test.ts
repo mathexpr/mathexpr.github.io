@@ -19,13 +19,15 @@ describe("evaluate pods: numbers", () => {
     ]);
     expect(pod("12", "Previous prime")!.text).toBe("11");
     expect(pod("12", "Next prime")!.text).toBe("13");
-    // Adjacent primes are always shown for a positive integer,
-    // including n = 1, 2 (no previous prime, stated explicitly)
-    // and prime inputs (neighbours, not itself).
-    expect(pod("1", "Previous prime")!.text).toBe("none (no prime below 1)");
+    // Adjacent primes are shown for a positive integer, including
+    // prime inputs (neighbours, not itself). When no adjacent
+    // prime exists (no previous prime for n <= 2) the pod is
+    // omitted entirely, never shown as "none".
+    expect(pod("1", "Previous prime")).toBeUndefined();
     expect(pod("1", "Next prime")!.text).toBe("2");
-    expect(pod("2", "Previous prime")!.text).toBe("none (no prime below 2)");
+    expect(pod("2", "Previous prime")).toBeUndefined();
     expect(pod("2", "Next prime")!.text).toBe("3");
+    expect(titles("1")).toEqual(["Input", "Next prime"]);
     expect(pod("97", "Previous prime")!.text).toBe("89");
     expect(pod("97", "Next prime")!.text).toBe("101");
     expect(pod("1111111111111111111", "Previous prime")!.text).toBe("1111111111111111037");
@@ -48,10 +50,16 @@ describe("evaluate pods: numbers", () => {
     expect(pod("1111111111111111111", "Prime factorization")!.text).toBe(
       "1111111111111111111 is prime",
     );
-    for (const s of ["12", "100", "97", "10!"]) {
+    for (const s of ["12", "100", "97"]) {
       expect(titles(s)).not.toContain("Decimal approximation");
       expect(titles(s)).not.toContain("Result");
     }
+    // A computed integer is a Result, directly after Input; a bare
+    // integer gets number properties with no Result restating it.
+    expect(titles("1+1").slice(0, 2)).toEqual(["Input", "Result"]);
+    expect(pod("1+1", "Result")!.text).toBe("2");
+    expect(titles("1+1")).not.toContain("Expanded form");
+    expect(titles("10!").slice(0, 2)).toEqual(["Input", "Result"]);
     const t = titles("12");
     expect(t.indexOf("Previous prime")).toBe(t.indexOf("Prime factorization") + 1);
     expect(t.indexOf("Next prime")).toBe(t.indexOf("Previous prime") + 1);
@@ -70,9 +78,12 @@ describe("evaluate pods: numbers", () => {
   test("constants and elementary functions", () => {
     expect(titles("pi")).toContain("Continued fraction");
     expect(pod("abs(-3)", "Decimal approximation")!.text).toBe("3");
-    expect(pod("gcd(12,18)", "Expanded form")!.text).toBe("6");
-    expect(pod("binom(5,2)", "Expanded form")!.text).toBe("10");
-    expect(pod("sum(k, k, 1, 10)", "Expanded form")!.text).toBe("55");
+    // Constant expressions get a Result, not an Expanded form;
+    // Expanded form is for algebraic expressions only.
+    expect(pod("gcd(12,18)", "Result")!.text).toBe("6");
+    expect(pod("binom(5,2)", "Result")!.text).toBe("10");
+    expect(pod("sum(k, k, 1, 10)", "Result")!.text).toBe("55");
+    expect(pod("(x+1)^2", "Expanded form")!.text).toBe("x^2 + 2x + 1");
     expect(pod("limit(sin(x)/x, x, 0)", "Limit (approx.)")!.text).toBe("1");
     expect(evaluate("2pi").ok).toBe(true);
     expect(evaluate("5!").pods.some((p) => p.text === "120")).toBe(true);
@@ -103,7 +114,14 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(d.tex).toBe("\\frac{d}{dx}\\left(x^{3}\\right) = 3x^{2}");
     const i = pod("x^3", "Indefinite integral")!;
     expect(i.tex).toBe("\\int \\left(x^{3}\\right) \\, dx = \\frac{1}{4}x^{4} + C");
-    expect(evaluate("integrate(x^2)").pods[0]!.tex).toMatch(/^\\int .* = .* \+ C$/);
+    expect(evaluate("integrate(x^2)").pods[0]!.title).toBe("Input");
+    expect(evaluate("integrate(x^2)").pods[1]!.tex).toMatch(/^\\int .* = .* \+ C$/);
+    // Indefinite integrals for elementary functions, sin included.
+    expect(pod("sin(x)", "Indefinite integral")!.text).toBe("integral (sin(x)) dx = -cos(x) + C");
+    expect(pod("cos(x)", "Indefinite integral")!.text).toContain("sin(x) + C");
+    expect(pod("exp(x)", "Indefinite integral")!.text).toContain("exp(x) + C");
+    expect(pod("1/x", "Indefinite integral")!.text).toContain("ln(abs(x)) + C");
+    expect(pod("integrate(sin(x))", "Indefinite integral")!.text).toContain("-cos(x) + C");
     expect(evaluate("differentiate(x^3)").pods[1]!.tex).toMatch(
       /^\\frac\{d\}\{dx\}.* = 3x\^\{2\}$/,
     );
@@ -141,14 +159,14 @@ describe("evaluate pods: algebra and calculus", () => {
     expect(evaluate("(x+y)^3").pods.some((p) => p.text.includes("d/dy"))).toBe(false);
     expect(pod("(x+y)^3", "Derivative")!.text).toContain("3x^2 + 6xy + 3y^2");
     expect(evaluate("differentiate((x+y)^3)").pods[1]!.tex).toMatch(/d\}\{dx\}/);
-    expect(evaluate("integrate((y+z)^2)").pods[0]!.tex).toMatch(/d y|dy/);
+    expect(evaluate("integrate((y+z)^2)").pods[1]!.tex).toMatch(/d y|dy/);
   });
   test("commands factor/expand/differentiate/integrate", () => {
     expect(pod("factor(x^2-1)", "Result")!.tex).toContain("x - 1");
-    expect(titles("factor(x^2-1)")).toEqual(["Input interpretation", "Result", "Plots"]);
+    expect(titles("factor(x^2-1)")).toEqual(["Input", "Result", "Plots"]);
     expect(pod("expand((x+1)^2)", "Result")!.tex).toContain("x^{2} + 2x + 1");
     expect(titles("differentiate(x^3)")).toContain("Derivative");
-    expect(titles("integrate(x^2)")).toEqual(["Indefinite integral", "Plots"]);
+    expect(titles("integrate(x^2)")).toEqual(["Input", "Indefinite integral", "Plots"]);
     expect(evaluate("expand((x+1)^3)").ok).toBe(true);
   });
   test("series expansions render correct TeX", () => {
@@ -232,26 +250,35 @@ describe("evaluate pods: equations", () => {
 });
 
 describe("evaluate pods: factorial and errors", () => {
-  test("small factorial expands exactly", () => {
-    expect(pod("10!", "Expanded form")!.text).toBe("3628800");
+  test("small factorial is a Result, with no Gamma form", () => {
+    expect(pod("10!", "Result")!.text).toBe("3628800");
+    expect(pod("10!", "Gamma form")).toBeUndefined();
+    expect(titles("10!")).not.toContain("Expanded form");
   });
-  test("huge factorial pods, no factorial-function note", () => {
+  test("huge factorial: Result in abbreviated digit form, counts as a note", () => {
     const r = evaluate("(10^100)!");
     expect(r.ok).toBe(true);
     expect(r.pods.map((p) => p.title)).toEqual([
       "Input",
-      "Gamma form",
+      "Result",
       "Power of 10 representation",
-      "First few digits",
-      "Last few digits",
       "Last non-zero digits",
-      "Number length",
     ]);
     expect(JSON.stringify(r)).not.toContain("factorial function");
-    expect(r.pods[3]!.text.startsWith("162940433245")).toBe(true);
-    expect(r.pods[4]!.text).toMatch(/^\.\.\.000000 \(approx\. 2\.\d{5}e99 trailing zeroes\)$/);
-    expect(r.pods[5]!.text.endsWith("735616")).toBe(true);
-    expect(r.pods.at(-1)!.text.startsWith("995657055180967481723")).toBe(true);
+    expect(r.pods.some((p) => p.title === "Gamma form")).toBe(false);
+    const result = r.pods[1]!;
+    expect(result.text).toBe("162940433245...000000000000");
+    // Supplementary counts are a plain-text note, not TeX: the
+    // exact total digit count and exact trailing-zero count.
+    let zeros = 0n;
+    for (let p = 5n; p <= 10n ** 100n; p *= 5n) {
+      zeros += 10n ** 100n / p;
+      if (p > 10n ** 100n / 5n) break;
+    }
+    expect(result.note).toContain("decimal digits in total: 995657055180967481723");
+    expect(result.note).toContain(`trailing zeroes: ${zeros}`);
+    expect(result.tex).not.toContain("text{");
+    expect(pod("(10^100)!", "Last non-zero digits")!.text.endsWith("735616")).toBe(true);
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);
     for (const s of ["(10^100)!", "10!"]) {
       expect(evaluate(s).pods.some((p) => p.tex.includes("factorial function"))).toBe(false);
@@ -261,7 +288,10 @@ describe("evaluate pods: factorial and errors", () => {
     for (const bad of ["", ")(", "factor x^2-1", "((x", "x^^2", "expand (x+1)^2"]) {
       const r = evaluate(bad);
       expect(r.ok, bad).toBe(false);
-      expect(r.pods[0]!.title).toBe("Error");
+      // Input is always the first pod, even when it does not parse;
+      // empty input has only the Error pod.
+      expect(r.pods[0]!.title).toBe(bad === "" ? "Error" : "Input");
+      expect(r.pods.at(-1)!.title).toBe("Error");
       expect(typeof r.error).toBe("string");
     }
   });
@@ -371,8 +401,11 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
       expect(r.error, s).toContain("pole");
     }
   });
-  test("factorial/gamma conversion forms are shown both ways", () => {
-    expect(pod("5!", "Gamma form")!.text).toBe("Gamma(6)");
+  test("factorial/gamma conversion: natural factorial needs no Gamma form", () => {
+    // Pure natural factorial: no Gamma form. The reverse is shown.
+    expect(pod("5!", "Gamma form")).toBeUndefined();
+    expect(pod("0!", "Gamma form")).toBeUndefined();
+    expect(pod("5!", "Result")!.text).toBe("120");
     expect(pod("gamma(6)", "Factorial form")!.text).toBe("5!");
     expect(pod("gamma(1)", "Factorial form")!.text).toBe("0!");
     expect(pod("(1/2)!", "Gamma form")!.text).toBe("Gamma(3/2)");
@@ -383,11 +416,10 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(pod("gamma(i)", "Factorial form")!.text).toBe("(-1 + i)!");
     // i! already states Gamma(1 + i) in its Result; no duplicate pod.
     expect(pod("i!", "Gamma form")).toBeUndefined();
-    // Huge factorial keeps its digit pods, with the Gamma form after Input.
+    // Huge natural factorial: Result after Input, no Gamma form.
     const huge = evaluate("(10^100)!");
-    expect(huge.pods[1]!.title).toBe("Gamma form");
-    expect(huge.pods[1]!.text).toBe("Gamma((10^100) + 1)");
-    expect(huge.pods.at(-1)!.title).toBe("Number length");
+    expect(huge.pods[1]!.title).toBe("Result");
+    expect(huge.pods.some((p) => p.title === "Gamma form")).toBe(false);
     // Poles convert too: both sides are undefined.
     expect(pod("(-1)!", "Gamma form")!.text).toBe("Gamma(0)");
     expect(pod("gamma(0)", "Factorial form")!.text).toBe("(-1)!");

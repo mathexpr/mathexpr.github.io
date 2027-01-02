@@ -26,16 +26,18 @@ import { factorTex } from "./factor.js";
 import { eigen as eigenMatrix, parseMatrix, } from "./matrix.js";
 import { parse } from "./parser.js";
 import { factorInteger as factorIntegerImpl, nextPrime as nextPrimeImpl, previousPrime as previousPrimeImpl, primePi, primality, } from "./prime.js";
-import { astDerivative, simplifyAst } from "./symbolic.js";
-import { astTex } from "./tex.js";
+import { astDerivative, astIntegral, simplifyAst } from "./symbolic.js";
+import { astText, astTex } from "./tex.js";
 export class m {
     /**
      * Evaluate an M language input and return the full result as JSON:
-     * `{ ok, pods: [{ title, tex, text, plot? }], error? }`.
+     * `{ ok, pods: [{ title, tex, text, plot?, note? }], error? }`.
      * This is exactly what the SPA displays: each pod is one titled
      * section, `tex` its TeX source, `text` a plain-text form, and
      * `plot` optional `{ x, y }` points (a null entry is a break in
-     * the curve, e.g. tan(x) at an asymptote). Errors are reported in the
+     * the curve, e.g. tan(x) at an asymptote), and `note` optional
+     * supplementary plain text rendered small under the body.
+     * Errors are reported in the
      * JSON (`ok: false` with an Error pod), never thrown.
      */
     static evaluate(input) {
@@ -77,13 +79,26 @@ export class m {
         }
     }
     /**
-     * Integrate a polynomial expression with respect to a variable
-     * (default "x"), returning plain text with "+ C" appended.
-     * Throws CasError when the expression is not a polynomial.
+     * Integrate an expression with respect to a variable (default
+     * "x"), returning plain text with "+ C" appended: polynomials,
+     * sin/cos/tan/exp/ln of a linear argument, 1/x, a^x, rational
+     * functions with distinct linear factors, and more.
+     * Throws CasError when no elementary antiderivative is identified.
      */
     static integrate(input, variable = "x") {
         resetBudget();
-        return `${toPoly(parse(input)).integral(variable).toString()} + C`;
+        const integral = astIntegral(parse(input), variable);
+        if (integral === null)
+            throw new CasError(`indefinite integral of ${input} not identified`);
+        try {
+            const poly = toPoly(integral);
+            if (poly.variables().every((v) => /^[a-zA-Z]$/.test(v)))
+                return `${poly.toString()} + C`;
+        }
+        catch {
+            /* elementary form, not a polynomial */
+        }
+        return `${astText(integral)} + C`;
     }
     /**
      * Eigenvalues and eigenvectors of a matrix input such as

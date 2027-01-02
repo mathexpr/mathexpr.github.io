@@ -2883,6 +2883,12 @@ function render(result) {
     body.className = "pod-body";
     body.textContent = `\\[${pod.tex}\\]`;
     section.append(h, body);
+    if (pod.note) {
+      const note = document.createElement("div");
+      note.className = "pod-note";
+      note.textContent = pod.note;
+      section.append(note);
+    }
     if (pod.plot) {
       const ys = pod.plot.flatMap((pt) => pt ? [pt.y] : []);
       const ymin = Math.min(...ys, 0), ymax = Math.max(...ys, 0);

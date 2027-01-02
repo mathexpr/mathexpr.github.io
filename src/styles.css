@@ -24,4 +24,9 @@
   .pod-body {
     overflow-x: auto;
   }
+  .pod-note {
+    @apply text-[0.85em] text-[#555];
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
 }

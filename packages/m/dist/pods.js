@@ -21,8 +21,20 @@ export function freeVariables(a, out = new Set()) {
             out.add(a.name);
     }
     else if (a.t === "call") {
-        freeVariables(a.a, out);
-        a.args?.forEach((x) => freeVariables(x, out));
+        if ((a.name === "sum" || a.name === "product" || a.name === "limit") && a.args?.length) {
+            // The second argument binds a variable in the first:
+            // sum(k, k, 1, 10) has no free variables.
+            const bound = a.args[1]?.t === "var" ? a.args[1].name : null;
+            const inner = freeVariables(a.args[0]);
+            for (const name of inner)
+                if (name !== bound)
+                    out.add(name);
+            a.args.slice(2).forEach((x) => freeVariables(x, out));
+        }
+        else {
+            freeVariables(a.a, out);
+            a.args?.forEach((x) => freeVariables(x, out));
+        }
     }
     else if (a.t !== "num") {
         freeVariables(a.a, out);

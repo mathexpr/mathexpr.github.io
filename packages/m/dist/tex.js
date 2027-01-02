@@ -30,7 +30,7 @@ export function astTex(a) {
         case "sub":
             return `${astTex(a.a)} - ${wrap(a.b)}`;
         case "mul":
-            return `${wrap(a.a)}${wrap(a.b)}`;
+            return `${wrapMul(a.a)}${wrapMul(a.b)}`;
         case "div":
             return `\\frac{${astTex(a.a)}}{${astTex(a.b)}}`;
         case "pow":
@@ -38,10 +38,55 @@ export function astTex(a) {
         case "call":
             if (a.name === "binom" && a.args?.length === 2)
                 return `\\binom{${astTex(a.args[0])}}{${astTex(a.args[1])}}`;
+            if (a.name === "abs")
+                return `\\left|${astTex(a.a)}\\right|`;
             return a.name === "sqrt"
                 ? `\\sqrt{${astTex(a.a)}}`
                 : `\\${a.name === "gamma" ? "Gamma" : a.name}\\left(${(a.args ?? [a.a]).map(astTex).join(", ")}\\right)`;
     }
+}
+// Plain-text form of an AST, re-parseable as M language input:
+// -cos(x), x*sin(x), ln(abs(x)), (x + 1)^2/2.
+export function astText(a) {
+    switch (a.t) {
+        case "num":
+            return a.v.d === 1n ? `${a.v.n}` : `(${a.v})`;
+        case "var":
+            return a.name;
+        case "neg":
+            return `-${wrapText(a.a)}`;
+        case "fact":
+            return `${wrapText(a.a)}!`;
+        case "add":
+            return `${astText(a.a)} + ${astText(a.b)}`;
+        case "sub":
+            return `${astText(a.a)} - ${wrapText(a.b)}`;
+        case "mul":
+            return `${wrapText(a.a)}*${wrapText(a.b)}`;
+        case "div":
+            return `${wrapText(a.a)}/${wrapText(a.b)}`;
+        case "pow":
+            return `${wrapText(a.a)}^${wrapText(a.b)}`;
+        case "call": {
+            const name = a.name === "gamma" ? "Gamma" : a.name;
+            return `${name}(${(a.args ?? [a.a]).map(astText).join(", ")})`;
+        }
+    }
+}
+function wrapText(a) {
+    return a.t === "add" ||
+        a.t === "sub" ||
+        a.t === "neg" ||
+        a.t === "mul" ||
+        a.t === "div" ||
+        a.t === "pow"
+        ? `(${astText(a)})`
+        : astText(a);
+}
+function wrapMul(a) {
+    return a.t === "add" || a.t === "sub" || a.t === "neg"
+        ? `\\left(${astTex(a)}\\right)`
+        : astTex(a);
 }
 function wrap(a) {
     return a.t === "add" || a.t === "sub" || a.t === "neg" || a.t === "pow" || a.t === "fact"

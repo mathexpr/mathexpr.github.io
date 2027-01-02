@@ -17,6 +17,9 @@ export const podSchema = z.object({
   // beyond the plotted y range, e.g. tan(x) at an asymptote);
   // consumers draw one path per segment between breaks.
   plot: z.array(plotPointSchema.nullable()).optional(),
+  // Supplementary information, rendered as small plain text under
+  // the main (TeX) body, e.g. digit counts for a huge factorial.
+  note: z.string().optional(),
 });
 
 export const casResultSchema = z.object({

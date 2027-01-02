@@ -5,6 +5,8 @@ const FUNCTIONS = new Set([
     "sin",
     "cos",
     "tan",
+    "arctan",
+    "arcsin",
     "exp",
     "log",
     "ln",

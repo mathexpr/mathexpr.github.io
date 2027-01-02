@@ -100,6 +100,8 @@ export function approxValue(a: Ast, env?: ReadonlyMap<string, number>): number |
         sin: Math.sin,
         cos: Math.cos,
         tan: Math.tan,
+        arctan: Math.atan,
+        arcsin: Math.asin,
         exp: Math.exp,
         log: Math.log10,
         ln: Math.log,

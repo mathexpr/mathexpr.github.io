@@ -20,7 +20,7 @@ test("input updates the title and renders pods", async ({ page }) => {
   await page.click("button[type=submit]");
   await expect(page.locator(".pod h2", { hasText: "Derivative" })).toBeVisible();
   await expect(page.locator("#pods")).toContainText("3x^{2} + 6xy + 3y^{2}");
-  await expect(page).toHaveURL(/\?i=%28x%2By%29%5E3/);
+  await expect(page).toHaveURL(/\?i=\(x%2By\)%5E3/);
 });
 
 test("equation solving pod shows the assumption", async ({ page }) => {
@@ -81,4 +81,24 @@ test("trig plot and complex factorial", async ({ page }) => {
   await page.goto("/?i=i!");
   await expect(page.locator("#pods")).toContainText("Gamma");
   await expect(page.locator("#pods")).toContainText("0.498015668118");
+});
+
+test("sequence identification and huge factorial note", async ({ page }) => {
+  await page.goto("/?i=1%2C%201%2C%202%2C%203%2C%205%2C%208%2C%20...");
+  await expect(page.locator(".pod h2").first()).toHaveText("Input");
+  await expect(page.locator(".pod h2", { hasText: "Closed form" })).toBeVisible();
+  await expect(page.locator("#pods")).toContainText("Fibonacci numbers");
+  await expect(page.locator("#pods")).not.toContainText("phi");
+  await page.goto("/?i=%2810%5E100%29!");
+  await expect(page.locator(".pod h2").nth(1)).toHaveText("Result");
+  await expect(page.locator("#pods")).toContainText("162940433245");
+  const note = page.locator(".pod-note").first();
+  await expect(note).toContainText("decimal digits in total:");
+  await expect(note).toContainText("trailing zeroes:");
+  const noteSize = await note.evaluate((el) => getComputedStyle(el).fontSize);
+  const bodySize = await page
+    .locator(".pod-body")
+    .first()
+    .evaluate((el) => getComputedStyle(el).fontSize);
+  expect(parseFloat(noteSize)).toBeLessThan(parseFloat(bodySize));
 });
