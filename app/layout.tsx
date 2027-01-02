@@ -10,7 +10,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <title>Math</title>
         <script
           dangerouslySetInnerHTML={{
-            __html: `window.MathJax = { loader: { paths: { fonts: "fonts" } }, output: { scale: 0.64, fontExtensions: ["mathjax-euler"], linebreaks: { automatic: true } }, chtml: { linebreaks: { automatic: true } }, tex: { inlineMath: [["\\\\(", "\\\\)"]] } };`,
+            __html: `window.MathJax = { loader: { paths: { fonts: "fonts" } }, output: { scale: 0.58, fontExtensions: ["mathjax-euler"], linebreaks: { automatic: true } }, chtml: { linebreaks: { automatic: true } }, tex: { inlineMath: [["\\\\(", "\\\\)"]] } };`,
           }}
         />
         <script src="mathjax/tex-chtml.js" />
