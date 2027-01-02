@@ -111,13 +111,10 @@ export default function Page() {
           {
             title: "Input",
             tex: query
-              .split("")
-              .map((c) =>
-                c === "^"
-                  ? "\\text{\\textasciicircum}"
-                  : `\\text{${c.replace(/([\\{}_])/g, "\\$1")}}`,
-              )
-              .join(""),
+              .replace(/\^\(([^)]*)\)/g, "^{($1)}")
+              .replace(/\^(\d+)/g, "^{$1}")
+              .replace(/\^([a-zA-Z])/g, "^{$1}")
+              .replace(/\*/g, "\\cdot "),
             text: query,
           },
           { title: "", tex: "", text: "" },
