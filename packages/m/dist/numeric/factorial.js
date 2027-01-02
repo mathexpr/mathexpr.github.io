@@ -109,6 +109,63 @@ export function lastNonZeroDigitsOfFactorial(n, k = 6) {
     const mod = 10n ** BigInt(k);
     return ((stripped * powMod(2n, e2 - e5, mod)) % mod).toString().padStart(k, "0");
 }
+// Trailing zeros and last 6 non-zero digits in one base-25 pass.
+// For n >= 8, e2 - e5 >= 6, so the last 6 non-zero digits are
+// 0 mod 64 and only the mod 5^6 side is needed:
+// L = 64 * ((r * 64^-1) mod 5^6), r = (n!)_5 * 2^-e5 mod 5^6.
+// (n!)_5 comes from a sliding window over the base-5 digits of n
+// (from n.toString(25), V8 divide-and-conquer conversion), the
+// cycle-sign parity from a digit-sum XOR, and the trailing-zero
+// count from Legendre: v5(n!) = (n - s5(n)) / 4. No BigInt
+// division loops; the window loop is Number arithmetic only.
+const PREF5 = (() => {
+    const pref = new Uint32Array(15625);
+    pref[0] = 1;
+    for (let i = 1; i < 15625; i++)
+        pref[i] = i % 5 === 0 ? pref[i - 1] : (pref[i - 1] * i) % 15625;
+    return pref;
+})();
+export function factorialTail(n) {
+    if (n < 8n)
+        throw new CasError("factorialTail: n must be >= 8");
+    const s25 = n.toString(25);
+    const d = new Uint8Array(s25.length * 2);
+    let len = 0, s5 = 0;
+    for (let i = s25.length - 1; i >= 0; i--) {
+        const code = s25.charCodeAt(i);
+        const v = code <= 57 ? code - 48 : code - 87;
+        const lo = v % 5, hi = (v - lo) / 5;
+        d[len++] = lo;
+        d[len++] = hi;
+        s5 += lo + hi;
+    }
+    const zeros = (n - BigInt(s5)) >> 2n;
+    let r = 0;
+    for (let i = Math.min(6, len) - 1; i >= 0; i--)
+        r = r * 5 + d[i];
+    let res = 1, signParity = 0;
+    for (let i = 0; i < len; i++) {
+        res = (res * PREF5[r]) % 15625;
+        if (i >= 6 && ((i - 6) & 1) === 0)
+            signParity ^= d[i] & 1;
+        const nextDigit = i + 6 < len ? d[i + 6] : 0;
+        r = (r - d[i]) / 5 + nextDigit * 3125;
+    }
+    if (signParity)
+        res = (15625 - res) % 15625;
+    // Multiply by 2^-e5 mod 5^6; e5 mod 4*5^5 via Legendre mod 50000.
+    const nMod = Number(n % 50000n);
+    const e5Mod = (((nMod - (s5 % 50000)) % 50000) + 50000) % 50000 / 4;
+    let pow = 1, base = 7813; // 2^-1 mod 5^6
+    for (let e = e5Mod; e > 0; e >>= 1) {
+        if (e & 1)
+            pow = (pow * base) % 15625;
+        base = (base * base) % 15625;
+    }
+    res = (res * pow) % 15625;
+    const val = 64 * ((res * 1709) % 15625); // 64^-1 mod 5^6
+    return { zeros, last6: String(val).padStart(6, "0") };
+}
 // First 30 digits and exact number length of n! for huge n, via
 // Stirling's series in fixed-point arithmetic. The scale grows
 // with the number of digits of n (plus 80 guard digits), so the
@@ -159,19 +216,18 @@ export function factorialDigits(n) {
     const total = term1 + term2; // 1/(12n ln10) is below scale for n > 10^150, tiny otherwise
     const intPart = total / SCALE;
     const frac = total % SCALE;
-    // mantissa = 10^frac; compute via exp(frac * ln10) series in fixed point
-    const x = (frac * ln10) / SCALE; // fixed-point in [0, ln10)
-    let expSum = SCALE, expTerm = SCALE;
+    // mantissa = 10^frac: only the top 90 digits of frac matter,
+    // so exp(frac * ln10) runs at 90-digit fixed point, not full
+    // scale (the full-scale series was the dominant cost).
+    const fracTop = BigInt(frac.toString().padStart(scaleExp, "0").slice(0, 90));
+    const S90 = 10n ** 90n;
+    const ln10Top = BigInt("2302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286".slice(0, 91));
+    const x = (fracTop * ln10Top) / S90; // fixed-point in [0, ln10), scale 10^90
+    let expSum = S90, expTerm = S90;
     for (let i = 1n; expTerm > 0n; i++) {
-        expTerm = (expTerm * x) / SCALE / i;
+        expTerm = ((expTerm * x) / S90) / i;
         expSum += expTerm;
-        tick();
     }
-    const mantissa = expSum; // in [1,10) fixed-point
-    const firstDigits = mantissa
-        .toString()
-        .padStart(scaleExp + 1, "0")
-        .slice(0, 30);
-    void div;
+    const firstDigits = expSum.toString().padStart(91, "0").slice(0, 30);
     return { firstDigits, numberLength: intPart + 1n };
 }

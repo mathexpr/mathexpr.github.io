@@ -14,11 +14,7 @@ import {
 } from "../numeric/complex.ts";
 import { toPoly } from "../algebra/convert.ts";
 import { factorTex, findRationalRoot } from "../algebra/factor.ts";
-import {
-  factorialDigits,
-  factorialInfo,
-  lastNonZeroDigitsOfFactorial,
-} from "../numeric/factorial.ts";
+import { factorialDigits, factorialTail } from "../numeric/factorial.ts";
 import { eigen, evalMatrixExpression, matrixDeterminant, parseMatrix } from "../matrix/matrix.ts";
 import { decimalToRat, parse } from "../language/parser.ts";
 import { containsTrigFunction, samplePlot } from "../numeric/plot.ts";
@@ -690,8 +686,8 @@ function evaluateInner(input: string): CasResult {
     if (ast.t === "fact") {
       const n = intValue(ast.a);
       if (n !== null && n > 5000n) {
-        const info = factorialInfo(n);
-        const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
+        const tail = factorialTail(n);
+        const lastDigits = tail.last6;
         const fd = factorialDigits(n);
         const first = fd.firstDigits.slice(0, 27);
         const scientific = (value: bigint): string => {
@@ -712,10 +708,10 @@ function evaluateInner(input: string): CasResult {
               title: "Result",
               tex: `${first}\\ldots${lastDigits}00\\ldots0`,
               text: `${first}...${lastDigits}00...0`,
-              note: `(${scientific(fd.numberLength)} decimal digits)\n(${scientific(info.trailingZeros)} trailing zeroes)`,
+              note: `(${scientific(fd.numberLength)} decimal digits)\n(${scientific(tail.zeros)} trailing zeroes)`,
               noteTex: [
                 `(${`\\(${scientificTex(fd.numberLength)}\\)`} decimal digits)`,
-                `(${`\\(${scientificTex(info.trailingZeros)}\\)`} trailing zeroes)`,
+                `(${`\\(${scientificTex(tail.zeros)}\\)`} trailing zeroes)`,
               ],
             },
             {
@@ -1548,7 +1544,11 @@ function evaluateInner(input: string): CasResult {
       if (value !== null && !exactGaussianResult) {
         const formatted = formatComplex(value);
         if (!pods.some((pod) => pod.title === "Result" && pod.text === formatted))
-          pods.push({ title: "Decimal approximation", tex: `${formatted}\\ldots`, text: `${formatted}...` });
+          pods.push({
+            title: "Decimal approximation",
+            tex: `${formatted}\\ldots`,
+            text: `${formatted}...`,
+          });
       }
     }
     if (pods.length === 1 && exactInt === null)
