@@ -208,3 +208,13 @@ test("navigation never reloads: selection survives, works offline", async ({ pag
   await expect(page.locator("#pods")).toContainText("素因数分解");
   await context.setOffline(false);
 });
+
+test("MathJax and Euler font are local, no CDN", async ({ page }) => {
+  const reqs: string[] = [];
+  page.on("request", (r) => reqs.push(r.url()));
+  await page.goto("/?input=sin%28x%29");
+  await expect(page.locator("#pods mjx-container").first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(reqs.some((u) => u.includes("fonts/mathjax-euler-font-extension/chtml.js"))).toBe(true);
+  expect(reqs.filter((u) => /^https?:/.test(u) && !u.startsWith("http://localhost"))).toEqual([]);
+});

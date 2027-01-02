@@ -11,3 +11,4 @@ public/mathjax/
 public/worker.js
 next-env.d.ts
 tsconfig.tsbuildinfo
+public/fonts/

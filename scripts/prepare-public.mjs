@@ -12,4 +12,12 @@ cpSync(pkg, "public/mathjax", {
   recursive: true,
   filter: (src) => !src.endsWith(".md") && !src.includes("/sre/"),
 });
-console.log("mathjax copied to public/mathjax");
+// Euler font extension, also stored locally: the loader resolves
+// [fonts]/mathjax-euler-font-extension/chtml.js under public/fonts/.
+const euler = dirname(require.resolve("@mathjax/mathjax-euler-font-extension/package.json"));
+rmSync("public/fonts", { recursive: true, force: true });
+cpSync(euler, "public/fonts/mathjax-euler-font-extension", {
+  recursive: true,
+  filter: (src) => !src.endsWith(".md") && !src.includes("/examples/"),
+});
+console.log("mathjax + euler font copied to public/");

@@ -1,7 +1,13 @@
 // Offline cache: app shell network-first (fresh when online,
 // cached when offline), MathJax CDN cache-first.
 const CACHE = "math-v1";
-const SHELL = ["./", "index.html", "worker.js", "mathjax/tex-chtml.js"];
+const SHELL = [
+  "./",
+  "index.html",
+  "worker.js",
+  "mathjax/tex-chtml.js",
+  "fonts/mathjax-euler-font-extension/chtml.js",
+];
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
