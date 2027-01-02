@@ -1,4 +1,4 @@
-import { tick } from "../core/budget.ts";
+import { CasError, tick } from "../core/budget.ts";
 import { R0, R1, Rat } from "./rat.ts";
 import { texAtom } from "../language/tex.ts";
 

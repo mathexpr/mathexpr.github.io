@@ -1,4 +1,4 @@
-import { tick } from "../core/budget.js";
+import { CasError, tick } from "../core/budget.js";
 import { R0, R1, Rat } from "./rat.js";
 import { texAtom } from "../language/tex.js";
 export function monoKey(m) {
