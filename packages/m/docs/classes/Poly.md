@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / Poly
 
@@ -44,7 +44,7 @@ Defined in: [packages/m/src/algebra/poly.ts:88](https://github.com/mathexpr/math
 
 `Poly`
 
-***
+---
 
 ### clone()
 
@@ -56,7 +56,7 @@ Defined in: [packages/m/src/algebra/poly.ts:47](https://github.com/mathexpr/math
 
 `Poly`
 
-***
+---
 
 ### constantValue()
 
@@ -68,7 +68,7 @@ Defined in: [packages/m/src/algebra/poly.ts:55](https://github.com/mathexpr/math
 
 [`Rat`](Rat.md) \| `null`
 
-***
+---
 
 ### degree()
 
@@ -80,7 +80,7 @@ Defined in: [packages/m/src/algebra/poly.ts:65](https://github.com/mathexpr/math
 
 `number`
 
-***
+---
 
 ### derivative()
 
@@ -98,7 +98,7 @@ Defined in: [packages/m/src/algebra/poly.ts:137](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### integral()
 
@@ -116,7 +116,7 @@ Defined in: [packages/m/src/algebra/poly.ts:148](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### isZero()
 
@@ -128,7 +128,7 @@ Defined in: [packages/m/src/algebra/poly.ts:52](https://github.com/mathexpr/math
 
 `boolean`
 
-***
+---
 
 ### mul()
 
@@ -146,7 +146,7 @@ Defined in: [packages/m/src/algebra/poly.ts:110](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### neg()
 
@@ -158,7 +158,7 @@ Defined in: [packages/m/src/algebra/poly.ts:96](https://github.com/mathexpr/math
 
 `Poly`
 
-***
+---
 
 ### pow()
 
@@ -176,7 +176,7 @@ Defined in: [packages/m/src/algebra/poly.ts:124](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### scale()
 
@@ -194,7 +194,7 @@ Defined in: [packages/m/src/algebra/poly.ts:104](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### sortedTerms()
 
@@ -206,7 +206,7 @@ Defined in: [packages/m/src/algebra/poly.ts:158](https://github.com/mathexpr/mat
 
 \[`string`, [`Rat`](Rat.md)\][]
 
-***
+---
 
 ### sub()
 
@@ -224,7 +224,7 @@ Defined in: [packages/m/src/algebra/poly.ts:101](https://github.com/mathexpr/mat
 
 `Poly`
 
-***
+---
 
 ### tex()
 
@@ -236,7 +236,7 @@ Defined in: [packages/m/src/algebra/poly.ts:195](https://github.com/mathexpr/mat
 
 `string`
 
-***
+---
 
 ### toString()
 
@@ -248,7 +248,7 @@ Defined in: [packages/m/src/algebra/poly.ts:177](https://github.com/mathexpr/mat
 
 `string`
 
-***
+---
 
 ### variables()
 
@@ -260,7 +260,7 @@ Defined in: [packages/m/src/algebra/poly.ts:60](https://github.com/mathexpr/math
 
 `string`[]
 
-***
+---
 
 ### constant()
 
@@ -278,7 +278,7 @@ Defined in: [packages/m/src/algebra/poly.ts:37](https://github.com/mathexpr/math
 
 `Poly`
 
-***
+---
 
 ### variable()
 
@@ -296,7 +296,7 @@ Defined in: [packages/m/src/algebra/poly.ts:42](https://github.com/mathexpr/math
 
 `Poly`
 
-***
+---
 
 ### zero()
 

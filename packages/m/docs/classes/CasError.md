@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / CasError
 
@@ -70,7 +70,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.cause`
 
-***
+---
 
 ### message
 
@@ -82,7 +82,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.message`
 
-***
+---
 
 ### name
 
@@ -94,7 +94,7 @@ Defined in: .cache/pnpm/dlx/bf54651c3f45fdf274c40810dd21a8c5/mydwbifc-5z9/node\_
 
 `Error.name`
 
-***
+---
 
 ### stack?
 

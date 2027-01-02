@@ -1,6 +1,7 @@
 import type { CasResult } from "m";
 import { createActor } from "xstate";
 import { spaMachine } from "./state.ts";
+import { podTitle, translateAnnotation, ui, type Lang } from "./i18n.ts";
 
 declare const MathJax:
   | {
@@ -11,6 +12,25 @@ declare const MathJax:
 const form = document.querySelector<HTMLFormElement>("#form")!;
 const input = document.querySelector<HTMLInputElement>("#input")!;
 const podsEl = document.querySelector<HTMLElement>("#pods")!;
+
+// Language: ?lang=en (default) or ?lang=ja; title stays "Math".
+const lang: Lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "en";
+document.documentElement.lang = lang;
+document.querySelector("#compute")!.textContent = ui[lang].compute;
+document.querySelector("#examples-label")!.textContent = ui[lang].examples;
+document.querySelector("#language-label")!.textContent = ui[lang].language;
+input.setAttribute("aria-label", ui[lang].expression);
+// Switcher links and example links preserve the other parameter.
+for (const a of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+  const url = new URL(a.href, location.href);
+  if (a.id === "lang-en" || a.id === "lang-ja") {
+    const i = new URLSearchParams(location.search).get("i");
+    if (i) url.searchParams.set("i", i);
+  } else if (lang === "ja") {
+    url.searchParams.set("lang", "ja");
+  }
+  a.href = url.search;
+}
 
 let worker: Worker | null = null;
 let timer: number | undefined;
@@ -27,24 +47,24 @@ function render(result: CasResult): void {
     const section = document.createElement("section");
     section.className = "pod";
     const h = document.createElement("h2");
-    h.textContent = pod.title;
+    h.textContent = podTitle(pod.title, lang);
     const body = document.createElement("div");
     body.className = "pod-body";
-    body.textContent = `\\[${pod.tex}\\]`;
+    body.textContent = `\\[${translateAnnotation(pod.tex, lang)}\\]`;
     section.append(h, body);
     if (pod.noteTex?.length) {
       // Supplementary mathematics: small TeX lines under the body.
       for (const line of pod.noteTex) {
         const note = document.createElement("div");
         note.className = "pod-note pod-note-tex";
-        note.textContent = `\\[${line}\\]`;
+        note.textContent = `\\[${translateAnnotation(line, lang)}\\]`;
         section.append(note);
       }
     } else if (pod.note) {
       // Supplementary information: small plain text, not TeX.
       const note = document.createElement("div");
       note.className = "pod-note";
-      note.textContent = pod.note;
+      note.textContent = translateAnnotation(pod.note, lang);
       section.append(note);
     }
     if (pod.details?.length) {
@@ -53,7 +73,7 @@ function render(result: CasResult): void {
       const details = document.createElement("details");
       details.className = "pod-details";
       const summary = document.createElement("summary");
-      summary.textContent = "Step-by-step solution";
+      summary.textContent = ui[lang].stepByStep;
       details.append(summary);
       const list = document.createElement("ol");
       for (const step of pod.details) {
@@ -161,7 +181,9 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q) return;
-  history.replaceState(null, "", `?i=${encodeURIComponent(q)}`);
+  const params = new URLSearchParams({ i: q });
+  if (lang === "ja") params.set("lang", "ja");
+  history.replaceState(null, "", `?${params}`);
   run(q);
 });
 

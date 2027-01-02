@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / ZetaExact
 
@@ -16,7 +16,7 @@ Defined in: [packages/m/src/numeric/zeta.ts:38](https://github.com/mathexpr/math
 
 Defined in: [packages/m/src/numeric/zeta.ts:42](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/zeta.ts#L42)
 
-***
+---
 
 ### power
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/numeric/zeta.ts:42](https://github.com/mathexpr/math
 
 Defined in: [packages/m/src/numeric/zeta.ts:43](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/zeta.ts#L43)
 
-***
+---
 
 ### tex
 
@@ -32,7 +32,7 @@ Defined in: [packages/m/src/numeric/zeta.ts:43](https://github.com/mathexpr/math
 
 Defined in: [packages/m/src/numeric/zeta.ts:39](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/zeta.ts#L39)
 
-***
+---
 
 ### text
 

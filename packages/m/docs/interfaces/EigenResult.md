@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / EigenResult
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:44](https://github.com/mathexpr/mat
 
 > **text**: `string`
 
-***
+---
 
 ### eigenvalues
 
@@ -32,7 +32,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:44](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:45](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L45)
 
-***
+---
 
 ### note?
 
@@ -40,7 +40,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:45](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:47](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L47)
 
-***
+---
 
 ### pairs
 

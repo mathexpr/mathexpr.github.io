@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / Factorization
 
@@ -18,7 +18,7 @@ Defined in: [packages/m/src/numeric/prime.ts:50](https://github.com/mathexpr/mat
 
 True when every factor is accounted for.
 
-***
+---
 
 ### factors
 
@@ -28,7 +28,7 @@ Defined in: [packages/m/src/numeric/prime.ts:48](https://github.com/mathexpr/mat
 
 Prime factors with multiplicities, ascending.
 
-***
+---
 
 ### proven
 
@@ -38,7 +38,7 @@ Defined in: [packages/m/src/numeric/prime.ts:52](https://github.com/mathexpr/mat
 
 True when primality of every factor is proven (all < 2^64).
 
-***
+---
 
 ### unfactored
 

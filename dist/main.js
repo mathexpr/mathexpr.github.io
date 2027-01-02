@@ -2861,10 +2861,134 @@ var spaMachine = createMachine({
   }
 });
 
+// src/i18n.ts
+var ui = {
+  en: {
+    compute: "Compute",
+    examples: "Examples",
+    expression: "Expression",
+    stepByStep: "Step-by-step solution",
+    language: "Language"
+  },
+  ja: {
+    compute: "計算",
+    examples: "例",
+    expression: "数式",
+    stepByStep: "段階的な解法",
+    language: "言語"
+  }
+};
+var podTitlesJa = {
+  "Alternate form": "別の形",
+  "Binary form": "2進数表示",
+  "Characteristic polynomial": "特性多項式",
+  "Closed form": "閉形式",
+  Continuation: "続き",
+  "Continued fraction": "連分数",
+  "Decimal approximation": "小数近似",
+  Definition: "定義",
+  Derivative: "微分",
+  Determinant: "行列式",
+  Divisors: "約数",
+  Eigenvalues: "固有値",
+  Eigenvectors: "固有ベクトル",
+  Error: "エラー",
+  "Expanded form": "展開形",
+  "Factored form": "因数分解形",
+  "Factorial form": "階乗形",
+  "Gamma form": "ガンマ形",
+  "Geometric figure": "図形",
+  "Global minimum": "大域的最小値",
+  "Indefinite integral": "不定積分",
+  Input: "入力",
+  Inverse: "逆行列",
+  Limit: "極限",
+  "Limit (approx.)": "極限（近似）",
+  Note: "注記",
+  "Next prime": "次の素数",
+  "ODE classification": "微分方程式の分類",
+  "Partial fraction decomposition": "部分分数分解",
+  Plots: "グラフ",
+  "Power of 10 representation": "10の冪表示",
+  "Previous prime": "前の素数",
+  "Prime factorization": "素因数分解",
+  "Properties as a real function": "実関数としての性質",
+  "Real roots (approx., in [-10, 10])": "実根（近似、[-10, 10]内）",
+  "Recurrence relation": "漸化式",
+  Result: "結果",
+  "Roman numerals": "ローマ数字",
+  Roots: "根",
+  "Sequence identification": "数列の同定",
+  "Series expansion": "級数展開",
+  "Series expansion at x = 0": "x = 0 での級数展開",
+  "Simplified form": "簡約形",
+  Solution: "解",
+  Solutions: "解",
+  Symbol: "記号",
+  "Taylor series": "テイラー級数",
+  Trace: "トレース"
+};
+function podTitle(title, lang) {
+  if (lang === "en")
+    return title;
+  return podTitlesJa[title] ?? title;
+}
+var phrasesJa = [
+  [/decimal digits/g, "桁"],
+  [/trailing zeroes/g, "末尾の0"],
+  [/divisors/g, "個の約数"],
+  [/divisor/g, "個の約数"],
+  [/is a probable prime \(Baillie-PSW\)/g, "はおそらく素数（Baillie-PSW）"],
+  [/is prime/g, "は素数"],
+  [/multiplicity/g, "重複度"],
+  [/assuming/g, "ただし"],
+  [/no real roots/g, "実根なし"],
+  [/parabola, vertex at/g, "放物線、頂点"],
+  [/Domain:/g, "定義域:"],
+  [/Range:/g, "値域:"],
+  [/minimum at/g, "最小値は"],
+  [/the golden ratio/g, "黄金比"],
+  [/ratio of circumference to radius/g, "円周と半径の比"],
+  [/\(undefined\)/g, "(未定義)"],
+  [/Fibonacci numbers/g, "フィボナッチ数"],
+  [/Lucas numbers/g, "リュカ数"],
+  [/Pell numbers/g, "ペル数"],
+  [/Catalan numbers/g, "カタラン数"],
+  [/Derangements \(subfactorial numbers\)/g, "撹乱順列（完全順列数）"],
+  [/first-order separable/g, "1階変数分離型"],
+  [/second-order linear/g, "2階線形"],
+  [/first-order linear/g, "1階線形"]
+];
+function translateAnnotation(text, lang) {
+  if (lang === "en")
+    return text;
+  let out = text;
+  for (const [re, ja] of phrasesJa)
+    out = out.replace(re, ja);
+  return out;
+}
+
 // src/main.ts
 var form = document.querySelector("#form");
 var input = document.querySelector("#input");
 var podsEl = document.querySelector("#pods");
+var lang = new URLSearchParams(location.search).get("lang") === "ja" ? "ja" : "en";
+document.documentElement.lang = lang;
+document.querySelector("#compute").textContent = ui[lang].compute;
+document.querySelector("#examples-label").textContent = ui[lang].examples;
+document.querySelector("#language-label").textContent = ui[lang].language;
+input.setAttribute("aria-label", ui[lang].expression);
+for (const a of document.querySelectorAll("a[href]")) {
+  const url = new URL(a.href, location.href);
+  if (a.id === "lang-en" || a.id === "lang-ja") {
+    const i = new URLSearchParams(location.search).get("i");
+    if (i)
+      url.searchParams.set("i", i);
+  } else if (lang === "ja") {
+    url.searchParams.set("lang", "ja");
+  }
+  a.href = url.search;
+}
 var worker = null;
 var timer;
 function spawnWorker() {
@@ -2878,29 +3002,29 @@ function render(result) {
     const section = document.createElement("section");
     section.className = "pod";
     const h = document.createElement("h2");
-    h.textContent = pod.title;
+    h.textContent = podTitle(pod.title, lang);
     const body = document.createElement("div");
     body.className = "pod-body";
-    body.textContent = `\\[${pod.tex}\\]`;
+    body.textContent = `\\[${translateAnnotation(pod.tex, lang)}\\]`;
     section.append(h, body);
     if (pod.noteTex?.length) {
       for (const line of pod.noteTex) {
         const note = document.createElement("div");
         note.className = "pod-note pod-note-tex";
-        note.textContent = `\\[${line}\\]`;
+        note.textContent = `\\[${translateAnnotation(line, lang)}\\]`;
         section.append(note);
       }
     } else if (pod.note) {
       const note = document.createElement("div");
       note.className = "pod-note";
-      note.textContent = pod.note;
+      note.textContent = translateAnnotation(pod.note, lang);
       section.append(note);
     }
     if (pod.details?.length) {
       const details = document.createElement("details");
       details.className = "pod-details";
       const summary = document.createElement("summary");
-      summary.textContent = "Step-by-step solution";
+      summary.textContent = ui[lang].stepByStep;
       details.append(summary);
       const list = document.createElement("ol");
       for (const step of pod.details) {
@@ -2996,7 +3120,10 @@ form.addEventListener("submit", (e) => {
   const q = input.value.trim();
   if (!q)
     return;
-  history.replaceState(null, "", `?i=${encodeURIComponent(q)}`);
+  const params = new URLSearchParams({ i: q });
+  if (lang === "ja")
+    params.set("lang", "ja");
+  history.replaceState(null, "", `?${params}`);
   run(q);
 });
 var initial = new URLSearchParams(location.search).get("i");

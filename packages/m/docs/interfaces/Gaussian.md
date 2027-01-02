@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / Gaussian
 
@@ -16,7 +16,7 @@ Defined in: [packages/m/src/numeric/complex.ts:21](https://github.com/mathexpr/m
 
 Defined in: [packages/m/src/numeric/complex.ts:23](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/numeric/complex.ts#L23)
 
-***
+---
 
 ### re
 

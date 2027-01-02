@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / Rat
 
@@ -38,7 +38,7 @@ Defined in: [packages/m/src/algebra/rat.ts:17](https://github.com/mathexpr/mathe
 
 Defined in: [packages/m/src/algebra/rat.ts:16](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/algebra/rat.ts#L16)
 
-***
+---
 
 ### n
 
@@ -64,7 +64,7 @@ Defined in: [packages/m/src/algebra/rat.ts:34](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### div()
 
@@ -82,7 +82,7 @@ Defined in: [packages/m/src/algebra/rat.ts:43](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### isOne()
 
@@ -94,7 +94,7 @@ Defined in: [packages/m/src/algebra/rat.ts:58](https://github.com/mathexpr/mathe
 
 `boolean`
 
-***
+---
 
 ### isZero()
 
@@ -106,7 +106,7 @@ Defined in: [packages/m/src/algebra/rat.ts:55](https://github.com/mathexpr/mathe
 
 `boolean`
 
-***
+---
 
 ### mul()
 
@@ -124,7 +124,7 @@ Defined in: [packages/m/src/algebra/rat.ts:40](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### neg()
 
@@ -136,7 +136,7 @@ Defined in: [packages/m/src/algebra/rat.ts:47](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### pow()
 
@@ -154,7 +154,7 @@ Defined in: [packages/m/src/algebra/rat.ts:50](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### sign()
 
@@ -166,7 +166,7 @@ Defined in: [packages/m/src/algebra/rat.ts:61](https://github.com/mathexpr/mathe
 
 `number`
 
-***
+---
 
 ### sub()
 
@@ -184,7 +184,7 @@ Defined in: [packages/m/src/algebra/rat.ts:37](https://github.com/mathexpr/mathe
 
 `Rat`
 
-***
+---
 
 ### tex()
 
@@ -196,7 +196,7 @@ Defined in: [packages/m/src/algebra/rat.ts:70](https://github.com/mathexpr/mathe
 
 `string`
 
-***
+---
 
 ### toNumber()
 
@@ -208,7 +208,7 @@ Defined in: [packages/m/src/algebra/rat.ts:64](https://github.com/mathexpr/mathe
 
 `number`
 
-***
+---
 
 ### toString()
 
@@ -220,7 +220,7 @@ Defined in: [packages/m/src/algebra/rat.ts:67](https://github.com/mathexpr/mathe
 
 `string`
 
-***
+---
 
 ### of()
 

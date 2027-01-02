@@ -28,6 +28,7 @@
         aria-label="Expression"
       />
       <button
+        id="compute"
         type="submit"
         class="text-[1.1rem] px-4 py-2 font-[inherit] border border-neutral-400 bg-neutral-100"
       >
@@ -35,7 +36,7 @@
       </button>
     </form>
     <p class="examples text-[#555] my-4">
-      Examples: <a href="?i=%2810%5E100%29!">(10^100)!</a>,
+      <span id="examples-label">Examples</span>: <a href="?i=%2810%5E100%29!">(10^100)!</a>,
       <a href="?i=ax%5E3%2Bbx%5E2%2Bcx%2Bd%3D0">ax^3+bx^2+cx+d=0</a>,
       <a href="?i=x%5E2-1">x^2-1</a>, <a href="?i=%28x%2By%29%5E3">(x+y)^3</a>,
       <a href="?i=sqrt%282%29">sqrt(2)</a>, <a href="?i=x%5E2-1%3D0">x^2-1=0</a>,
@@ -45,6 +46,10 @@
       <a href="?i=y%27%27%20%3D%20-y">y'' = -y</a>
     </p>
     <main id="pods"></main>
+    <footer class="text-[#555] my-8 text-sm">
+      <span id="language-label">Language</span>: <a id="lang-en" href="?lang=en">English</a> |
+      <a id="lang-ja" href="?lang=ja">日本語</a>
+    </footer>
     <script type="module" src="dist/main.js"></script>
   </body>
 </html>

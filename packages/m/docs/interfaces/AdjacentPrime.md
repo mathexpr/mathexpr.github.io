@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / AdjacentPrime
 
@@ -19,7 +19,7 @@ Defined in: [packages/m/src/numeric/prime.ts:328](https://github.com/mathexpr/ma
 False when the search span ran out before finding a prime;
 true when the answer (including "none exists") is definite.
 
-***
+---
 
 ### prime
 
@@ -29,7 +29,7 @@ Defined in: [packages/m/src/numeric/prime.ts:322](https://github.com/mathexpr/ma
 
 The adjacent prime, or null when none exists / none was found.
 
-***
+---
 
 ### proven
 

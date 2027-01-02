@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / EigenPair
 
@@ -16,7 +16,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:38](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:39](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L39)
 
-***
+---
 
 ### eigenvector
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:39](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:40](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L40)
 
-***
+---
 
 ### note?
 

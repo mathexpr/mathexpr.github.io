@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / EigenValue
 
@@ -24,7 +24,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:36](https://github.com/mathexpr/mat
 
 > **re**: `number`
 
-***
+---
 
 ### multiplicity
 
@@ -32,7 +32,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:36](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:34](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L34)
 
-***
+---
 
 ### tex
 
@@ -40,7 +40,7 @@ Defined in: [packages/m/src/matrix/matrix.ts:34](https://github.com/mathexpr/mat
 
 Defined in: [packages/m/src/matrix/matrix.ts:32](https://github.com/mathexpr/mathexpr.github.io/blob/fdef1a324f5dfee24729a6786020b34bb8205220/packages/m/src/matrix/matrix.ts#L32)
 
-***
+---
 
 ### text
 

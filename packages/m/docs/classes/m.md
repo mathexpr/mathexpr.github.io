@@ -1,6 +1,6 @@
 [**m**](../README.md)
 
-***
+---
 
 [m](../README.md) / m
 
@@ -67,7 +67,7 @@ polynomial and TeX otherwise.
 
 `string`
 
-***
+---
 
 ### eigen
 
@@ -93,7 +93,7 @@ normalized). Throws CasError on a malformed matrix.
 
 [`EigenResult`](../interfaces/EigenResult.md)
 
-***
+---
 
 ### eigenvalues
 
@@ -113,7 +113,7 @@ Eigenvalues only, e.g. m.eigenvalues("[[2,1],[1,2]]") -> 3 and 1.
 
 [`EigenValue`](../interfaces/EigenValue.md)[]
 
-***
+---
 
 ### eigenvectors
 
@@ -133,7 +133,7 @@ Eigenvalue/eigenvector pairs only.
 
 [`EigenPair`](../interfaces/EigenPair.md)[]
 
-***
+---
 
 ### evaluate
 
@@ -177,7 +177,7 @@ JSON (`ok: false` with an Error pod), never thrown.
 
 > **pods**: `object`[]
 
-***
+---
 
 ### expand
 
@@ -200,7 +200,7 @@ Throws CasError when the expression is not a polynomial
 
 `string`
 
-***
+---
 
 ### factor
 
@@ -223,7 +223,7 @@ Throws CasError when the expression is not a polynomial.
 
 `string` \| `null`
 
-***
+---
 
 ### factorial
 
@@ -257,7 +257,7 @@ is sqrt(pi)/2 exactly. Throws CasError at z = -1, -2, ....
 
 > **text**: `string`
 
-***
+---
 
 ### factorInteger
 
@@ -281,7 +281,7 @@ unfactored composite remainder, never a silent omission.
 
 [`Factorization`](../interfaces/Factorization.md)
 
-***
+---
 
 ### gamma
 
@@ -317,7 +317,7 @@ gamma(0), gamma(-1), ....
 
 > **text**: `string`
 
-***
+---
 
 ### integrate
 
@@ -345,7 +345,7 @@ Throws CasError when no elementary antiderivative is identified.
 
 `string`
 
-***
+---
 
 ### isPrime
 
@@ -365,7 +365,7 @@ True when the integer is prime or a Baillie-PSW probable prime.
 
 `boolean`
 
-***
+---
 
 ### nextPrime
 
@@ -385,7 +385,7 @@ The smallest prime strictly above the integer. See previousPrime.
 
 [`AdjacentPrime`](../interfaces/AdjacentPrime.md)
 
-***
+---
 
 ### parse
 
@@ -405,7 +405,7 @@ Parse M language input text into its AST. Throws CasError on bad input.
 
 [`Ast`](../type-aliases/Ast.md)
 
-***
+---
 
 ### previousPrime
 
@@ -429,7 +429,7 @@ Baillie-PSW probable prime (proven: false).
 
 [`AdjacentPrime`](../interfaces/AdjacentPrime.md)
 
-***
+---
 
 ### primality
 
@@ -451,7 +451,7 @@ prime above. Returns "prime" | "probable-prime" | "composite".
 
 `"composite"` \| `"prime"` \| `"probable-prime"`
 
-***
+---
 
 ### primePi
 
@@ -471,7 +471,7 @@ pi(x): the number of primes <= x, for x up to 10^7 (bitmap).
 
 `number`
 
-***
+---
 
 ### zeta
 
@@ -534,7 +534,7 @@ polynomial and TeX otherwise.
 
 `string`
 
-***
+---
 
 ### eigen()
 
@@ -560,7 +560,7 @@ normalized). Throws CasError on a malformed matrix.
 
 [`EigenResult`](../interfaces/EigenResult.md)
 
-***
+---
 
 ### eigenvalues()
 
@@ -580,7 +580,7 @@ Eigenvalues only, e.g. m.eigenvalues("[[2,1],[1,2]]") -> 3 and 1.
 
 [`EigenValue`](../interfaces/EigenValue.md)[]
 
-***
+---
 
 ### eigenvectors()
 
@@ -600,7 +600,7 @@ Eigenvalue/eigenvector pairs only.
 
 [`EigenPair`](../interfaces/EigenPair.md)[]
 
-***
+---
 
 ### evaluate()
 
@@ -644,7 +644,7 @@ JSON (`ok: false` with an Error pod), never thrown.
 
 > **pods**: `object`[]
 
-***
+---
 
 ### expand()
 
@@ -667,7 +667,7 @@ Throws CasError when the expression is not a polynomial
 
 `string`
 
-***
+---
 
 ### factor()
 
@@ -690,7 +690,7 @@ Throws CasError when the expression is not a polynomial.
 
 `string` \| `null`
 
-***
+---
 
 ### factorial()
 
@@ -724,7 +724,7 @@ is sqrt(pi)/2 exactly. Throws CasError at z = -1, -2, ....
 
 > **text**: `string`
 
-***
+---
 
 ### factorInteger()
 
@@ -748,7 +748,7 @@ unfactored composite remainder, never a silent omission.
 
 [`Factorization`](../interfaces/Factorization.md)
 
-***
+---
 
 ### gamma()
 
@@ -784,7 +784,7 @@ gamma(0), gamma(-1), ....
 
 > **text**: `string`
 
-***
+---
 
 ### integrate()
 
@@ -812,7 +812,7 @@ Throws CasError when no elementary antiderivative is identified.
 
 `string`
 
-***
+---
 
 ### isPrime()
 
@@ -832,7 +832,7 @@ True when the integer is prime or a Baillie-PSW probable prime.
 
 `boolean`
 
-***
+---
 
 ### nextPrime()
 
@@ -852,7 +852,7 @@ The smallest prime strictly above the integer. See previousPrime.
 
 [`AdjacentPrime`](../interfaces/AdjacentPrime.md)
 
-***
+---
 
 ### parse()
 
@@ -872,7 +872,7 @@ Parse M language input text into its AST. Throws CasError on bad input.
 
 [`Ast`](../type-aliases/Ast.md)
 
-***
+---
 
 ### previousPrime()
 
@@ -896,7 +896,7 @@ Baillie-PSW probable prime (proven: false).
 
 [`AdjacentPrime`](../interfaces/AdjacentPrime.md)
 
-***
+---
 
 ### primality()
 
@@ -918,7 +918,7 @@ prime above. Returns "prime" | "probable-prime" | "composite".
 
 `"composite"` \| `"prime"` \| `"probable-prime"`
 
-***
+---
 
 ### primePi()
 
@@ -938,7 +938,7 @@ pi(x): the number of primes <= x, for x up to 10^7 (bitmap).
 
 `number`
 
-***
+---
 
 ### zeta()
 

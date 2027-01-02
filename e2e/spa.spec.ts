@@ -153,3 +153,14 @@ test("long solutions wrap instead of overflowing", async ({ page }) => {
   // the Solutions body is far taller than three single lines.
   expect(dims.height).toBeGreaterThan(200);
 });
+
+test("lang parameter: ja UI, switcher at bottom, title stays Math", async ({ page }) => {
+  await page.goto("/?lang=ja&i=42");
+  await expect(page).toHaveTitle(/Math/);
+  await expect(page.locator("#compute")).toHaveText("計算");
+  await expect(page.locator(".pod h2").first()).toHaveText("入力");
+  await expect(page.locator("#pods")).toContainText("素因数分解");
+  await expect(page.locator("footer")).toContainText("日本語");
+  await page.goto("/");
+  await expect(page.locator("#compute")).toHaveText("Compute");
+});
