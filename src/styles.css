@@ -85,7 +85,6 @@
     overflow-x: auto;
     margin-block: 0 !important;
   }
-  .pod-body mjx-container,
   .pod-step mjx-container,
   .pod-note mjx-container {
     font-size: 1.15rem;
