@@ -386,7 +386,7 @@ describe("evaluate pods: factorial and errors", () => {
   });
   test("long solutions break within each root at top-level terms", () => {
     const tex = pod("ax^3+bx^2+cx+d=0", "Solutions")!.tex;
-    expect(tex).toContain("\\begin{gathered}");
+    expect(tex).toContain("\\begin{aligned}");
     expect(tex).toContain("&\\quad + \\sqrt[3]");
   });
   test("errors are JSON, never thrown", () => {
@@ -481,7 +481,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
     expect(r.text.split("\n")).toHaveLength(4);
     expect(r.text.startsWith("a != 0,\n")).toBe(true);
     // One aligned LaTeX formula, line breaks kept as rows.
-    expect(r.tex.startsWith("\\begin{gathered}a \\ne 0,")).toBe(true);
+    expect(r.tex.startsWith("\\begin{aligned}&a \\ne 0,")).toBe(true);
     expect(r.tex).not.toContain("\\] \\[");
   });
   test("trig expressions get a Plots pod", () => {

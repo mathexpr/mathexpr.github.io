@@ -96,7 +96,7 @@
      typeset it; space is reserved so nothing jumps. */
   .pod-body:not(:has(mjx-container)),
   .pod-step-formula:not(:has(mjx-container)),
-  .pod-note:not(:has(mjx-container)) {
+  .pod-note-tex:not(:has(mjx-container)) {
     visibility: hidden;
     min-height: 1.6em;
   }

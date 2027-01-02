@@ -59,17 +59,17 @@ function breakLongTexRows(line) {
     const rest = rows.slice(1).map((r) => `\\quad ${r}`);
     return [first, ...rest];
 }
-// One solution per line, all in a single gathered LaTeX formula:
+// One solution per line, all in a single aligned LaTeX formula:
 // each long solution breaks into aligned rows within itself, and
-// the line breaks between solutions are kept as gathered rows.
+// the line breaks between solutions are kept as aligned rows.
 // Text is newline-separated lines. A \pm pair counts as two
 // solutions and is always written out as two lines.
 export function solutionFromLines(texLines, textLines) {
-    const rows = texLines.flatMap(breakLongTexRows);
+    const rows = texLines.flatMap(breakLongTexRows).map((r) => `&${r}`);
     return {
         tex: rows.length === 1
             ? texLines[0]
-            : `\\begin{gathered}${rows.join(" \\\\ ")}\\end{gathered}`,
+            : `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
         text: textLines.join("\n"),
     };
 }
@@ -85,10 +85,10 @@ function withAssumption(a, sol) {
     const note = assumption(a);
     if (!note)
         return sol;
-    // The assumption is the first row of the same gathered formula.
-    const tex = sol.tex.startsWith("\\begin{gathered}")
-        ? sol.tex.replace("\\begin{gathered}", `\\begin{gathered}${note.tex} \\\\ `)
-        : `\\begin{gathered}${note.tex} \\\\ ${sol.tex.replace(" = ", " &= ")}\\end{gathered}`;
+    // The assumption is the first row of the same aligned formula.
+    const tex = sol.tex.startsWith("\\begin{aligned}")
+        ? sol.tex.replace("\\begin{aligned}", `\\begin{aligned}&${note.tex} \\\\ `)
+        : `\\begin{aligned}&${note.tex} \\\\ &${sol.tex}\\end{aligned}`;
     return { tex, text: `${note.text}\n${sol.text}` };
 }
 // Coefficient of v^e in p, as a polynomial in the remaining variables.
