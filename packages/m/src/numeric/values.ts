@@ -52,6 +52,11 @@ export function intValue(a: Ast): bigint | null {
       if (x === null || y === null || y < 0n) return null;
       if (x === 0n) return y === 0n ? 1n : 0n;
       if (x === 1n || x === -1n) return x ** y;
+      // Time-budget guard: expansion beyond ~10^7 digits cannot
+      // finish within the per-section budget.
+      const digits = Number(y) * Math.log10(Math.abs(Number(x)));
+      if (!Number.isFinite(digits) || digits > 10000000)
+        throw new CasError("power expansion over time budget");
       return x ** y;
     }
     case "fact": {
