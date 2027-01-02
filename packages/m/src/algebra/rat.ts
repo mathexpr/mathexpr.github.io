@@ -1,4 +1,4 @@
-import { CasError, MAX_COEFF_BITS } from "../core/budget.ts";
+import { CasError } from "../core/budget.ts";
 
 // ---------- exact rationals ----------
 export function bgcd(a: bigint, b: bigint): bigint {
@@ -25,8 +25,6 @@ export class Rat {
     const g = bgcd(n, d) || 1n;
     this.n = n / g;
     this.d = d / g;
-    if (this.n.toString(2).length > MAX_COEFF_BITS || this.d.toString(2).length > MAX_COEFF_BITS)
-      throw new CasError("coefficient too large");
   }
   static of(n: bigint | number): Rat {
     return new Rat(BigInt(n));

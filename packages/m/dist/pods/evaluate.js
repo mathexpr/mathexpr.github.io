@@ -827,7 +827,7 @@ function evaluateInner(input) {
                         });
                     }
                     if (pods.length === 1)
-                        throw new CasError("factorial argument too large");
+                        throw new CasError("computation budget exceeded");
                     const rank = (title) => title === "Input"
                         ? 0
                         : title === "Number of digits"

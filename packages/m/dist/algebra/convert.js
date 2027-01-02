@@ -64,8 +64,6 @@ export function toPoly(a) {
                 return Poly.variable(atomName(a));
             }
             const k = Number(e.n);
-            if (!Number.isSafeInteger(k))
-                throw new CasError("exponent too large");
             if (k >= 0)
                 return toPoly(a.a).pow(k);
             const base = toPoly(a.a);
@@ -83,9 +81,7 @@ export function toPoly(a) {
             if (v !== null) {
                 if (v < 0n)
                     throw new CasError(`(${v})! is undefined: the gamma function has a pole at ${v + 1n}`);
-                if (v <= 5000n)
-                    return Poly.constant(new Rat(factorialBig(v)));
-                throw new CasError("factorial too large for exact expansion");
+                return Poly.constant(new Rat(factorialBig(v)));
             }
             // Half-integer factorials are exact: (1/2)! = sqrt(pi)/2.
             const half = exactGammaPoly(toPoly(a.a).add(Poly.constant(R1)));
@@ -101,8 +97,8 @@ export function toPoly(a) {
                 const lo = intValue(loAst), hi = intValue(hiAst);
                 if (lo === null || hi === null)
                     throw new CasError("sum bounds must be integers");
-                if (hi - lo > 100000n || hi < lo - 1n)
-                    throw new CasError("sum range too large");
+                if (hi < lo - 1n)
+                    throw new CasError("sum range is empty");
                 let acc = a.name === "sum" ? Poly.zero() : Poly.constant(R1);
                 for (let k = lo; k <= hi; k++) {
                     tick(10);
@@ -129,8 +125,6 @@ export function toPoly(a) {
                     const [n, k] = vals;
                     if (k < 0n || k > n)
                         return Poly.zero();
-                    if (n > 100000n)
-                        throw new CasError("binomial too large");
                     let r = 1n;
                     const kk = k > n - k ? n - k : k;
                     for (let i = 1n; i <= kk; i++) {
@@ -232,14 +226,10 @@ function exactGammaPoly(arg) {
     if (r.d === 1n) {
         if (r.n <= 0n)
             throw new CasError(`gamma(${r}) is undefined: gamma has a pole there`);
-        if (r.n > 5001n)
-            throw new CasError("gamma argument too large for exact expansion");
         return Poly.constant(new Rat(factorialBig(r.n - 1n)));
     }
     if (r.d !== 2n)
         return null;
-    if (r.n > 10001n || r.n < -10001n)
-        throw new CasError("gamma argument too large for exact expansion");
     // Recurrence gamma(z+1) = z gamma(z) down/up to gamma(1/2).
     let coeff = R1;
     let z = r;

@@ -1,4 +1,4 @@
-import { CasError, MAX_DEGREE, MAX_TERMS, tick } from "../core/budget.js";
+import { tick } from "../core/budget.js";
 import { R0, R1, Rat } from "./rat.js";
 import { texAtom } from "../language/tex.js";
 export function monoKey(m) {
@@ -93,8 +93,6 @@ export class Poly {
             this.terms.delete(key);
         else
             this.terms.set(key, v);
-        if (this.terms.size > MAX_TERMS)
-            throw new CasError("too many terms");
     }
     add(o) {
         const p = this.clone();
@@ -130,8 +128,6 @@ export class Poly {
                 const m = new Map(m1);
                 for (const [v, e] of parseKey(k2))
                     m.set(v, (m.get(v) ?? 0) + e);
-                if (monoDegree(m) > MAX_DEGREE)
-                    throw new CasError("degree too large");
                 p.addTerm(monoKey(m), c1.mul(c2));
             }
         }
@@ -140,8 +136,6 @@ export class Poly {
     pow(k) {
         if (k < 0)
             throw new CasError("negative exponent of polynomial");
-        if (k > MAX_DEGREE)
-            throw new CasError("exponent too large");
         let result = Poly.constant(R1);
         // oxlint-disable-next-line typescript/no-this-alias -- exponentiation by squaring
         let base = this;

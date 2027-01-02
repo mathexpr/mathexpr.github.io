@@ -1,6 +1,6 @@
 // Parser: M language input text to AST.
 import type { Ast } from "./ast.ts";
-import { CasError, MAX_DEPTH, MAX_INPUT } from "../core/budget.ts";
+import { CasError } from "../core/budget.ts";
 import { Rat } from "../algebra/rat.ts";
 
 const FUNCTIONS = new Set([
@@ -50,7 +50,6 @@ const FUNCTIONS = new Set([
 ]);
 
 export function parse(input: string): Ast {
-  if (input.length > MAX_INPUT) throw new CasError("input too long");
   // The M language is ASCII-only for now: any non-ASCII character
   // (e.g. a Greek letter) is ill-defined input, not notation.
   if ([...input].some((ch) => ch.codePointAt(0)! > 127))
@@ -64,7 +63,6 @@ export function parse(input: string): Ast {
   };
 
   function expr(depth: number): Ast {
-    if (depth > MAX_DEPTH) throw new CasError("expression nested too deeply");
     let a = term(depth);
     for (;;) {
       skip();
@@ -205,7 +203,6 @@ export function decimalToRat(text: string): Rat {
   const [ip, fp = ""] = mant!.split(".");
   let r = new Rat(BigInt((ip || "0") + fp), 10n ** BigInt(fp.length));
   const e = exp ? Number(exp) : 0;
-  if (Math.abs(e) > 10000) throw new CasError("exponent too large");
   if (e > 0) r = r.mul(new Rat(10n ** BigInt(e)));
   if (e < 0) r = r.div(new Rat(10n ** BigInt(-e)));
   return r;

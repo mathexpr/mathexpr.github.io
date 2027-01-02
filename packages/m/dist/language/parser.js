@@ -1,4 +1,4 @@
-import { CasError, MAX_DEPTH, MAX_INPUT } from "../core/budget.js";
+import { CasError } from "../core/budget.js";
 import { Rat } from "../algebra/rat.js";
 const FUNCTIONS = new Set([
     "sqrt",
@@ -46,8 +46,6 @@ const FUNCTIONS = new Set([
     "integrate",
 ]);
 export function parse(input) {
-    if (input.length > MAX_INPUT)
-        throw new CasError("input too long");
     // The M language is ASCII-only for now: any non-ASCII character
     // (e.g. a Greek letter) is ill-defined input, not notation.
     if ([...input].some((ch) => ch.codePointAt(0) > 127))
@@ -61,8 +59,6 @@ export function parse(input) {
             pos++;
     };
     function expr(depth) {
-        if (depth > MAX_DEPTH)
-            throw new CasError("expression nested too deeply");
         let a = term(depth);
         for (;;) {
             skip();
@@ -212,8 +208,6 @@ export function decimalToRat(text) {
     const [ip, fp = ""] = mant.split(".");
     let r = new Rat(BigInt((ip || "0") + fp), 10n ** BigInt(fp.length));
     const e = exp ? Number(exp) : 0;
-    if (Math.abs(e) > 10000)
-        throw new CasError("exponent too large");
     if (e > 0)
         r = r.mul(new Rat(10n ** BigInt(e)));
     if (e < 0)

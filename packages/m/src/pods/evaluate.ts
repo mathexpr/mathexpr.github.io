@@ -824,7 +824,7 @@ function evaluateInner(input: string): CasResult {
               text: `approx ${mant.toFixed(5)}\u00d710^${exp}`,
             });
           }
-          if (pods.length === 1) throw new CasError("factorial argument too large");
+          if (pods.length === 1) throw new CasError("computation budget exceeded");
           const rank = (title: string): number =>
             title === "Input"
               ? 0
