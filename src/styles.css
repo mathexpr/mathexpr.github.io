@@ -143,12 +143,12 @@
     background-color: #e9e9e9;
   }
 }
-.loading-anim .pod:nth-last-child(-n + 3) h2 {
+.loading-anim .pod:nth-last-of-type(-n + 3) h2 {
   animation: pod-header-pulse 1.8s ease-in-out infinite;
 }
-.loading-anim .pod:nth-last-child(2) h2 {
+.loading-anim .pod:nth-last-of-type(2) h2 {
   animation-delay: 0.4s;
 }
-.loading-anim .pod:nth-last-child(1) h2 {
+.loading-anim .pod:nth-last-of-type(1) h2 {
   animation-delay: 0.8s;
 }
