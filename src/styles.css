@@ -45,8 +45,8 @@
       padding-inline: 1.25rem;
     }
     #pods .pod h2 {
-      margin-inline: -2rem;
-      padding-inline: 1.25rem;
+      margin-inline: -1.25rem;
+      padding-inline: 1.75rem 1.25rem;
     }
   }
   .pod {
