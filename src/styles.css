@@ -20,8 +20,8 @@
     /* Gray section, as wide as the input box: full viewport
        width minus minimal margins, centered. */
     @apply mt-[1.2rem] rounded-2xl bg-neutral-100 px-5 py-3 text-neutral-900;
-    width: calc(100vw - 2rem);
-    margin-inline: calc(50% - (100vw - 2rem) / 2);
+    width: min(calc(100vw - 2rem), 72rem);
+    margin-inline: calc(50% - min(calc(100vw - 2rem), 72rem) / 2);
   }
   .pod h2 {
     @apply text-[0.95rem] text-neutral-600 font-normal my-[0.2rem];
