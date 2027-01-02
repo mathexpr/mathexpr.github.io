@@ -131,11 +131,17 @@ export default function Page() {
       // Hard timeout: terminate and respawn so no input can freeze the page.
       timerRef.current = window.setTimeout(() => {
         spawnWorker();
+        setLoading(false);
+        setAnimating(false);
         if (queryRef.current === query)
-          setResult({
-            ok: false,
-            pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
-          });
+          setResult((prev) =>
+            prev && prev.pods.length > 1
+              ? prev
+              : {
+                  ok: false,
+                  pods: [{ title: "Error", tex: "\\text{timeout}", text: "timeout" }],
+                },
+          );
       }, 5000);
       w.onmessage = (e: MessageEvent<{ result: CasResult; done: boolean }>) => {
         if (queryRef.current !== query) return;
@@ -150,6 +156,8 @@ export default function Page() {
           // clock; only a section taking over 5s times out.
           timerRef.current = window.setTimeout(() => {
             spawnWorker();
+            setLoading(false);
+            setAnimating(false);
             if (queryRef.current === query)
               setResult((prev) =>
                 prev && prev.pods.length > 1
