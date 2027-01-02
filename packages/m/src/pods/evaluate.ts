@@ -1281,7 +1281,7 @@ function evaluateInner(input: string): CasResult {
           const coeffs: Rat[] = [];
           let deriv = ast;
           let factorial = 1n;
-          for (let n = 0; n <= 8; n++) {
+          for (let n = 0; n <= 7; n++) {
             if (n > 0) {
               deriv = simplifyAst(astDerivative(deriv, v));
               factorial *= BigInt(n);
