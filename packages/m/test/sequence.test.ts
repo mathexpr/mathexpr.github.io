@@ -52,6 +52,13 @@ describe("sequence identification", () => {
     expect(pod(input, "Closed form")!.text).toContain("[x^n]");
     expect(pod(input, "Next terms")!.text).toBe("81, 149, 274");
   });
+  test("derangements", () => {
+    const input = "1, 0, 1, 2, 9, 44, 265, ...";
+    expect(pod(input, "Sequence identification")!.text).toBe("Derangements (subfactorial numbers)");
+    expect(pod(input, "Closed form")!.text).toContain("sum_{k=0}^{n}");
+    expect(pod(input, "Recurrence relation")!.text).toContain("a_n = n*a_{n-1} + (-1)^n");
+    expect(pod(input, "Next terms")!.text).toBe("1854, 14833, 133496");
+  });
   test("unidentified sequence says so", () => {
     const input = "2, 3, 5, 7, 11, 13";
     expect(titles(input)).toEqual(["Input", "Sequence identification"]);
