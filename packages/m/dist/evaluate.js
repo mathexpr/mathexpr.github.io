@@ -531,26 +531,33 @@ function evaluateInner(input) {
         }
         const pods = [{ title: "Input", tex: astTex(ast), text: input.trim() }];
         // Huge factorial: (10^100)! and friends. The Result is the
-        // number itself in abbreviated digit form, first digits and
-        // trailing zeroes, with the exact total digit count and exact
-        // trailing-zero count as small supplementary text (the pod
-        // note), not as separate pods and not in TeX.
+        // number itself in abbreviated digit form: the first 27
+        // digits, the last non-zero digits, then trailing zeroes,
+        // with the digit count and trailing-zero count in scientific
+        // notation as small supplementary text (the pod note).
         if (ast.t === "fact") {
             const n = intValue(ast.a);
             if (n !== null && n > 5000n) {
                 const info = factorialInfo(n);
                 const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
                 const fd = factorialDigits(n);
-                const tail = "0".repeat(12);
+                const first = fd.firstDigits.slice(0, 27);
+                const zeroRun = "0".repeat(3);
+                const scientific = (value) => {
+                    const digits = value.toString();
+                    if (digits.length <= 6)
+                        return digits;
+                    return `${digits[0]}.${digits.slice(1, 6)}\u00d710^${digits.length - 1}`;
+                };
                 return {
                     ok: true,
                     pods: [
                         { title: "Input", tex: astTex(ast), text: input.trim() },
                         {
                             title: "Result",
-                            tex: `${fd.firstDigits}\\ldots${tail}`,
-                            text: `${fd.firstDigits}...${tail}`,
-                            note: `decimal digits in total: ${fd.numberLength}\ntrailing zeroes: ${info.trailingZeros}`,
+                            tex: `${first}\\ldots${lastDigits}${zeroRun}\\ldots${zeroRun}`,
+                            text: `${first}...${lastDigits}${zeroRun}...${zeroRun}`,
+                            note: `(${scientific(fd.numberLength)} decimal digits)\n(${scientific(info.trailingZeros)} trailing zeroes)`,
                         },
                         {
                             title: "Power of 10 representation",

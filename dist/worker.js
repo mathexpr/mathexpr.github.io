@@ -1751,7 +1751,7 @@ function factorialDigits(n) {
   const lnPi = ln2 + 2n * atanh((pi - 2n * SCALE) * SCALE / (pi + 2n * SCALE));
   const digits = n.toString();
   const k = BigInt(digits.length - 1);
-  const mFixed = BigInt(digits.slice(0, 30).padEnd(30, "0")) * SCALE / 10n ** 29n;
+  const mFixed = BigInt(digits.slice(0, 80).padEnd(80, "0")) * SCALE / 10n ** 79n;
   const lnM = 2n * atanh((mFixed - SCALE) * SCALE / (mFixed + SCALE));
   const lnN = lnM + k * ln10;
   const term1 = n * (lnN - SCALE) * SCALE / ln10;
@@ -1767,7 +1767,7 @@ function factorialDigits(n) {
     tick();
   }
   const mantissa = expSum;
-  const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 12);
+  const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 30);
   return { firstDigits, numberLength: intPart + 1n };
 }
 
@@ -11059,17 +11059,24 @@ function evaluateInner(input) {
         const info = factorialInfo(n);
         const lastDigits = lastNonZeroDigitsOfFactorial(n, 6);
         const fd = factorialDigits(n);
-        const tail = "0".repeat(12);
+        const first = fd.firstDigits.slice(0, 27);
+        const zeroRun = "0".repeat(3);
+        const scientific = (value) => {
+          const digits = value.toString();
+          if (digits.length <= 6)
+            return digits;
+          return `${digits[0]}.${digits.slice(1, 6)}×10^${digits.length - 1}`;
+        };
         return {
           ok: true,
           pods: [
             { title: "Input", tex: astTex(ast), text: input.trim() },
             {
               title: "Result",
-              tex: `${fd.firstDigits}\\ldots${tail}`,
-              text: `${fd.firstDigits}...${tail}`,
-              note: `decimal digits in total: ${fd.numberLength}
-trailing zeroes: ${info.trailingZeros}`
+              tex: `${first}\\ldots${lastDigits}${zeroRun}\\ldots${zeroRun}`,
+              text: `${first}...${lastDigits}${zeroRun}...${zeroRun}`,
+              note: `(${scientific(fd.numberLength)} decimal digits)
+(${scientific(info.trailingZeros)} trailing zeroes)`
             },
             {
               title: "Power of 10 representation",

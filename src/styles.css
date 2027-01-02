@@ -6,7 +6,8 @@
 
 @layer base {
   body {
-    @apply font-serif mx-auto my-8 max-w-[52rem] px-4;
+    /* Centered column, left-aligned contents, app-like width. */
+    @apply font-serif mx-auto my-8 max-w-[40rem] px-4 text-left;
   }
   a {
     color: #00e;
@@ -23,6 +24,15 @@
   }
   .pod-body {
     overflow-x: auto;
+    text-align: left;
+  }
+  /* MathJax display equations are centered by default; results
+     are left-aligned inside the centered column. */
+  .pod-body mjx-container,
+  .pod-step mjx-container {
+    text-align: left !important;
+    margin-left: 0 !important;
+    margin-right: auto !important;
   }
   .pod-details {
     width: 100%;

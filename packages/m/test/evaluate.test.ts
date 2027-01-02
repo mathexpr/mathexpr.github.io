@@ -282,16 +282,12 @@ describe("evaluate pods: factorial and errors", () => {
     expect(JSON.stringify(r)).not.toContain("factorial function");
     expect(r.pods.some((p) => p.title === "Gamma form")).toBe(false);
     const result = r.pods[1]!;
-    expect(result.text).toBe("162940433245...000000000000");
-    // Supplementary counts are a plain-text note, not TeX: the
-    // exact total digit count and exact trailing-zero count.
-    let zeros = 0n;
-    for (let p = 5n; p <= 10n ** 100n; p *= 5n) {
-      zeros += 10n ** 100n / p;
-      if (p > 10n ** 100n / 5n) break;
-    }
-    expect(result.note).toContain("decimal digits in total: 995657055180967481723");
-    expect(result.note).toContain(`trailing zeroes: ${zeros}`);
+    expect(result.text).toBe("162940433245933737341793465...735616000...000");
+    // Supplementary counts are a plain-text note, not TeX, in
+    // scientific notation.
+    expect(result.note).toBe(
+      "(9.95657\u00d710^101 decimal digits)\n(2.49999\u00d710^99 trailing zeroes)",
+    );
     expect(result.tex).not.toContain("text{");
     expect(pod("(10^100)!", "Last non-zero digits")!.text.endsWith("735616")).toBe(true);
     expect(r.pods.some((p) => p.title === "Last digit")).toBe(false);

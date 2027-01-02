@@ -142,7 +142,7 @@ export function lastNonZeroDigitsOfFactorial(n, k = 6) {
     }
     return ((F(n) * pow2) % mod).toString().padStart(k, "0");
 }
-// First few digits and exact number length of n! for huge n, via
+// First 30 digits and exact number length of n! for huge n, via
 // Stirling's series in fixed-point arithmetic (scale 10^160), so the
 // fractional part of log10(n!) survives multiplication by n ~ 10^100.
 export function factorialDigits(n) {
@@ -179,7 +179,7 @@ export function factorialDigits(n) {
     // ln(n): write n = m * 10^k with m in [1,10)
     const digits = n.toString();
     const k = BigInt(digits.length - 1);
-    const mFixed = (BigInt(digits.slice(0, 30).padEnd(30, "0")) * SCALE) / 10n ** 29n;
+    const mFixed = (BigInt(digits.slice(0, 80).padEnd(80, "0")) * SCALE) / 10n ** 79n;
     // ln(m) = 2 atanh((m-1)/(m+1)), m in [1,10): argument up to 9/11, slow but ok
     const lnM = 2n * atanh(((mFixed - SCALE) * SCALE) / (mFixed + SCALE));
     const lnN = lnM + k * ln10;
@@ -199,7 +199,7 @@ export function factorialDigits(n) {
         tick();
     }
     const mantissa = expSum; // in [1,10) fixed-point
-    const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 12);
+    const firstDigits = mantissa.toString().padStart(161, "0").slice(0, 30);
     void div;
     return { firstDigits, numberLength: intPart + 1n };
 }
