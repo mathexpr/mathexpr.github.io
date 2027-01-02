@@ -403,7 +403,7 @@ describe("evaluate pods: complex numbers, gamma, trig plots", () => {
   test("cubic solutions are one per line", () => {
     const r = pod("ax^3+bx^2+cx+d=0", "Solutions")!;
     expect(r.text.split("\n")).toHaveLength(3);
-    expect(r.tex).toContain("\\begin{aligned}");
+    expect(r.tex).toContain("\\] \\[");
     expect(r.tex.split("\\\\")).toHaveLength(3);
   });
   test("trig expressions get a Plots pod", () => {

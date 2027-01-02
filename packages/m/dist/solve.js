@@ -15,17 +15,13 @@ import { findRationalRoot } from "./factor.js";
 import { monoKey, parseKey, Poly } from "./poly.js";
 import { R0, Rat } from "./rat.js";
 import { quadraticRoots } from "./symbolic.js";
-// One solution per line: TeX as an aligned block (a single line
-// stays bare), text as newline-separated lines. A \pm pair counts
-// as two solutions and is always written out as two lines.
+// One solution per line: TeX as separate display equations (a
+// single line stays bare), so MathJax can break a long solution
+// across lines within itself; an aligned block cannot break
+// inside a row. Text is newline-separated lines. A \pm pair
+// counts as two solutions and is always written out as two lines.
 export function solutionFromLines(texLines, textLines) {
-    if (texLines.length === 1)
-        return { tex: texLines[0], text: textLines.join("\n") };
-    const rows = texLines.map((line) => line.includes(" = ") ? line.replace(" = ", " &= ") : `&${line}`);
-    return {
-        tex: `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
-        text: textLines.join("\n"),
-    };
+    return { tex: texLines.join("\\] \\["), text: textLines.join("\n") };
 }
 // Coefficient of v^e in p, as a polynomial in the remaining variables.
 function coeffIn(p, v, e) {
@@ -325,11 +321,7 @@ export function numericRoots(coeffsIn, v) {
             return { ...cardano, complete: true };
         // Cardano text is already one root per line; its TeX is an
         // aligned block, so strip the wrapper and re-join all lines.
-        const cardanoTexLines = cardano.tex
-            .replace(/^\\begin\{aligned\}/, "")
-            .replace(/\\end\{aligned\}$/, "")
-            .split(" \\\\ ")
-            .map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+        const cardanoTexLines = cardano.tex.split("\\] \\[");
         texLines.push(...cardanoTexLines);
         textLines.push(...cardano.text.split("\n"));
         return { ...solutionFromLines(texLines, textLines), complete: true };
@@ -339,11 +331,7 @@ export function numericRoots(coeffsIn, v) {
         const ferrari = ferrariExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd), Poly.constant(ne));
         if (!texLines.length)
             return { ...ferrari, complete: true };
-        const ferrariTexLines = ferrari.tex
-            .replace(/^\\begin\{aligned\}/, "")
-            .replace(/\\end\{aligned\}$/, "")
-            .split(" \\\\ ")
-            .map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+        const ferrariTexLines = ferrari.tex.split("\\] \\[");
         texLines.push(...ferrariTexLines);
         textLines.push(...ferrari.text.split("\n"));
         return { ...solutionFromLines(texLines, textLines), complete: true };

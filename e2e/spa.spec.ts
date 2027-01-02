@@ -148,4 +148,7 @@ test("long solutions wrap instead of overflowing", async ({ page }) => {
     };
   });
   expect(dims.scrollWidth).toBeLessThanOrEqual(dims.clientWidth + 1);
+  // Each of the three roots breaks across lines within itself:
+  // the Solutions body is far taller than three single lines.
+  expect(dims.height).toBeGreaterThan(200);
 });

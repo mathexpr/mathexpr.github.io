@@ -2475,15 +2475,8 @@ function gcdBig(a, b) {
 
 // packages/m/dist/solve.js
 function solutionFromLines(texLines, textLines) {
-  if (texLines.length === 1)
-    return { tex: texLines[0], text: textLines.join(`
+  return { tex: texLines.join("\\] \\["), text: textLines.join(`
 `) };
-  const rows = texLines.map((line) => line.includes(" = ") ? line.replace(" = ", " &= ") : `&${line}`);
-  return {
-    tex: `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`,
-    text: textLines.join(`
-`)
-  };
 }
 function coeffIn(p, v, e) {
   const out = new Poly;
@@ -2732,7 +2725,7 @@ function numericRoots(coeffsIn, v) {
     const cardano = cardanoExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd));
     if (!texLines.length)
       return { ...cardano, complete: true };
-    const cardanoTexLines = cardano.tex.replace(/^\\begin\{aligned\}/, "").replace(/\\end\{aligned\}$/, "").split(" \\\\ ").map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+    const cardanoTexLines = cardano.tex.split("\\] \\[");
     texLines.push(...cardanoTexLines);
     textLines.push(...cardano.text.split(`
 `));
@@ -2742,7 +2735,7 @@ function numericRoots(coeffsIn, v) {
     const ferrari = ferrariExpanded(v, Poly.constant(na), Poly.constant(nb), Poly.constant(nc), Poly.constant(nd), Poly.constant(ne));
     if (!texLines.length)
       return { ...ferrari, complete: true };
-    const ferrariTexLines = ferrari.tex.replace(/^\\begin\{aligned\}/, "").replace(/\\end\{aligned\}$/, "").split(" \\\\ ").map((line) => line.replace(" &= ", " = ").replace(/^&/, ""));
+    const ferrariTexLines = ferrari.tex.split("\\] \\[");
     texLines.push(...ferrariTexLines);
     textLines.push(...ferrari.text.split(`
 `));
